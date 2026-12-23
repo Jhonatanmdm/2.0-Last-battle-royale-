@@ -1,0 +1,913 @@
+package com.example.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.AirlineSeatFlat
+import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.GameCatalog
+import com.example.data.HudLayoutConfig
+import com.example.ui.theme.AmberGold
+import com.example.ui.theme.BorderSubtle
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.EmeraldReady
+import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.MoltenOrange
+import com.example.ui.theme.ObsidianDeep
+import com.example.ui.theme.SolarYellow
+import com.example.ui.theme.TextPrimary
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val RefControlFill = Color(0x660B1220)
+private val RefControlActiveFill = Color(0xCC1E293B)
+private val RefControlStroke = Color(0xCCFFFFFF)
+
+@Composable
+fun MatchHudOverlay(
+    hud: HudState,
+    weaponName: String,
+    isTraining: Boolean,
+    muted: Boolean,
+    onJoystick: (Float, Float) -> Unit,
+    onFireChanged: (Boolean) -> Unit,
+    onToggleAim: () -> Unit,
+    onToggleCrouch: () -> Unit,
+    onToggleProne: () -> Unit = {},
+    onToggleSprint: (Boolean) -> Unit,
+    onSwitchWeapon: (String) -> Unit,
+    onJump: () -> Unit,
+    onReload: () -> Unit,
+    onThrowGrenade: () -> Unit = {},
+    onDeployGloo: () -> Unit = {},
+    onUseMedkit: () -> Unit = {},
+    onInteract: () -> Unit = {},
+    onPickupLoot: (String) -> Unit = {},
+    onEject: () -> Unit,
+    onToggleMute: () -> Unit,
+    onLeave: () -> Unit,
+    hudLayout: HudLayoutConfig = HudLayoutConfig()
+) {
+    var showInventory by remember { mutableStateOf(false) }
+
+    val activeWeaponName = remember(hud.selectedWeaponId, weaponName) {
+        GameCatalog.weaponById(hud.selectedWeaponId).name.ifEmpty { weaponName }
+    }
+    val zoneMin = (hud.zoneTimerSec / 60).toString().padStart(2, '0')
+    val zoneSec = (hud.zoneTimerSec % 60).toString().padStart(2, '0')
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+    ) {
+        // Directional damage arc indicator
+        if (hud.damageDirDeg >= 0f && !hud.matchEnded) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val r = minOf(size.width, size.height) * 0.29f
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                drawArc(
+                    color = CrimsonAlert.copy(alpha = 0.78f),
+                    startAngle = hud.damageDirDeg - 118f,
+                    sweepAngle = 56f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r, cy - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = Stroke(width = 9f, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        // Crosshair reticle & sniper scope vignette
+        if (hud.phase == "GROUND" && !hud.matchEnded) {
+            CrosshairReticle(
+                tight = hud.aiming || hud.proning || hud.crouching,
+                modifier = Modifier.align(Alignment.Center)
+            )
+            if (hud.aiming && hud.selectedWeaponId == "sniper_apex") {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val radius = minOf(size.width, size.height) * 0.36f
+                    drawRect(color = Color(0xCC000000), topLeft = Offset.Zero, size = Size(cx - radius, size.height))
+                    drawRect(color = Color(0xCC000000), topLeft = Offset(cx + radius, 0f), size = Size(size.width - (cx + radius), size.height))
+                    drawCircle(color = CyberCyan, radius = radius, center = Offset(cx, cy), style = Stroke(width = 3f))
+                    drawLine(CyberCyan, Offset(cx - radius, cy), Offset(cx + radius, cy), strokeWidth = 1.6f)
+                    drawLine(CyberCyan, Offset(cx, cy - radius), Offset(cx, cy + radius), strokeWidth = 1.6f)
+                }
+            }
+        }
+
+        // TOP-LEFT: Minimap "Ilha Solaris"
+        Column(
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box {
+                TacticalMiniMap(hud = hud, modifier = Modifier.size(92.dp))
+                Surface(
+                    color = Color(0xC8070A11),
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
+                ) {
+                    Text(
+                        "Ilha Solaris",
+                        color = Color.White,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+            if (isTraining) {
+                Surface(color = Color(0xBB0F172A), shape = RoundedCornerShape(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    Text(
+                        "BR BOTS",
+                        color = AmberGold,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+        }
+
+        // TOP-CENTER: Compass + Safe Zone Banner + Kill Feed
+        Column(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CompassStrip(playerYawRad = hud.playerYaw)
+
+            Surface(
+                color = if (!hud.inZone) CrimsonAlert.copy(alpha = 0.88f) else Color(0x99071022),
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, if (!hud.inZone) Color.White.copy(alpha = 0.8f) else SolarYellow.copy(alpha = 0.65f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.HourglassEmpty,
+                        contentDescription = "Zona segura",
+                        tint = if (!hud.inZone) Color.White else SolarYellow,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = when {
+                            !hud.inZone -> "FORA DA ZONA! (${hud.zoneDistance}m)"
+                            hud.zoneShrinking -> "Zona Fase ${hud.zonePhase} diminuindo • $zoneMin:$zoneSec"
+                            else -> "A zona segura irá diminuir em $zoneMin:$zoneSec"
+                        },
+                        color = if (!hud.inZone) Color.White else SolarYellow,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (hud.streakBanner.isNotEmpty()) {
+                Surface(color = MoltenOrange, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        hud.streakBanner,
+                        color = ObsidianDeep,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            if (hud.killFeedText.isNotEmpty()) {
+                Surface(
+                    color = Color(0xCC070A11),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, if (hud.killFeedCrit) CrimsonAlert else BorderSubtle)
+                ) {
+                    Text(
+                        hud.killFeedText,
+                        color = if (hud.killFeedCrit) Color(0xFFFCA5A5) else TextPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
+        // TOP-RIGHT: Alive (Blue) + Kills (Red) + Audio/Leave + Reference-style Weapon Silhouette Cards
+        Column(
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Surface(color = Color(0xD80284C7), shape = RoundedCornerShape(4.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(Icons.Filled.Person, contentDescription = "Vivos", tint = Color.White, modifier = Modifier.size(13.dp))
+                        Text("${hud.aliveTargets}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                    }
+                }
+                Surface(color = Color(0xD8DC2626), shape = RoundedCornerShape(4.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Abates", tint = Color.White, modifier = Modifier.size(13.dp))
+                        Text("${hud.kills}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                    }
+                }
+                Surface(color = RefControlFill, shape = CircleShape, border = BorderStroke(1.dp, Color(0x66FFFFFF))) {
+                    IconButton(onClick = onToggleMute, modifier = Modifier.testTag("hud_mute_button")) {
+                        Icon(
+                            if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                            contentDescription = "Áudio",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Surface(color = RefControlFill, shape = CircleShape, border = BorderStroke(1.dp, Color(0x66FFFFFF))) {
+                    IconButton(onClick = onLeave, modifier = Modifier.testTag("hud_leave_button")) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = "Sair da partida",
+                            tint = Color(0xFFFCA5A5),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (hud.phase == "GROUND") {
+                val primaryActive = hud.selectedWeaponId == hud.primaryWeaponId
+                Surface(
+                    color = if (primaryActive) Color(0xB80E2E54) else Color(0x880B182E),
+                    shape = RoundedCornerShape(5.dp),
+                    border = BorderStroke(if (primaryActive) 1.5.dp else 1.dp, if (primaryActive) Color.White else Color(0x88FFFFFF)),
+                    modifier = Modifier
+                        .width(196.dp)
+                        .height(50.dp)
+                        .clickable { onSwitchWeapon(hud.primaryWeaponId) }
+                        .testTag("weapon_slot_primary")
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(
+                                    text = if (primaryActive) "${hud.ammo}/${hud.reserveAmmo}"
+                                    else "${hud.slotAmmo[hud.primaryWeaponId] ?: GameCatalog.weaponById(hud.primaryWeaponId).magSize}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    text = if (hud.reloading && primaryActive) "RECARREGANDO..."
+                                    else GameCatalog.weaponById(hud.primaryWeaponId).name,
+                                    color = if (hud.reloading && primaryActive) SolarYellow else Color(0xFFDCE7F3),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            WeaponSilhouetteGlyph("RIFLE", Color.White, Modifier.width(74.dp).height(28.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(Color(0x44FFFFFF))
+                        ) {
+                            val frac = (hud.ammo.toFloat() / hud.magSize.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(if (primaryActive) frac else 1f)
+                                    .height(3.dp)
+                                    .background(if (hud.reloading && primaryActive) SolarYellow else Color.White)
+                            )
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.width(196.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    listOf(
+                        Triple(hud.secondaryWeaponId, "SHOTGUN", hud.slotAmmo[hud.secondaryWeaponId]?.toString() ?: "8"),
+                        Triple(hud.pistolWeaponId, "PISTOL", hud.slotAmmo[hud.pistolWeaponId]?.toString() ?: "15"),
+                        Triple("melee_fists", "FIST", "∞")
+                    ).forEach { (wId, kind, ammoTxt) ->
+                        val active = hud.selectedWeaponId == wId
+                        Surface(
+                            color = if (active) Color(0xB80E2E54) else Color(0x880B182E),
+                            shape = RoundedCornerShape(4.dp),
+                            border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) Color.White else Color(0x70FFFFFF)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clickable { onSwitchWeapon(wId) }
+                                .testTag("weapon_slot_$wId")
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                if (kind == "FIST") {
+                                    Icon(Icons.Filled.SportsMma, contentDescription = "Punho", tint = Color.White, modifier = Modifier.size(22.dp))
+                                } else {
+                                    WeaponSilhouetteGlyph(kind, Color.White, Modifier.width(42.dp).height(20.dp))
+                                }
+                                Text(
+                                    text = if (active && wId != "melee_fists") "${hud.ammo}" else ammoTxt,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Plane eject button
+        if (hud.phase == "PLANE" && !hud.matchEnded) {
+            Button(
+                onClick = onEject,
+                colors = ButtonDefaults.buttonColors(containerColor = SolarYellow, contentColor = ObsidianDeep),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 52.dp)
+                    .height(52.dp)
+                    .testTag("eject_plane_button")
+            ) {
+                Icon(Icons.Filled.FlightTakeoff, contentDescription = "Saltar do avião")
+                Spacer(Modifier.width(8.dp))
+                Text("SALTAR DO AVIÃO", fontWeight = FontWeight.Black, fontSize = 14.sp)
+            }
+        }
+
+        // MOVABLE HUD CONTROLS (configured by Settings -> Personalizar Controles)
+        if ((hud.phase == "GROUND" || hud.phase == "DROPPING") && !hud.matchEnded) {
+            val density = LocalDensity.current
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val maxWpx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+                val maxHpx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+
+                fun place(id: String, baseDp: Dp): Triple<IntOffset, Dp, Float> {
+                    val slot = hudLayout.slot(id)
+                    val visualDp = (baseDp * slot.scale).coerceAtLeast(48.dp)
+                    val halfPx = with(density) { visualDp.toPx() } / 2f
+                    return Triple(
+                        IntOffset(
+                            x = (slot.xFrac * maxWpx - halfPx).roundToInt(),
+                            y = (slot.yFrac * maxHpx - halfPx).roundToInt()
+                        ),
+                        visualDp,
+                        slot.alpha
+                    )
+                }
+
+                // Virtual Joystick (ground + dropping)
+                run {
+                    val (off, sz, al) = place(HudLayoutConfig.ID_JOYSTICK, 132.dp)
+                    VirtualJoystick(
+                        onMove = onJoystick,
+                        modifier = Modifier
+                            .offset { off }
+                            .size(sz)
+                            .alpha(al)
+                    )
+                }
+
+                if (hud.phase == "GROUND") {
+                    // Sprint lock
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_SPRINT, 52.dp)
+                        ReferenceCircleButton(
+                            sizeDp = sz,
+                            active = hud.sprintLocked,
+                            activeRing = SolarYellow,
+                            contentDesc = "Correr automático",
+                            testTag = "hud_sprint_button",
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = { onToggleSprint(!hud.sprintLocked) }
+                        ) {
+                            Icon(
+                                Icons.Filled.DirectionsRun,
+                                contentDescription = "Correr",
+                                tint = if (hud.sprintLocked) SolarYellow else Color.White,
+                                modifier = Modifier.size(sz * 0.52f)
+                            )
+                        }
+                    }
+
+                    // Backpack
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_BACKPACK, 50.dp)
+                        ReferenceConsumableButton(
+                            icon = Icons.Filled.Backpack,
+                            count = hud.nearbyLoot.size,
+                            ringColor = SolarYellow,
+                            contentDesc = "Abrir mochila",
+                            active = true,
+                            testTag = "hud_backpack_button",
+                            sizeDp = sz,
+                            modifier = Modifier.offset { off }.alpha(al)
+                        ) { showInventory = true }
+                    }
+
+                    // Medkit
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_MEDKIT, 50.dp)
+                        ReferenceConsumableButton(
+                            icon = Icons.Filled.MedicalServices,
+                            count = hud.medkits,
+                            ringColor = if (hud.healing) EmeraldReady else RefControlStroke,
+                            contentDesc = "Usar kit médico",
+                            active = hud.healing,
+                            testTag = "hud_medkit_button",
+                            sizeDp = sz,
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onUseMedkit
+                        )
+                    }
+
+                    // Grenade
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_GRENADE, 50.dp)
+                        ReferenceConsumableButton(
+                            icon = Icons.Filled.Whatshot,
+                            count = hud.grenades,
+                            ringColor = RefControlStroke,
+                            contentDesc = "Lançar granada",
+                            active = false,
+                            testTag = "hud_grenade_button",
+                            sizeDp = sz,
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onThrowGrenade
+                        )
+                    }
+
+                    // Gloo Wall
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_GLOO, 50.dp)
+                        ReferenceConsumableButton(
+                            icon = Icons.Filled.AcUnit,
+                            count = hud.glooWalls,
+                            ringColor = CyberCyan.copy(alpha = 0.85f),
+                            contentDesc = "Parede de gelo",
+                            active = false,
+                            testTag = "hud_gloo_button",
+                            sizeDp = sz,
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onDeployGloo
+                        )
+                    }
+
+                    // Aim / Scope
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_AIM, 56.dp)
+                        ReferenceCircleButton(
+                            sizeDp = sz,
+                            active = hud.aiming,
+                            activeRing = CyberCyan,
+                            contentDesc = "Mirar",
+                            testTag = "hud_aim_button",
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onToggleAim
+                        ) {
+                            CrosshairRingGlyph(
+                                tint = if (hud.aiming) CyberCyan else Color.White,
+                                modifier = Modifier.size(sz * 0.54f)
+                            )
+                        }
+                    }
+
+                    // Jump
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_JUMP, 56.dp)
+                        ReferenceCircleButton(
+                            sizeDp = sz,
+                            active = false,
+                            activeRing = Color.White,
+                            contentDesc = "Pular",
+                            testTag = "hud_jump_button",
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onJump
+                        ) {
+                            Icon(
+                                Icons.Filled.AccessibilityNew,
+                                contentDescription = "Pular",
+                                tint = Color.White,
+                                modifier = Modifier.size(sz * 0.50f)
+                            )
+                        }
+                    }
+
+                    // Crouch
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_CROUCH, 56.dp)
+                        ReferenceCircleButton(
+                            sizeDp = sz,
+                            active = hud.crouching,
+                            activeRing = SolarYellow,
+                            contentDesc = "Agachar",
+                            testTag = "hud_crouch_button",
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onToggleCrouch
+                        ) {
+                            Icon(
+                                Icons.Filled.DirectionsWalk,
+                                contentDescription = "Agachar",
+                                tint = if (hud.crouching) SolarYellow else Color.White,
+                                modifier = Modifier.size(sz * 0.48f)
+                            )
+                        }
+                    }
+
+                    // Prone
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_PRONE, 54.dp)
+                        ReferenceCircleButton(
+                            sizeDp = sz,
+                            active = hud.proning,
+                            activeRing = SolarYellow,
+                            contentDesc = "Deitar",
+                            testTag = "hud_prone_button",
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onToggleProne
+                        ) {
+                            Icon(
+                                Icons.Filled.AirlineSeatFlat,
+                                contentDescription = "Deitar",
+                                tint = if (hud.proning) SolarYellow else Color.White,
+                                modifier = Modifier.size(sz * 0.48f)
+                            )
+                        }
+                    }
+
+                    // Reload
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_RELOAD, 48.dp)
+                        ReferenceCircleButton(
+                            sizeDp = sz,
+                            active = hud.reloading,
+                            activeRing = AmberGold,
+                            contentDesc = "Recarregar",
+                            testTag = "hud_reload_button",
+                            modifier = Modifier.offset { off }.alpha(al),
+                            onClick = onReload
+                        ) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = "Recarregar",
+                                tint = if (hud.reloading) AmberGold else Color.White,
+                                modifier = Modifier.size(sz * 0.46f)
+                            )
+                        }
+                    }
+
+                    // BIG FIRE
+                    run {
+                        val (off, sz, al) = place(HudLayoutConfig.ID_FIRE, 88.dp)
+                        Box(
+                            modifier = Modifier
+                                .offset { off }
+                                .size(sz)
+                                .alpha(al)
+                                .clip(CircleShape)
+                                .background(RefControlFill)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            onFireChanged(true)
+                                            tryAwaitRelease()
+                                            onFireChanged(false)
+                                        }
+                                    )
+                                }
+                                .testTag("hud_fire_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val r = minOf(size.width, size.height) / 2f
+                                drawCircle(Color(0xDDFFFFFF), radius = r - 2.5f, style = Stroke(width = 3.2f))
+                                drawCircle(Color(0x4DFFFFFF), radius = r - 9f, style = Stroke(width = 1.4f))
+                            }
+                            FireBulletGlyph(tint = Color.White, modifier = Modifier.size(sz * 0.58f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Contextual loot pickup button
+        if (hud.phase == "GROUND" && !hud.matchEnded && hud.nearbyLoot.isNotEmpty()) {
+            Button(
+                onClick = onInteract,
+                colors = ButtonDefaults.buttonColors(containerColor = SolarYellow, contentColor = ObsidianDeep),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 52.dp)
+                    .height(48.dp)
+                    .testTag("hud_interact_button")
+            ) {
+                Icon(Icons.Filled.PanTool, contentDescription = "Pegar item", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(hud.nearbyLoot.first().name.take(12), fontWeight = FontWeight.Black, fontSize = 10.sp)
+            }
+        }
+
+        // BOTTOM-CENTER: Gold Helmet & Vest badges + Reference sleek white HP Bar
+        if (hud.phase == "GROUND" && !hud.matchEnded) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (hud.healing) {
+                    Surface(
+                        color = Color(0xD9052E16),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, EmeraldReady),
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("CURANDO...", color = EmeraldReady, fontWeight = FontWeight.Black, fontSize = 9.5.sp)
+                            LinearProgressIndicator(
+                                progress = { hud.healProgress },
+                                modifier = Modifier.width(64.dp).height(6.dp),
+                                color = EmeraldReady,
+                                trackColor = Color(0xFF064E3B)
+                            )
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Shield, contentDescription = "Capacete nível ${hud.helmetLevel}", tint = SolarYellow, modifier = Modifier.size(16.dp))
+                        Text("${hud.helmetLevel}", color = SolarYellow, fontWeight = FontWeight.Black, fontSize = 10.sp)
+                        Icon(Icons.Filled.Shield, contentDescription = "Colete nível ${hud.armorLevel}", tint = AmberGold, modifier = Modifier.size(16.dp))
+                        Text("${hud.armorLevel}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 10.sp)
+                    }
+
+                    Text(
+                        text = "HP ${hud.hp}/100",
+                        color = if (hud.hp < 35) CrimsonAlert else Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 11.sp
+                    )
+
+                    Column(modifier = Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        LinearProgressIndicator(
+                            progress = { (hud.hp / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(3.dp)),
+                            color = if (hud.hp < 35) CrimsonAlert else Color.White,
+                            trackColor = Color(0x66000000)
+                        )
+                        LinearProgressIndicator(
+                            progress = { (hud.shield / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(2.5.dp).clip(RoundedCornerShape(2.dp)),
+                            color = CyberCyan,
+                            trackColor = Color(0x44000000)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showInventory && hud.phase == "GROUND" && !hud.matchEnded) {
+            MatchInventoryOverlay(
+                hud = hud,
+                onSwitchWeapon = onSwitchWeapon,
+                onUseMedkit = onUseMedkit,
+                onPickupLoot = onPickupLoot,
+                onClose = { showInventory = false }
+            )
+        }
+
+        if (hud.matchEnded) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0xBB070A11)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = GlassPanel,
+                    border = BorderStroke(2.dp, if (hud.victory) AmberGold else CrimsonAlert)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 40.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (hud.victory) "VITÓRIA • BOOYAH!" else "ELIMINADO",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = if (hud.victory) AmberGold else CrimsonAlert
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Arma: $activeWeaponName  •  Eliminações: ${hud.kills}  •  Acertos: ${hud.hits}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = onLeave,
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
+                            modifier = Modifier.height(48.dp).testTag("match_end_lobby_button")
+                        ) {
+                            Text("VOLTAR AO LOBBY", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompassStrip(playerYawRad: Float) {
+    val headingDeg = (((-Math.toDegrees(playerYawRad.toDouble())).toInt() % 360) + 360) % 360
+    val cardinals = listOf(0 to "N", 45 to "NE", 90 to "E", 135 to "SE", 180 to "S", 225 to "SW", 270 to "W", 315 to "NW")
+    Surface(
+        color = Color(0x66071022),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+    ) {
+        Row(
+            modifier = Modifier.width(244.dp).padding(horizontal = 10.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(-30, -15, 0, 15, 30).forEach { offset ->
+                val deg = (headingDeg + offset + 360) % 360
+                val match = cardinals.firstOrNull { abs(it.first - deg) <= 7 || abs(it.first - deg) >= 353 }
+                Text(
+                    text = match?.second ?: deg.toString(),
+                    color = if (offset == 0) SolarYellow else Color(0xFFE2E8F0),
+                    fontWeight = if (offset == 0 || match != null) FontWeight.Black else FontWeight.Medium,
+                    fontSize = if (offset == 0) 11.5.sp else 9.5.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceConsumableButton(
+    icon: ImageVector,
+    count: Int,
+    ringColor: Color,
+    contentDesc: String,
+    active: Boolean,
+    testTag: String,
+    sizeDp: Dp = 50.dp,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = if (active) Color(0x88141E30) else RefControlFill,
+        shape = CircleShape,
+        border = BorderStroke(if (active) 2.2.dp else 1.5.dp, ringColor),
+        modifier = modifier
+            .size(sizeDp)
+            .clickable { onClick() }
+            .testTag(testTag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = contentDesc, tint = Color.White, modifier = Modifier.size(sizeDp * 0.46f))
+            if (count > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xEE0B1220))
+                        .padding(horizontal = 4.dp)
+                ) {
+                    Text("$count", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceCircleButton(
+    sizeDp: Dp,
+    active: Boolean,
+    activeRing: Color,
+    contentDesc: String,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        color = if (active) RefControlActiveFill else RefControlFill,
+        shape = CircleShape,
+        border = BorderStroke(if (active) 2.2.dp else 1.6.dp, if (active) activeRing else RefControlStroke),
+        modifier = modifier
+            .size(sizeDp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
+        }
+    }
+}
