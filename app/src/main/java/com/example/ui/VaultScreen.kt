@@ -118,20 +118,26 @@ private fun vaultCategoryIcon(cat: VaultCategory): ImageVector = when (cat) {
     VaultCategory.GELOS -> Icons.Filled.AcUnit
 }
 
+private fun vaultThumbKey(item: VaultItemDef, selectedWeaponId: String): String = when (item.category) {
+    VaultCategory.ROUPAS -> "char:${item.targetCharId ?: item.id}"
+    VaultCategory.ARMAS -> "wskin:$selectedWeaponId:${item.targetSkinId ?: "skin_default"}"
+    VaultCategory.GELOS -> "item:${item.previewModelId ?: "gloo_wall_free_fire"}"
+    else -> "vault:${item.id}"
+}
+
 private fun buildVaultPreviewJson(
     item: VaultItemDef,
     profile: UserProfile,
     loadout: VaultLoadout
 ): String {
     val obj = JSONObject()
+    obj.put("thumbKey", vaultThumbKey(item, profile.selectedWeaponId))
     when (item.category) {
         VaultCategory.ROUPAS -> {
             obj.put("previewType", "CHARACTER")
             obj.put("charId", item.targetCharId ?: profile.selectedCharacterId)
             if (item.outfitOverrideJson != null) {
                 runCatching { obj.put("fashionStyle", JSONObject(item.outfitOverrideJson)) }
-            } else if (item.targetCharId == "kaelen") {
-                obj.put("fashionStyle", VaultCatalog.buildFashionStyleJson(loadout))
             }
         }
         VaultCategory.ARMAS -> {
@@ -159,8 +165,9 @@ private fun buildVaultPreviewJson(
             obj.put("emoteId", item.emoteId ?: "emote_wave")
         }
         else -> {
-            // CABELO, CAMISAS, CALCAS, SAPATOS, CAPACETES, MASCARAS — live combined on Kaelen
+            // CABELO, CAMISAS, CALCAS, SAPATOS, CAPACETES, MASCARAS
             obj.put("previewType", "FASHION")
+            obj.put("charId", profile.selectedCharacterId)
             obj.put("fashionStyle", VaultCatalog.buildFashionStyleJson(loadout, item))
         }
     }
@@ -511,7 +518,20 @@ fun VaultScreen(
                             ) {
                                 val c1 = vaultHex(selectedItem.swatchHex)
                                 val c2 = vaultHex(selectedItem.secondaryHex)
+                                val selRealThumb = ShopThumbCache[vaultThumbKey(selectedItem, profile.selectedWeaponId)]
                                 when {
+                                    selRealThumb != null -> {
+                                        val wideThumb = selectedItem.category == VaultCategory.GELOS || selectedItem.category == VaultCategory.ARMAS
+                                        Image(
+                                            bitmap = selRealThumb,
+                                            contentDescription = selectedItem.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(width = if (wideThumb) 58.dp else 44.dp, height = if (wideThumb) 36.dp else 44.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .border(1.dp, rarityCol, RoundedCornerShape(8.dp))
+                                        )
+                                    }
                                     glooArt != null -> {
                                         Image(
                                             painter = painterResource(id = glooArt),
@@ -526,17 +546,6 @@ fun VaultScreen(
                                     packArt != null -> {
                                         Image(
                                             painter = painterResource(id = packArt),
-                                            contentDescription = selectedItem.name,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .border(1.dp, rarityCol, RoundedCornerShape(8.dp))
-                                        )
-                                    }
-                                    charArt != null -> {
-                                        Image(
-                                            painter = painterResource(id = charArt),
                                             contentDescription = selectedItem.name,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
@@ -610,29 +619,56 @@ fun VaultScreen(
                                         }
                                     }
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Text(
-                                            selectedItem.rarity,
-                                            color = rarityCol,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Black
-                                        )
+                                        Surface(
+                                            color = rarityCol.copy(alpha = 0.2f),
+                                            shape = RoundedCornerShape(4.dp),
+                                            border = BorderStroke(0.8.dp, rarityCol.copy(alpha = 0.65f))
+                                        ) {
+                                            Text(
+                                                selectedItem.rarity,
+                                                color = rarityCol,
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Black,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        Surface(
+                                            color = Color(0x55132544),
+                                            shape = RoundedCornerShape(4.dp),
+                                            border = BorderStroke(0.8.dp, VaultCyan.copy(alpha = 0.35f))
+                                        ) {
+                                            Text(
+                                                selectedItem.category.label.uppercase(),
+                                                color = Color(0xFFBAE6FD),
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
                                         if (isEquipped) {
                                             Text(
-                                                "• EQUIPADO",
+                                                "EM USO",
                                                 color = VaultEmerald,
-                                                fontSize = 9.sp,
+                                                fontSize = 8.5.sp,
                                                 fontWeight = FontWeight.Black
                                             )
                                         } else if (!isOwned) {
                                             Text(
-                                                "• BLOQUEADO",
+                                                "BLOQUEADO",
                                                 color = Color(0xFFF87171),
-                                                fontSize = 9.sp,
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                        } else {
+                                            Text(
+                                                "LIBERADO",
+                                                color = VaultCyan,
+                                                fontSize = 8.5.sp,
                                                 fontWeight = FontWeight.Black
                                             )
                                         }
@@ -649,7 +685,8 @@ fun VaultScreen(
                                         selectedItem.description,
                                         color = Color(0xFFCBD5E1),
                                         fontSize = 9.5.sp,
-                                        maxLines = 1,
+                                        lineHeight = 12.sp,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -710,45 +747,65 @@ fun VaultScreen(
                         .border(1.dp, VaultCyan.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
                         .padding(7.dp)
                 ) {
-                    // Category Header + unlocked count pill
-                    Row(
+                    // Category Header + unlocked count pill + sleek collection progress bar
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0x99102242))
                             .border(1.dp, VaultCyan.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                vaultCategoryIcon(activeCategory),
-                                contentDescription = null,
-                                tint = VaultYellow,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                activeCategory.label.uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(
+                                    vaultCategoryIcon(activeCategory),
+                                    contentDescription = null,
+                                    tint = VaultYellow,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    activeCategory.label.uppercase(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Surface(
+                                color = VaultYellow.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, VaultYellow.copy(alpha = 0.5f))
+                            ) {
+                                Text(
+                                    "$unlockedCount/${categoryItems.size} LIBERADOS",
+                                    color = VaultYellow,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
-                        Surface(
-                            color = VaultYellow.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, VaultYellow.copy(alpha = 0.5f))
+                        val pct = if (categoryItems.isNotEmpty()) unlockedCount.toFloat() / categoryItems.size else 0f
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(0x55334155))
                         ) {
-                            Text(
-                                "$unlockedCount/${categoryItems.size} LIBERADOS",
-                                color = VaultYellow,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(pct.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(Brush.horizontalGradient(listOf(VaultCyan, VaultYellow)))
                             )
                         }
                     }
@@ -768,6 +825,7 @@ fun VaultScreen(
                             val equipped = isVaultItemEquipped(item, profile, loadout, selectedGlooSkinId)
                             VaultItemCard(
                                 item = item,
+                                selectedWeaponId = profile.selectedWeaponId,
                                 selected = item.id == selectedItem.id,
                                 owned = owned,
                                 equipped = equipped,
@@ -806,6 +864,7 @@ private fun VaultBalancePill(
 @Composable
 private fun VaultItemCard(
     item: VaultItemDef,
+    selectedWeaponId: String,
     selected: Boolean,
     owned: Boolean,
     equipped: Boolean,
@@ -814,10 +873,9 @@ private fun VaultItemCard(
     val rarityCol = vaultRarityColor(item.rarity)
     val c1 = vaultHex(item.swatchHex)
     val c2 = vaultHex(item.secondaryHex)
+    val realThumb = ShopThumbCache[vaultThumbKey(item, selectedWeaponId)]
     val glooArt = item.targetGlooId?.let { glooSkinDrawableRes(it) }
     val packArt = backpackDrawableRes(item.id)
-    val charArt = item.targetCharId?.let { characterDrawableRes(it) }
-        ?: characterDrawableRes(item.id)
     val borderCol = when {
         selected -> VaultYellow
         equipped -> VaultEmerald
@@ -843,6 +901,16 @@ private fun VaultItemCard(
                     .background(Brush.radialGradient(listOf(c1.copy(alpha = 0.55f), c2.copy(alpha = 0.85f))))
             ) {
                 when {
+                    realThumb != null -> {
+                        Image(
+                            bitmap = realThumb,
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .alpha(if (owned) 1f else 0.48f)
+                        )
+                    }
                     glooArt != null -> {
                         Image(
                             painter = painterResource(id = glooArt),
@@ -856,16 +924,6 @@ private fun VaultItemCard(
                     packArt != null -> {
                         Image(
                             painter = painterResource(id = packArt),
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .alpha(if (owned) 1f else 0.42f)
-                        )
-                    }
-                    charArt != null -> {
-                        Image(
-                            painter = painterResource(id = charArt),
                             contentDescription = item.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

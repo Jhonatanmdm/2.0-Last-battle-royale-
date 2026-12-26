@@ -23,7 +23,7 @@ data class UserProfile(
     val selectedCharacterId: String = "defiers_anthem",
     val selectedWeaponId: String = "ar_valkyrie",
     val selectedWeaponSkinId: String = "skin_default",
-    val ownedCharacterIds: List<String> = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "kaelen"),
+    val ownedCharacterIds: List<String> = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"),
     val ownedSkinIds: List<String> = listOf("skin_default"),
     val graphicsQuality: String = "HIGH",
     val masterVolume: Double = 0.85,
@@ -76,7 +76,7 @@ data class MatchRoom(
     val planeAngleDeg: Double = 45.0,
     val zoneCenterX: Double = 0.0,
     val zoneCenterZ: Double = 0.0,
-    val zoneRadius: Double = 160.0,
+    val zoneRadius: Double = 245.0,
     val countdownEndsMs: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null

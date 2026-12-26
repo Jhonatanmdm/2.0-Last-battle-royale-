@@ -179,6 +179,12 @@ class HudPreferencesStore(context: Context) {
     )
     val selectedGlooSkinId: StateFlow<String> = _selectedGlooSkinId.asStateFlow()
 
+    private val _selectedCarSkinId = MutableStateFlow("car_default")
+    val selectedCarSkinId: StateFlow<String> = _selectedCarSkinId.asStateFlow()
+
+    private val _selectedPetId = MutableStateFlow("pet_chicken_default")
+    val selectedPetId: StateFlow<String> = _selectedPetId.asStateFlow()
+
     private val _vaultLoadout = MutableStateFlow(
         VaultLoadout.fromJsonString(prefs.getString(KEY_VAULT_LOADOUT, null))
     )
@@ -200,6 +206,17 @@ class HudPreferencesStore(context: Context) {
         _selectedGlooSkinId.value = clean
     }
 
+    fun setCarSkin(@Suppress("UNUSED_PARAMETER") skinId: String) {
+        prefs.edit().putString(KEY_CAR_SKIN, "car_default").apply()
+        _selectedCarSkinId.value = "car_default"
+    }
+
+    fun setPetSkin(skinId: String) {
+        val clean = "pet_chicken_default"
+        prefs.edit().putString(KEY_PET_SKIN, clean).apply()
+        _selectedPetId.value = clean
+    }
+
     fun saveVaultLoadout(loadout: VaultLoadout) {
         prefs.edit().putString(KEY_VAULT_LOADOUT, loadout.toJsonString()).apply()
         _vaultLoadout.value = loadout
@@ -209,6 +226,8 @@ class HudPreferencesStore(context: Context) {
         private const val PREFS_NAME = "lbr_hud_and_cosmetic_prefs"
         private const val KEY_HUD_LAYOUT = "hud_layout_v1"
         private const val KEY_GLOO_SKIN = "selected_gloo_skin"
+        private const val KEY_CAR_SKIN = "selected_car_skin"
+        private const val KEY_PET_SKIN = "selected_pet_skin"
         private const val KEY_VAULT_LOADOUT = "vault_loadout_v1"
     }
 }

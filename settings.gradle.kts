@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Last Battle Royale"
+rootProject.name = "Last Stand Battle Royale"
 
 include(":app")

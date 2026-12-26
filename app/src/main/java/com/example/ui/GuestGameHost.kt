@@ -78,6 +78,8 @@ fun GuestGameHostScreen(
     val hudPrefs = remember { HudPreferencesStore(context) }
     val hudLayout by hudPrefs.hudLayout.collectAsStateWithLifecycle()
     val selectedGlooSkinId by hudPrefs.selectedGlooSkinId.collectAsStateWithLifecycle()
+    val selectedCarSkinId by hudPrefs.selectedCarSkinId.collectAsStateWithLifecycle()
+    val selectedPetId by hudPrefs.selectedPetId.collectAsStateWithLifecycle()
     val vaultLoadout by hudPrefs.vaultLoadout.collectAsStateWithLifecycle()
 
     var screen by remember { mutableStateOf(AppScreen.LOBBY) }
@@ -112,7 +114,7 @@ fun GuestGameHostScreen(
             planeAngleDeg = 28.0,
             zoneCenterX = 0.0,
             zoneCenterZ = 0.0,
-            zoneRadius = 160.0,
+            zoneRadius = 245.0,
             sensitivity = profile.sensitivity.toFloat(),
             glooSkinId = selectedGlooSkinId
         )
@@ -120,6 +122,14 @@ fun GuestGameHostScreen(
 
     LaunchedEffect(selectedGlooSkinId) {
         engineController.setGlooSkin(selectedGlooSkinId)
+    }
+
+    LaunchedEffect(selectedCarSkinId) {
+        engineController.setCarSkin(selectedCarSkinId)
+    }
+
+    LaunchedEffect(selectedPetId) {
+        engineController.setPetSkin(selectedPetId)
     }
 
     LaunchedEffect(vaultLoadout) {
@@ -228,6 +238,8 @@ fun GuestGameHostScreen(
             AppScreen.SHOP -> ShopScreen(
                 profile = profile,
                 selectedGlooSkinId = selectedGlooSkinId,
+                selectedCarSkinId = selectedCarSkinId,
+                selectedPetId = selectedPetId,
                 selectedBackpackId = vaultLoadout.backpackId,
                 onPreviewItem = { json -> engineController.previewShopItem(json) },
                 onResetRotation = { engineController.resetPreviewRotation() },
@@ -238,6 +250,16 @@ fun GuestGameHostScreen(
                             hudPrefs.setGlooSkin(it.targetId)
                             engineController.setGlooSkin(it.targetId)
                             toast = "Skin de gelo equipada: ${GlooSkinCatalog.byId(it.targetId).name}"
+                        }
+                        it.kind == "CAR_SKIN" && (it.targetId == "car_default" || it.targetId in profile.ownedSkinIds) -> {
+                            hudPrefs.setCarSkin(it.targetId)
+                            engineController.setCarSkin(it.targetId)
+                            toast = "Skin do carro equipada: ${it.name}"
+                        }
+                        it.kind == "PET_SKIN" && (it.targetId == "pet_chicken_default" || it.targetId in profile.ownedSkinIds) -> {
+                            hudPrefs.setPetSkin(it.targetId)
+                            engineController.setPetSkin(it.targetId)
+                            toast = "Pet equipado: ${it.name}"
                         }
                         it.kind == "BACKPACK_SKIN" && it.targetId in profile.ownedSkinIds -> {
                             val next = vaultLoadout.copy(backpackId = it.targetId)
@@ -252,6 +274,14 @@ fun GuestGameHostScreen(
                                     "GLOO_SKIN" -> {
                                         hudPrefs.setGlooSkin(it.targetId)
                                         engineController.setGlooSkin(it.targetId)
+                                    }
+                                    "CAR_SKIN" -> {
+                                        hudPrefs.setCarSkin(it.targetId)
+                                        engineController.setCarSkin(it.targetId)
+                                    }
+                                    "PET_SKIN" -> {
+                                        hudPrefs.setPetSkin(it.targetId)
+                                        engineController.setPetSkin(it.targetId)
                                     }
                                     "BACKPACK_SKIN" -> {
                                         val next = vaultLoadout.copy(backpackId = it.targetId)
@@ -302,7 +332,7 @@ fun GuestGameHostScreen(
                         engineController.playUiClick()
                         when (item.category) {
                             VaultCategory.ROUPAS -> {
-                                val target = item.targetCharId ?: "kaelen"
+                                val target = item.targetCharId ?: "defiers_anthem"
                                 localStore.equipCharacter(target)
                                 if (item.outfitOverrideJson != null) {
                                     engineController.applyVaultLoadout(item.outfitOverrideJson)
@@ -347,7 +377,10 @@ fun GuestGameHostScreen(
                 onClose = { screen = AppScreen.LOBBY }
             )
             AppScreen.EVENTS -> EventsPanel(
+                profile = profile,
                 onOpenModeSelect = { screen = AppScreen.MODE_SELECT },
+                onOpenRanked = { screen = AppScreen.RANKED },
+                onOpenShop = { screen = AppScreen.SHOP },
                 onStartTraining = { startLocalMatch() },
                 onClose = { screen = AppScreen.LOBBY }
             )

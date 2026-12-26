@@ -144,6 +144,8 @@ class GameEngineController {
     fun playEmote(emoteId: String) = eval("window.LBR && window.LBR.playEmote(${JSONObject.quote(emoteId)});")
     fun setFashionStyle(json: String) = eval("window.LBR && window.LBR.setFashionStyle(${JSONObject.quote(json)});")
     fun setGlooSkin(skinId: String) = eval("window.LBR && window.LBR.setGlooSkin(${JSONObject.quote(skinId)});")
+    fun setCarSkin(skinId: String) = eval("window.LBR && window.LBR.setCarSkin(${JSONObject.quote(skinId)});")
+    fun setPetSkin(skinId: String) = eval("window.LBR && window.LBR.setPetSkin(${JSONObject.quote(skinId)});")
     fun resetPreviewRotation() = eval("window.LBR && window.LBR.resetPreviewRotation();")
     fun jump() = eval("window.LBR && window.LBR.jump();")
     fun reload() = eval("window.LBR && window.LBR.reload();")
@@ -230,17 +232,32 @@ private class JsBridge(
                     slotAmmoMap[k] = slotObj.optInt(k, 0)
                 }
             }
+            val carPoints = mutableListOf<MapPoint>()
+            val carsArr = j.optJSONArray("carSpots")
+            if (carsArr != null) {
+                for (i in 0 until carsArr.length()) {
+                    val c = carsArr.optJSONObject(i) ?: continue
+                    carPoints.add(
+                        MapPoint(
+                            x = c.optDouble("x", 0.0).toFloat(),
+                            z = c.optDouble("z", 0.0).toFloat()
+                        )
+                    )
+                }
+            }
             onHudUpdate(
                 HudState(
                     hp = j.optInt("hp", 100),
-                    shield = j.optInt("shield", 60),
-                    ammo = j.optInt("ammo", 30),
-                    magSize = j.optInt("magSize", 30),
-                    reserveAmmo = j.optInt("reserveAmmo", 120),
+                    shield = j.optInt("shield", 0),
+                    ammo = j.optInt("ammo", 0),
+                    magSize = j.optInt("magSize", 0),
+                    reserveAmmo = j.optInt("reserveAmmo", 0),
                     reloading = j.optBoolean("reloading", false),
                     phase = j.optString("phase", "PLANE"),
+                    dropStage = j.optString("dropStage", "PARACHUTE"),
+                    altitudeM = j.optInt("altitudeM", 0),
                     zoneDistance = j.optInt("zoneDistance", 0),
-                    zoneRadius = j.optInt("zoneRadius", 160),
+                    zoneRadius = j.optInt("zoneRadius", 245),
                     zonePhase = j.optInt("zonePhase", 1),
                     zoneTimerSec = j.optInt("zoneTimerSec", 45),
                     zoneShrinking = j.optBoolean("zoneShrinking", false),
@@ -254,12 +271,12 @@ private class JsBridge(
                     crouching = j.optBoolean("crouching", false),
                     proning = j.optBoolean("proning", false),
                     sprintLocked = j.optBoolean("sprintLocked", false),
-                    selectedWeaponId = j.optString("selectedWeaponId", "ar_valkyrie"),
-                    primaryWeaponId = j.optString("primaryWeaponId", "ar_valkyrie"),
-                    secondaryWeaponId = j.optString("secondaryWeaponId", "sg_titan"),
-                    pistolWeaponId = j.optString("pistolWeaponId", "pistol_viper"),
-                    armorLevel = j.optInt("armorLevel", 1),
-                    helmetLevel = j.optInt("helmetLevel", 1),
+                    selectedWeaponId = j.optString("selectedWeaponId", "melee_fists"),
+                    primaryWeaponId = j.optString("primaryWeaponId", ""),
+                    secondaryWeaponId = j.optString("secondaryWeaponId", ""),
+                    pistolWeaponId = j.optString("pistolWeaponId", ""),
+                    armorLevel = j.optInt("armorLevel", 0),
+                    helmetLevel = j.optInt("helmetLevel", 0),
                     slotAmmo = slotAmmoMap,
                     nearbyLoot = nearLoot,
                     playerX = j.optDouble("playerX", 0.0).toFloat(),
@@ -268,6 +285,7 @@ private class JsBridge(
                     zoneCenterX = j.optDouble("zoneCenterX", 0.0).toFloat(),
                     zoneCenterZ = j.optDouble("zoneCenterZ", 0.0).toFloat(),
                     radarBlips = blips,
+                    carSpots = carPoints,
                     killFeedText = j.optString("killFeedText", ""),
                     killFeedCrit = j.optBoolean("killFeedCrit", false),
                     grenades = j.optInt("grenades", 3),
@@ -280,6 +298,9 @@ private class JsBridge(
                     airdropActive = j.optBoolean("airdropActive", false),
                     airdropX = j.optDouble("airdropX", 0.0).toFloat(),
                     airdropZ = j.optDouble("airdropZ", 0.0).toFloat(),
+                    regionName = j.optString("regionName", "ILHA SOLARIS"),
+                    planeAngleDeg = j.optInt("planeAngleDeg", 25),
+                    planeProgress = j.optDouble("planeProgress", 0.0).toFloat(),
                     matchEnded = j.optBoolean("matchEnded", false),
                     victory = j.optBoolean("victory", false)
                 )
@@ -310,6 +331,11 @@ private class JsBridge(
     @JavascriptInterface
     fun onMatchEnded(won: Boolean, kills: Int) {
         onMatchEnded(won, kills)
+    }
+
+    @JavascriptInterface
+    fun onThumbnailReady(key: String, dataUrl: String) {
+        ShopThumbCache.putDataUrl(key, dataUrl)
     }
 }
 
@@ -348,11 +374,14 @@ fun ThreeGameWebView(
         onDispose {
             controller.detach()
             webViewInstance?.let { wv ->
-                wv.stopLoading()
-                wv.removeJavascriptInterface("AndroidBridge")
-                wv.loadUrl("about:blank")
-                wv.clearHistory()
-                wv.destroy()
+                try {
+                    wv.stopLoading()
+                    wv.removeJavascriptInterface("AndroidBridge")
+                    wv.loadUrl("about:blank")
+                    wv.clearHistory()
+                    wv.destroy()
+                } catch (_: Exception) {
+                }
             }
             webViewInstance = null
         }

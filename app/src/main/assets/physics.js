@@ -41,9 +41,14 @@ export function createPhysicsWorld(terrainHeightFn) {
   const compoundBounds = [];
   // Terrain mesh reference for bullet/grenade/camera hits
   let terrainMesh = null;
+  let activeHeightFn = terrainHeightFn;
 
   function setTerrainMesh(mesh) {
     terrainMesh = mesh;
+  }
+
+  function setTerrainHeightFn(fn) {
+    if (typeof fn === "function") activeHeightFn = fn;
   }
 
   function addBox(minX, maxX, minY, maxY, minZ, maxZ, tag = "box") {
@@ -134,6 +139,7 @@ export function createPhysicsWorld(terrainHeightFn) {
   }
 
   function isNearCompound(x, z, pad = 1.5) {
+    if (compoundBounds.length === 0) return false;
     for (let i = 0; i < compoundBounds.length; i++) {
       const b = compoundBounds[i].box;
       if (x >= b.min.x - pad && x <= b.max.x + pad && z >= b.min.z - pad && z <= b.max.z + pad) {
@@ -145,6 +151,7 @@ export function createPhysicsWorld(terrainHeightFn) {
 
   function collectNearbyMeshes(x, y, z, padXZ, padY, forFloor = false) {
     _testMeshes.length = 0;
+    if (solidMeshes.length === 0) return _testMeshes;
     for (let i = 0; i < solidMeshes.length; i++) {
       const e = solidMeshes[i];
       if (forFloor ? !e.exactFloor : !e.exactWall) continue;
@@ -165,7 +172,7 @@ export function createPhysicsWorld(terrainHeightFn) {
    * Checks terrain + solid AABBs + real GLB meshes (Mill/Circuit decks, ramps, roofs, crates).
    */
   function sampleFloor(x, y, z, stepUp = 0.95, checkExactMeshes = true) {
-    const terrainY = Math.max(-0.2, terrainHeightFn(x, z));
+    const terrainY = Math.max(-0.2, activeHeightFn(x, z));
     let bestY = terrainY;
     let onSolid = false;
 
@@ -335,8 +342,8 @@ export function createPhysicsWorld(terrainHeightFn) {
     let collided = false;
 
     for (let s = 0; s < steps; s++) {
-      const targetX = THREE.MathUtils.clamp(x + vxRef.v * subDt, -108, 108);
-      const targetZ = THREE.MathUtils.clamp(z + vzRef.v * subDt, -108, 108);
+      const targetX = THREE.MathUtils.clamp(x + vxRef.v * subDt, -248, 248);
+      const targetZ = THREE.MathUtils.clamp(z + vzRef.v * subDt, -248, 248);
       const res = resolveHorizontal(targetX, y, targetZ, radius, actorHeight, stepUp, allowExactRays, vxRef, vzRef);
       x = res.x;
       z = res.z;
@@ -480,6 +487,7 @@ export function createPhysicsWorld(terrainHeightFn) {
     solidMeshes,
     compoundBounds,
     setTerrainMesh,
+    setTerrainHeightFn,
     addBox,
     removeBox,
     addCenteredBox,

@@ -1,7 +1,9 @@
 package com.example
 
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -98,12 +100,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
     }
 
     private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -184,6 +199,8 @@ private fun GameHostScreen(
     val hudPrefs = remember { HudPreferencesStore(context) }
     val hudLayout by hudPrefs.hudLayout.collectAsStateWithLifecycle()
     val selectedGlooSkinId by hudPrefs.selectedGlooSkinId.collectAsStateWithLifecycle()
+    val selectedCarSkinId by hudPrefs.selectedCarSkinId.collectAsStateWithLifecycle()
+    val selectedPetId by hudPrefs.selectedPetId.collectAsStateWithLifecycle()
     val vaultLoadout by hudPrefs.vaultLoadout.collectAsStateWithLifecycle()
 
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -250,7 +267,7 @@ private fun GameHostScreen(
                 planeAngleDeg = room?.planeAngleDeg ?: 28.0,
                 zoneCenterX = room?.zoneCenterX ?: 0.0,
                 zoneCenterZ = room?.zoneCenterZ ?: 0.0,
-                zoneRadius = room?.zoneRadius ?: 160.0,
+                zoneRadius = room?.zoneRadius ?: 245.0,
                 sensitivity = profile.sensitivity.toFloat(),
                 glooSkinId = selectedGlooSkinId
             )
@@ -259,6 +276,14 @@ private fun GameHostScreen(
 
     LaunchedEffect(selectedGlooSkinId) {
         engineController.setGlooSkin(selectedGlooSkinId)
+    }
+
+    LaunchedEffect(selectedCarSkinId) {
+        engineController.setCarSkin(selectedCarSkinId)
+    }
+
+    LaunchedEffect(selectedPetId) {
+        engineController.setPetSkin(selectedPetId)
     }
 
     LaunchedEffect(vaultLoadout) {
@@ -343,6 +368,8 @@ private fun GameHostScreen(
             AppScreen.SHOP -> ShopScreen(
                 profile = profile,
                 selectedGlooSkinId = selectedGlooSkinId,
+                selectedCarSkinId = selectedCarSkinId,
+                selectedPetId = selectedPetId,
                 selectedBackpackId = vaultLoadout.backpackId,
                 onPreviewItem = { json -> engineController.previewShopItem(json) },
                 onResetRotation = { engineController.resetPreviewRotation() },
@@ -353,6 +380,16 @@ private fun GameHostScreen(
                             hudPrefs.setGlooSkin(it.targetId)
                             engineController.setGlooSkin(it.targetId)
                             vm.showToast("Skin de gelo equipada: ${GlooSkinCatalog.byId(it.targetId).name}")
+                        }
+                        it.kind == "CAR_SKIN" && (it.targetId == "car_default" || it.targetId in profile.ownedSkinIds) -> {
+                            hudPrefs.setCarSkin(it.targetId)
+                            engineController.setCarSkin(it.targetId)
+                            vm.showToast("Skin do carro equipada: ${it.name}")
+                        }
+                        it.kind == "PET_SKIN" && (it.targetId == "pet_chicken_default" || it.targetId in profile.ownedSkinIds) -> {
+                            hudPrefs.setPetSkin(it.targetId)
+                            engineController.setPetSkin(it.targetId)
+                            vm.showToast("Pet equipado: ${it.name}")
                         }
                         it.kind == "BACKPACK_SKIN" && it.targetId in profile.ownedSkinIds -> {
                             val next = vaultLoadout.copy(backpackId = it.targetId)
@@ -368,6 +405,14 @@ private fun GameHostScreen(
                                     "GLOO_SKIN" -> {
                                         hudPrefs.setGlooSkin(it.targetId)
                                         engineController.setGlooSkin(it.targetId)
+                                    }
+                                    "CAR_SKIN" -> {
+                                        hudPrefs.setCarSkin(it.targetId)
+                                        engineController.setCarSkin(it.targetId)
+                                    }
+                                    "PET_SKIN" -> {
+                                        hudPrefs.setPetSkin(it.targetId)
+                                        engineController.setPetSkin(it.targetId)
                                     }
                                     "BACKPACK_SKIN" -> {
                                         val next = vaultLoadout.copy(backpackId = it.targetId)
@@ -415,7 +460,7 @@ private fun GameHostScreen(
                         engineController.playUiClick()
                         when (item.category) {
                             VaultCategory.ROUPAS -> {
-                                val target = item.targetCharId ?: "kaelen"
+                                val target = item.targetCharId ?: "defiers_anthem"
                                 vm.equipCharacter(target)
                                 if (item.outfitOverrideJson != null) {
                                     engineController.applyVaultLoadout(item.outfitOverrideJson)
@@ -458,7 +503,10 @@ private fun GameHostScreen(
                 onClose = { vm.navigate(AppScreen.LOBBY) }
             )
             AppScreen.EVENTS -> EventsPanel(
+                profile = profile,
                 onOpenModeSelect = { vm.navigate(AppScreen.MODE_SELECT) },
+                onOpenRanked = { vm.navigate(AppScreen.RANKED) },
+                onOpenShop = { vm.navigate(AppScreen.SHOP) },
                 onStartTraining = {
                     vm.selectMode(GameModeOption.TRAINING)
                     vm.startPlayFlow()

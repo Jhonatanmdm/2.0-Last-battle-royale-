@@ -202,48 +202,99 @@ export function makeCorrugatedContainerTexture(baseHex = "#d97706", darkHex = "#
 export function makeTerrainDetailTexture() {
   const c = makeCanvas(256, 256);
   const ctx = c.getContext("2d");
-  // Neutral mid-light base so vertexColors stay rich and vibrant
-  ctx.fillStyle = "#d8d8d8";
+  // Clean neutral base so smooth biome vertex colors stay vibrant without harsh squares
+  ctx.fillStyle = "#ebebeb";
   ctx.fillRect(0, 0, 256, 256);
 
-  for (let i = 0; i < 3600; i++) {
+  // Soft organic radial patches to break flat surfaces gently
+  for (let i = 0; i < 48; i++) {
     const x = Math.random() * 256;
     const y = Math.random() * 256;
-    const light = Math.random() > 0.45;
-    ctx.fillStyle = light ? "rgba(255,255,255,0.24)" : "rgba(0,0,0,0.18)";
-    ctx.fillRect(x, y, light ? 2 : 3, light ? 3 : 2);
+    const r = 10 + Math.random() * 28;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    const bright = Math.random() > 0.5;
+    g.addColorStop(0, bright ? "rgba(255,255,255,0.14)" : "rgba(40,48,36,0.10)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   }
-  return finalizeTexture(c, 22, 22, true);
+
+  // Fine low-contrast grass/sand micro-speckle
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.09)" : "rgba(30,36,28,0.08)";
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+  return finalizeTexture(c, 34, 34, true);
 }
 
 export function makeRoadTexture() {
-  const c = makeCanvas(128, 256);
+  const c = makeCanvas(256, 256);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#334155";
-  ctx.fillRect(0, 0, 128, 256);
+  // Crisp clean asphalt base
+  ctx.fillStyle = "#374151";
+  ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle gravel shoulders
-  ctx.fillStyle = "#64748b";
-  ctx.fillRect(0, 0, 10, 256);
-  ctx.fillRect(118, 0, 10, 256);
+  // Subtle shoulder curb edges
+  ctx.fillStyle = "#6b7280";
+  ctx.fillRect(0, 0, 14, 256);
+  ctx.fillRect(242, 0, 14, 256);
 
-  // Asphalt grain
-  for (let i = 0; i < 1200; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.1)";
-    ctx.fillRect(Math.random() * 128, Math.random() * 256, 2, 2);
+  // Gentle tire-track darkening
+  ctx.fillStyle = "rgba(15,23,42,0.18)";
+  ctx.fillRect(46, 0, 52, 256);
+  ctx.fillRect(158, 0, 52, 256);
+
+  // Subtle asphalt grain
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.07)";
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
 
-  // Yellow dashed centerline
+  // Clean white edge lines
+  ctx.fillStyle = "rgba(248,250,252,0.72)";
+  ctx.fillRect(20, 0, 6, 256);
+  ctx.fillRect(230, 0, 6, 256);
+
+  // Single crisp dashed yellow centerline per 12m world tile (repeatY = 1!)
   ctx.fillStyle = "#facc15";
-  for (let y = 8; y < 256; y += 52) {
-    ctx.fillRect(61, y, 6, 30);
-  }
-  // White edge lines
-  ctx.fillStyle = "rgba(248,250,252,0.55)";
-  ctx.fillRect(12, 0, 3, 256);
-  ctx.fillRect(113, 0, 3, 256);
+  ctx.fillRect(123, 28, 10, 76);
+  ctx.fillRect(123, 156, 10, 76);
 
-  return finalizeTexture(c, 1, 6, true);
+  // IMPORTANT: repeat=(1,1) so ribbon world-space UV controls dash spacing cleanly!
+  return finalizeTexture(c, 1, 1, true);
+}
+
+export function makeStreetTexture() {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext("2d");
+  // Clean urban asphalt base
+  ctx.fillStyle = "#414b59";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Crisp concrete sidewalk curbs along both sides
+  ctx.fillStyle = "#7c8796";
+  ctx.fillRect(0, 0, 18, 256);
+  ctx.fillRect(238, 0, 18, 256);
+  ctx.fillStyle = "rgba(15,23,42,0.35)";
+  ctx.fillRect(18, 0, 4, 256);
+  ctx.fillRect(234, 0, 4, 256);
+
+  // Fine stone aggregate grain
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.06)";
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+
+  // Subtle dashed white centerline
+  ctx.fillStyle = "rgba(241,245,249,0.58)";
+  ctx.fillRect(125, 22, 6, 72);
+  ctx.fillRect(125, 150, 6, 72);
+
+  return finalizeTexture(c, 1, 1, true);
 }
 
 export function makeOceanWaveTexture() {

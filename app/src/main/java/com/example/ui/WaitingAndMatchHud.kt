@@ -353,83 +353,115 @@ fun WaitingRoomOverlay(
 }
 
 @Composable
-internal fun TacticalMiniMap(hud: HudState, modifier: Modifier = Modifier) {
+internal fun TacticalMiniMap(
+    hud: HudState,
+    markerPos: Pair<Float, Float>? = null,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        modifier = modifier.size(86.dp),
+        modifier = modifier
+            .size(96.dp)
+            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base }
+            .testTag("tactical_minimap"),
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xBB070A11),
-        border = BorderStroke(1.dp, if (hud.inZone) CyberCyan.copy(alpha = 0.65f) else CrimsonAlert)
+        color = Color(0xCC062E52),
+        border = BorderStroke(1.5.dp, if (hud.inZone) CyberCyan.copy(alpha = 0.85f) else CrimsonAlert)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(9.dp))
+        ) {
             val w = size.width
             val h = size.height
             val cx = w / 2f
             val cy = h / 2f
-            val scale = w / 340f
+            // Zoomed player-centered window showing ~185m radius around player (smoothly tracks player!)
+            val viewRadius = if (hud.phase == "PLANE") 250f else 175f
+            val scale = (minOf(w, h) * 0.5f) / viewRadius
+            val focusX = if (hud.phase == "PLANE") 0f else hud.playerX
+            val focusZ = if (hud.phase == "PLANE") 0f else hud.playerZ
 
-            // Subtle radar crosshairs, range rings & connected district roads
-            drawCircle(Color(0x2822D3EE), radius = w * 0.44f, center = Offset(cx, cy), style = Stroke(1f))
-            drawCircle(Color(0x2022D3EE), radius = w * 0.24f, center = Offset(cx, cy), style = Stroke(1f))
-            drawLine(Color(0x22FFFFFF), Offset(cx, 0f), Offset(cx, h), strokeWidth = 1f)
-            drawLine(Color(0x22FFFFFF), Offset(0f, cy), Offset(w, cy), strokeWidth = 1f)
+            fun toScreen(wx: Float, wz: Float): Offset =
+                Offset(cx + (wx - focusX) * scale, cy + (wz - focusZ) * scale)
 
-            // Highway lines matching world.js roads across Base Solaris (0,0), Solstice Mill (0,-86), Arena Solaris (-86,20), Mirante Villa (72,-46), Porto Apex (72,42) & Píer Sul (0,82)
-            val roadColor = Color(0x55CBD5E1)
-            drawLine(roadColor, Offset(cx, cy - 10f * scale), Offset(cx, cy - 64f * scale), strokeWidth = 1.4f)
-            drawLine(roadColor, Offset(cx + 12f * scale, cy + 6f * scale), Offset(cx + 62f * scale, cy + 36f * scale), strokeWidth = 1.4f)
-            drawLine(roadColor, Offset(cx + 14f * scale, cy - 10f * scale), Offset(cx + 58f * scale, cy - 36f * scale), strokeWidth = 1.4f)
-            drawLine(roadColor, Offset(cx, cy + 12f * scale), Offset(cx, cy + 74f * scale), strokeWidth = 1.4f)
-            drawLine(roadColor, Offset(cx - 14f * scale, cy + 4f * scale), Offset(cx - 56f * scale, cy + 16f * scale), strokeWidth = 1.4f)
-            drawLine(roadColor, Offset(cx + 72f * scale, cy - 26f * scale), Offset(cx + 72f * scale, cy + 24f * scale), strokeWidth = 1.1f)
-            drawLine(roadColor, Offset(cx + 26f * scale, cy - 78f * scale), Offset(cx + 56f * scale, cy - 54f * scale), strokeWidth = 1.1f)
-
-            // District compound footprint dots
-            val poiColor = Color(0xAA94A3B8)
-            drawCircle(poiColor, radius = 2.6f, center = Offset(cx, cy)) // Base Solaris
-            drawCircle(poiColor, radius = 3.5f, center = Offset(cx, cy - 86f * scale)) // Solstice Mill
-            drawCircle(poiColor, radius = 4.0f, center = Offset(cx - 86f * scale, cy + 20f * scale)) // Arena Solaris
-            drawCircle(poiColor, radius = 2.6f, center = Offset(cx + 72f * scale, cy - 46f * scale)) // Mirante Villa
-            drawCircle(poiColor, radius = 2.8f, center = Offset(cx + 72f * scale, cy + 42f * scale)) // Porto Apex
-            drawCircle(poiColor, radius = 2.1f, center = Offset(cx, cy + 82f * scale)) // Píer Sul
+            drawSolarisGeography(::toScreen, scale, detailed = false)
 
             // Safe zone circle
-            val zx = cx + hud.zoneCenterX * scale
-            val zy = cy + hud.zoneCenterZ * scale
             drawCircle(
-                color = if (hud.inZone) CyberCyan.copy(alpha = 0.7f) else CrimsonAlert,
+                color = if (hud.inZone) CyberCyan.copy(alpha = 0.85f) else CrimsonAlert,
                 radius = (hud.zoneRadius * scale).coerceAtLeast(4f),
-                center = Offset(zx, zy),
+                center = toScreen(hud.zoneCenterX, hud.zoneCenterZ),
                 style = Stroke(width = 2f)
             )
 
-            // Airdrop golden diamond beacon on minimap
+            // Airdrop golden diamond beacon
             if (hud.airdropActive) {
-                val ax = (cx + hud.airdropX * scale).coerceIn(5f, w - 5f)
-                val ay = (cy + hud.airdropZ * scale).coerceIn(5f, h - 5f)
+                val raw = toScreen(hud.airdropX, hud.airdropZ)
+                val ax = raw.x.coerceIn(5f, w - 5f)
+                val ay = raw.y.coerceIn(5f, h - 5f)
                 val diamond = Path().apply {
-                    moveTo(ax, ay - 5f)
-                    lineTo(ax + 5f, ay)
-                    lineTo(ax, ay + 5f)
-                    lineTo(ax - 5f, ay)
+                    moveTo(ax, ay - 4.5f)
+                    lineTo(ax + 4.5f, ay)
+                    lineTo(ax, ay + 4.5f)
+                    lineTo(ax - 4.5f, ay)
                     close()
                 }
                 drawPath(diamond, color = SolarYellow)
             }
 
-            // Enemy blips
-            hud.radarBlips.forEach { b ->
-                val bx = (cx + b.x * scale).coerceIn(4f, w - 4f)
-                val by = (cy + b.z * scale).coerceIn(4f, h - 4f)
-                drawCircle(
-                    color = if (b.firing) CrimsonAlert else MoltenOrange,
-                    radius = if (b.firing) 4.2f else 2.8f,
-                    center = Offset(bx, by)
-                )
+            // Parked car markers (clean white classic car icon)
+            hud.carSpots.forEach { car ->
+                val rawC = toScreen(car.x, car.z)
+                if (rawC.x in -3f..(w + 3f) && rawC.y in -3f..(h + 3f)) {
+                    drawRoundRect(
+                        color = Color(0xFFF8FAFC),
+                        topLeft = Offset(rawC.x - 4.2f, rawC.y - 2.6f),
+                        size = Size(8.4f, 5.2f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.8f, 1.8f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF071222),
+                        topLeft = Offset(rawC.x - 4.2f, rawC.y - 2.6f),
+                        size = Size(8.4f, 5.2f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.8f, 1.8f),
+                        style = Stroke(width = 1f)
+                    )
+                }
             }
 
-            // Player FOV cone + arrow
-            val px = (cx + hud.playerX * scale).coerceIn(5f, w - 5f)
-            val py = (cy + hud.playerZ * scale).coerceIn(5f, h - 5f)
+            // Player position & heading
+            val rawPlayer = toScreen(hud.playerX, hud.playerZ)
+            val px = rawPlayer.x.coerceIn(5f, w - 5f)
+            val py = rawPlayer.y.coerceIn(5f, h - 5f)
+
+            // Destination marker route line
+            markerPos?.let { (mx, mz) ->
+                val rawM = toScreen(mx, mz)
+                val clampedM = Offset(rawM.x.coerceIn(5f, w - 5f), rawM.y.coerceIn(5f, h - 5f))
+                drawLine(
+                    color = AmberGold,
+                    start = Offset(px, py),
+                    end = clampedM,
+                    strokeWidth = 1.6f
+                )
+                drawCircle(AmberGold, radius = 3.5f, center = clampedM)
+            }
+
+            // Enemy blips
+            hud.radarBlips.forEach { b ->
+                val rawB = toScreen(b.x, b.z)
+                if (rawB.x in -2f..(w + 2f) && rawB.y in -2f..(h + 2f)) {
+                    drawCircle(
+                        color = if (b.firing) CrimsonAlert else MoltenOrange,
+                        radius = if (b.firing) 4.0f else 2.6f,
+                        center = rawB
+                    )
+                }
+            }
+
+            // Player FOV cone + directional arrow
             val angle = hud.playerYaw
             val fx = -sin(angle)
             val fz = -cos(angle)
@@ -441,7 +473,7 @@ internal fun TacticalMiniMap(hud: HudState, modifier: Modifier = Modifier) {
                 lineTo(px + fx * 18f - rx * 10f, py + fz * 18f - rz * 10f)
                 close()
             }
-            drawPath(fov, color = EmeraldReady.copy(alpha = 0.22f))
+            drawPath(fov, color = EmeraldReady.copy(alpha = 0.28f))
             val arrow = Path().apply {
                 moveTo(px + fx * 6f, py + fz * 6f)
                 lineTo(px - fx * 4f + rx * 4f, py - fz * 4f + rz * 4f)
@@ -449,6 +481,7 @@ internal fun TacticalMiniMap(hud: HudState, modifier: Modifier = Modifier) {
                 close()
             }
             drawPath(arrow, color = EmeraldReady)
+            drawPath(arrow, color = Color.White, style = Stroke(width = 1f))
         }
         Box(modifier = Modifier.fillMaxSize()) {
             Text(

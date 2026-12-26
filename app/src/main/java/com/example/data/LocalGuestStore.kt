@@ -32,7 +32,7 @@ class LocalGuestStore(context: Context) {
             prefs.edit().putString(KEY_CALLSIGN, code).apply()
             code
         }
-        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta", "kaelen")
+        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta")
         val savedChar = prefs.getString(KEY_SEL_CHAR, "defiers_anthem") ?: "defiers_anthem"
         val normalizedChar = when {
             savedChar in validChars -> savedChar
@@ -94,7 +94,7 @@ class LocalGuestStore(context: Context) {
     }
 
     fun equipCharacter(charId: String) {
-        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta", "kaelen")
+        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta")
         val valid = when {
             charId in validChars -> charId
             charId == "chimpanski" -> "chisel_dream"

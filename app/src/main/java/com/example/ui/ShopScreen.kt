@@ -137,10 +137,19 @@ private fun itemKindIcon(item: ShopItemDef): ImageVector = when {
     item.kind == "FASHION" -> Icons.Filled.Checkroom
     item.kind == "CHARACTER" -> Icons.Filled.Inventory2
     item.kind == "SKIN" || item.previewType == "WEAPON" -> Icons.Filled.GpsFixed
-    item.kind == "VEHICLE" -> Icons.Filled.DirectionsCar
-    item.kind == "PET" -> Icons.Filled.Pets
+    item.kind == "VEHICLE" || item.kind == "CAR_SKIN" -> Icons.Filled.DirectionsCar
+    item.kind == "PET" || item.kind == "PET_SKIN" -> Icons.Filled.Pets
     item.kind == "TOKEN" -> Icons.Filled.ConfirmationNumber
     else -> Icons.Filled.ViewInAr
+}
+
+private fun shopThumbKey(item: ShopItemDef): String = when {
+    item.kind == "GLOO_SKIN" || item.previewModelId.startsWith("gloo_wall_") -> "item:${item.previewModelId}"
+    item.kind == "CAR_SKIN" || item.kind == "PET_SKIN" -> "item:${item.previewModelId}:${item.targetId}"
+    item.previewType == "WEAPON" -> "wskin:${item.previewWeaponId}:${if (item.kind == "SKIN") item.targetId else "skin_default"}"
+    item.previewType == "ITEM" -> "item:${item.previewModelId}"
+    item.previewType == "CHARACTER" -> "char:${item.previewModelId.ifBlank { item.targetId }}"
+    else -> "shop:${item.id}"
 }
 
 private fun buildPreviewJson(item: ShopItemDef): String {
@@ -150,6 +159,8 @@ private fun buildPreviewJson(item: ShopItemDef): String {
         put("weaponId", item.previewWeaponId)
         put("skinId", if (item.kind == "SKIN") item.targetId else "skin_default")
         put("modelId", item.previewModelId)
+        put("variantId", if (item.kind == "CAR_SKIN" || item.kind == "PET_SKIN") item.targetId else "")
+        put("thumbKey", shopThumbKey(item))
         item.fashionJson?.let { raw ->
             runCatching { put("fashionStyle", JSONObject(raw)) }
         }
@@ -161,6 +172,8 @@ private fun buildPreviewJson(item: ShopItemDef): String {
 fun ShopScreen(
     profile: UserProfile,
     selectedGlooSkinId: String = "gloo_default",
+    selectedCarSkinId: String = "car_default",
+    selectedPetId: String = "pet_chicken_default",
     selectedBackpackId: String = "vault_pack_default",
     onPreviewItem: (String) -> Unit,
     onResetRotation: () -> Unit,
@@ -198,16 +211,21 @@ fun ShopScreen(
     }
 
     val isItemOwned: (ShopItemDef) -> Boolean = { item ->
-        item.targetId == "gloo_default" || if (item.kind == "CHARACTER") {
-            item.targetId in profile.ownedCharacterIds
-        } else {
-            item.targetId in profile.ownedSkinIds
-        }
+        item.targetId == "gloo_default" ||
+            item.targetId == "car_default" ||
+            item.targetId == "pet_chicken_default" ||
+            if (item.kind == "CHARACTER") {
+                item.targetId in profile.ownedCharacterIds
+            } else {
+                item.targetId in profile.ownedSkinIds
+            }
     }
     val isItemEquipped: (ShopItemDef) -> Boolean = { item ->
         (item.kind == "CHARACTER" && profile.selectedCharacterId == item.targetId) ||
             (item.kind == "SKIN" && profile.selectedWeaponSkinId == item.targetId) ||
             (item.kind == "GLOO_SKIN" && selectedGlooSkinId == item.targetId) ||
+            (item.kind == "CAR_SKIN" && selectedCarSkinId == item.targetId) ||
+            (item.kind == "PET_SKIN" && selectedPetId == item.targetId) ||
             (item.kind == "BACKPACK_SKIN" && selectedBackpackId == item.targetId)
     }
 
@@ -430,8 +448,15 @@ fun ShopScreen(
                             .fillMaxWidth()
                             .padding(bottom = 2.dp)
                     ) {
-                        val selectedArtRes = shopProductDrawableRes(selectedItem.targetId, selectedItem.previewModelId)
+                        val realThumb = ShopThumbCache[shopThumbKey(selectedItem)]
+                        val glooExactArt = glooSkinDrawableRes(selectedItem.targetId)
+                        val selectedArtRes = glooExactArt
+                            ?: shopProductDrawableRes(selectedItem.targetId, selectedItem.previewModelId)
                         val isGlooSel = selectedItem.kind == "GLOO_SKIN"
+                        val isCarSel = selectedItem.kind == "CAR_SKIN"
+                        val isPetSel = selectedItem.kind == "PET_SKIN"
+                        val isGunGlbSel = selectedItem.previewModelId in setOf("awm_cube", "p90_cat_attacc", "mac10_cat_attacc", "tactical_rifle")
+                        val isWepSel = selectedItem.kind == "SKIN" || selectedItem.previewType == "WEAPON" || isGunGlbSel
                         val selRarityCol = rarityAccent(selectedItem.rarity)
                         val selPrimary = parseHexColor(selectedItem.swatchHex)
                         val selSecondary = parseHexColor(selectedItem.secondaryHex)
@@ -447,12 +472,54 @@ fun ShopScreen(
                                         contentDescription = selectedItem.name,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
-                                            .size(width = if (isGlooSel) 58.dp else 46.dp, height = if (isGlooSel) 38.dp else 46.dp)
+                                            .size(width = if (isGlooSel || isCarSel || isWepSel) 60.dp else 46.dp, height = if (isGlooSel || isCarSel || isWepSel) 40.dp else 46.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
                                     )
                                 }
-                                selectedItem.kind == "SKIN" -> {
+                                realThumb != null -> {
+                                    Image(
+                                        bitmap = realThumb,
+                                        contentDescription = selectedItem.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(width = if (isGlooSel || isWepSel || isCarSel) 60.dp else 46.dp, height = if (isGlooSel || isWepSel || isCarSel) 40.dp else 46.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
+                                    )
+                                }
+                                isCarSel -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 62.dp, height = 40.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF060E20))
+                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
+                                    ) {
+                                        CarSkinThumb(
+                                            skinId = selectedItem.targetId,
+                                            primary = selPrimary,
+                                            secondary = selSecondary,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                isPetSel -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF060E20))
+                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
+                                    ) {
+                                        PetSkinThumb(
+                                            primary = selPrimary,
+                                            secondary = selSecondary,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                isWepSel -> {
                                     Box(
                                         modifier = Modifier
                                             .size(width = 62.dp, height = 40.dp)
@@ -461,7 +528,7 @@ fun ShopScreen(
                                             .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
                                     ) {
                                         WeaponSkinThumb(
-                                            skinId = selectedItem.targetId,
+                                            skinId = if (selectedItem.kind == "SKIN") selectedItem.targetId else "skin_default",
                                             primary = selPrimary,
                                             secondary = selSecondary,
                                             modifier = Modifier.fillMaxSize()
@@ -484,68 +551,119 @@ fun ShopScreen(
                                     }
                                 }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
+                                    Surface(
+                                        color = rarityAccent(selectedItem.rarity).copy(alpha = 0.2f),
+                                        shape = RoundedCornerShape(4.dp),
+                                        border = BorderStroke(0.8.dp, rarityAccent(selectedItem.rarity).copy(alpha = 0.65f))
+                                    ) {
+                                        Text(
+                                            selectedItem.rarity,
+                                            color = rarityAccent(selectedItem.rarity),
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        color = Color(0x55132544),
+                                        shape = RoundedCornerShape(4.dp),
+                                        border = BorderStroke(0.8.dp, ShopNeonCyan.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            selectedItem.category.label,
+                                            color = Color(0xFFBAE6FD),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
                                     Text(
-                                        selectedItem.rarity,
-                                        color = rarityAccent(selectedItem.rarity),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Text(
-                                        "•",
-                                        color = Color.White.copy(alpha = 0.4f),
-                                        fontSize = 9.sp
-                                    )
-                                    Text(
-                                        if (isMissingModel) "SEM .GLB" else "3D GIRÁVEL",
+                                        if (isMissingModel) "SEM .GLB" else "3D",
                                         color = if (isMissingModel) Color(0xFFFBBF24) else ShopNeonCyan,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
                                 Text(
                                     selectedItem.name,
                                     color = Color.White,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     selectedItem.description,
                                     color = Color(0xFFCBD5E1),
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            if (selectedItem.missingModelFile != null) {
-                                Spacer(Modifier.height(4.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0x55EF4444))
-                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Filled.WarningAmber,
-                                        contentDescription = "Modelo ausente",
-                                        tint = Color(0xFFFDE047),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
+                                    val statusText = when {
+                                        isEquipped -> "EQUIPADO"
+                                        isOwned -> "NO COFRE"
+                                        selectedItem.priceGems > 0 -> "${selectedItem.priceGems} DIAMANTES"
+                                        selectedItem.priceCoins > 0 -> "${selectedItem.priceCoins} OURO"
+                                        else -> "GRÁTIS"
+                                    }
+                                    val statusCol = when {
+                                        isEquipped -> Color(0xFF34D399)
+                                        isOwned -> ShopNeonCyan
+                                        else -> ShopNeonYellow
+                                    }
                                     Text(
-                                        "Arquivo necessário: ${selectedItem.missingModelFile}",
-                                        color = Color(0xFFFDE047),
+                                        statusText,
+                                        color = statusCol,
                                         fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Black
                                     )
+                                    val origPrice = when {
+                                        selectedItem.priceGems > 0 && selectedItem.originalPriceGems > selectedItem.priceGems -> "${selectedItem.originalPriceGems}"
+                                        selectedItem.priceCoins > 0 && selectedItem.originalPriceCoins > selectedItem.priceCoins -> "${selectedItem.originalPriceCoins}"
+                                        else -> null
+                                    }
+                                    if (origPrice != null && !isOwned) {
+                                        Text(
+                                            origPrice,
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 8.5.sp,
+                                            textDecoration = TextDecoration.LineThrough
+                                        )
+                                    }
                                 }
-                            }
+                                if (selectedItem.missingModelFile != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x55EF4444))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.WarningAmber,
+                                            contentDescription = "Modelo ausente",
+                                            tint = Color(0xFFFDE047),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            "Arquivo necessário: ${selectedItem.missingModelFile}",
+                                            color = Color(0xFFFDE047),
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -784,6 +902,8 @@ fun ShopScreen(
                                 selectedItem.kind == "CHARACTER" ||
                                     selectedItem.kind == "SKIN" ||
                                     selectedItem.kind == "GLOO_SKIN" ||
+                                    selectedItem.kind == "CAR_SKIN" ||
+                                    selectedItem.kind == "PET_SKIN" ||
                                     selectedItem.kind == "BACKPACK_SKIN"
                                 ) -> "EQUIPAR"
                             isOwned -> "JÁ ADQUIRIDO"
@@ -889,6 +1009,8 @@ private fun ShopProductCard(
         else -> accentCol.copy(alpha = 0.65f)
     }
     val swatchCol = parseHexColor(item.swatchHex)
+    val realThumb = ShopThumbCache[shopThumbKey(item)]
+    val glooExactArt = glooSkinDrawableRes(item.targetId)
     val productArtRes = shopProductDrawableRes(item.targetId, item.previewModelId)
 
     Surface(
@@ -914,7 +1036,16 @@ private fun ShopProductCard(
                     )
             ) {
                 val secondaryCol = parseHexColor(item.secondaryHex)
+                val isGunGlbCard = item.previewModelId in setOf("awm_cube", "p90_cat_attacc", "mac10_cat_attacc", "tactical_rifle")
                 when {
+                    glooExactArt != null -> {
+                        Image(
+                            painter = painterResource(id = glooExactArt),
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     productArtRes != null -> {
                         Image(
                             painter = painterResource(id = productArtRes),
@@ -923,9 +1054,32 @@ private fun ShopProductCard(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    item.kind == "SKIN" -> {
-                        WeaponSkinThumb(
+                    realThumb != null -> {
+                        Image(
+                            bitmap = realThumb,
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    item.kind == "CAR_SKIN" -> {
+                        CarSkinThumb(
                             skinId = item.targetId,
+                            primary = swatchCol,
+                            secondary = secondaryCol,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    item.kind == "PET_SKIN" -> {
+                        PetSkinThumb(
+                            primary = swatchCol,
+                            secondary = secondaryCol,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    item.kind == "SKIN" || item.previewType == "WEAPON" || isGunGlbCard -> {
+                        WeaponSkinThumb(
+                            skinId = if (item.kind == "SKIN") item.targetId else "skin_default",
                             primary = swatchCol,
                             secondary = secondaryCol,
                             modifier = Modifier.fillMaxSize()

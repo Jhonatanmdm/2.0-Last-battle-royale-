@@ -24,9 +24,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.runtime.remember
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.RankedCatalog
 import com.example.data.UserProfile
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyberCyan
@@ -84,8 +90,8 @@ private fun AccentDrawerFrame(
                 .width(widthDp.dp)
                 .fillMaxHeight(),
             shape = RoundedCornerShape(12.dp),
-            color = HudDarkGlass,
-            border = BorderStroke(1.5.dp, HudStrokeBlue)
+            color = Color(0xF012161C),
+            border = BorderStroke(1.2.dp, Color(0x3DFFFFFF))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Image(
@@ -99,7 +105,7 @@ private fun AccentDrawerFrame(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xDA060E20), Color(0xEC071228))
+                                listOf(Color(0xE010141A), Color(0xF212161C))
                             )
                         )
                 )
@@ -109,7 +115,7 @@ private fun AccentDrawerFrame(
                             .fillMaxWidth()
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xE80B1E42), Color(0xD80A1324))
+                                    listOf(Color(0xEE1A2029), Color(0xE612161C))
                                 )
                             )
                             .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -120,7 +126,7 @@ private fun AccentDrawerFrame(
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.headlineMedium.copy(fontStyle = FontStyle.Italic),
-                                color = SunsetGold
+                                color = Color(0xFFD9A938)
                             )
                             Text(
                                 text = subtitle,
@@ -143,23 +149,44 @@ private fun AccentDrawerFrame(
 
 @Composable
 fun EventsPanel(
+    profile: UserProfile = UserProfile(userId = ""),
     onOpenModeSelect: () -> Unit,
+    onOpenRanked: () -> Unit = onOpenModeSelect,
+    onOpenShop: () -> Unit = onOpenModeSelect,
     onStartTraining: () -> Unit,
     onClose: () -> Unit
 ) {
-    AccentDrawerFrame("EVENTOS", "Temporada 1 • Ilha Solaris", onClose, bgResId = R.drawable.img_event_summer) {
+    val matches = profile.matchesPlayed.toInt()
+    val elims = profile.eliminations.toInt()
+    val wins = profile.wins.toInt()
+    val ranked = remember(profile.matchesPlayed, profile.wins, profile.eliminations) {
+        RankedCatalog.statusFor(profile)
+    }
+
+    val panelCard = Color(0xE6181E27)
+    val accentGold = Color(0xFFD9A938)
+    val accentSteel = Color(0xFF9FB2C6)
+
+    AccentDrawerFrame(
+        title = "EVENTOS",
+        subtitle = "Temporada 1 • Last Stand Battle Royale",
+        onClose = onClose,
+        widthDp = 390,
+        bgResId = R.drawable.img_event_summer
+    ) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
+                // 1. Featured Event: Operação Ilha Solaris
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = SlateElevated,
-                    border = BorderStroke(1.5.dp, ElectricBlue)
+                    color = panelCard,
+                    border = BorderStroke(1.3.dp, accentGold.copy(alpha = 0.85f))
                 ) {
                     Column {
-                        Box(modifier = Modifier.fillMaxWidth().height(112.dp)) {
+                        Box(modifier = Modifier.fillMaxWidth().height(104.dp)) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_event_summer),
-                                contentDescription = "Evento de Verão",
+                                contentDescription = "Operação Ilha Solaris",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -168,10 +195,23 @@ fun EventsPanel(
                                     .fillMaxSize()
                                     .background(
                                         Brush.horizontalGradient(
-                                            listOf(Color.Transparent, Color(0xCC061126))
+                                            listOf(Color(0x5512161C), Color(0xE612161C))
                                         )
                                     )
                             )
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = accentGold,
+                                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                            ) {
+                                Text(
+                                    "ATIVO",
+                                    color = Color(0xFF10141A),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
@@ -179,34 +219,41 @@ fun EventsPanel(
                                 horizontalAlignment = Alignment.End
                             ) {
                                 Text(
-                                    text = "EVENTO DE VERÃO",
+                                    text = "OPERAÇÃO ILHA SOLARIS",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Black,
                                         fontStyle = FontStyle.Italic
                                     ),
-                                    color = TextPrimary
+                                    color = Color.White
                                 )
                                 Text(
-                                    text = "ILHA SOLARIS",
+                                    text = "TEMPORADA 1 • ${matches}/5 PARTIDAS",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = HudStartYellow
+                                    color = accentGold
                                 )
                             }
                         }
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
-                                text = "Complete partidas na Ilha Solaris, acumule eliminações e suba de nível nesta temporada.",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "Salte desarmado na Ilha Solaris, colete armas no chão e conquiste ouro e XP a cada partida.",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { (matches.toFloat() / 5f).coerceIn(0f, 1f) },
+                                color = accentGold,
+                                trackColor = Color(0x2EFFFFFF),
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
                             )
                             Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = onOpenModeSelect,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = HudStartYellow,
-                                    contentColor = ObsidianDeep
+                                    containerColor = accentGold,
+                                    contentColor = Color(0xFF10141A)
                                 ),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("event_open_modes_btn")
                             ) {
                                 Text(
                                     "ESCOLHER MODO",
@@ -217,39 +264,152 @@ fun EventsPanel(
                     }
                 }
             }
+
             item {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = SlateElevated,
-                    border = BorderStroke(1.dp, BorderSubtle)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // 2. Ranked 28-Tier Sprint
+                EventActionCard(
+                    icon = Icons.Filled.EmojiEvents,
+                    badge = "RANQUEADA • ${RankedCatalog.totalDivisions} NÍVEIS",
+                    title = "Corrida ao Grão-Mestre VIII",
+                    description = "Patente atual: ${ranked.fullTitle} (${ranked.currentRp} RP). Suba de Bronze I até Grão-Mestre VIII.",
+                    progressText = "${ranked.fullTitle} • ${ranked.currentRp} RP",
+                    progress = ranked.progressFraction,
+                    actionLabel = "VER RANK",
+                    accent = accentGold,
+                    onClick = onOpenRanked
+                )
+            }
+
+            item {
+                // 3. Classic Opala Coupé Hunt
+                EventActionCard(
+                    icon = Icons.Filled.DirectionsCar,
+                    badge = "VEÍCULOS NO MAPA",
+                    title = "Rota do Opala Coupé",
+                    description = "6 Opalas estacionados pelas cidades e cruzamentos da Ilha Solaris. Use o minimapa para encontrar.",
+                    progressText = "6 veículos ativos no mapa",
+                    progress = 1f,
+                    actionLabel = "CAÇAR",
+                    accent = accentSteel,
+                    onClick = onStartTraining
+                )
+            }
+
+            item {
+                // 4. Tactical Gloo & Arsenal Combat Challenge
+                EventActionCard(
+                    icon = Icons.Filled.Shield,
+                    badge = "COMBATE TÁTICO",
+                    title = "Muralha de Gelo & Arsenal",
+                    description = "Acumule 10 eliminações na Ilha Solaris e confira as paredes de gelo 3D disponíveis na Loja.",
+                    progressText = "${elims.coerceAtMost(10)}/10 eliminações",
+                    progress = (elims.toFloat() / 10f).coerceIn(0f, 1f),
+                    actionLabel = "VER LOJA",
+                    accent = accentSteel,
+                    onClick = onOpenShop
+                )
+            }
+
+            item {
+                // 5. Tactical Chicken Victory Event
+                EventActionCard(
+                    icon = Icons.Filled.Pets,
+                    badge = "VITÓRIAS SOLARIS",
+                    title = "Esquadrão Frango Tático",
+                    description = "Conquiste 3 vitórias em qualquer modo da Ilha Solaris com o seu companheiro Frango Tático.",
+                    progressText = "${wins.coerceAtMost(3)}/3 vitórias",
+                    progress = (wins.toFloat() / 3f).coerceIn(0f, 1f),
+                    actionLabel = "JOGAR",
+                    accent = accentGold,
+                    onClick = onStartTraining
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventActionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    badge: String,
+    title: String,
+    description: String,
+    progressText: String,
+    progress: Float,
+    actionLabel: String,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xE6181E27),
+        border = BorderStroke(1.dp, Color(0x2EFFFFFF))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(11.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = accent.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("OPERAÇÃO ILHA SOLARIS", style = MaterialTheme.typography.titleMedium, color = CyberCyan)
-                            Text(
-                                "Salte do avião e conquiste ouro e XP na arena.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = onStartTraining,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ElectricBlue,
-                                contentColor = TextPrimary
-                            ),
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Text("JOGAR", style = MaterialTheme.typography.labelLarge)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                         }
                     }
+                    Spacer(Modifier.width(9.dp))
+                    Column {
+                        Text(
+                            text = badge,
+                            color = accent,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = TextPrimary
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = onClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (accent == Color(0xFFD9A938)) accent else Color(0xFF2B3543),
+                        contentColor = if (accent == Color(0xFFD9A938)) Color(0xFF10141A) else Color.White
+                    ),
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text(actionLabel, fontSize = 11.sp, fontWeight = FontWeight.Black)
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                color = accent,
+                trackColor = Color(0x28FFFFFF),
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = progressText,
+                fontSize = 10.sp,
+                color = Color(0xFFCBD5E1),
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

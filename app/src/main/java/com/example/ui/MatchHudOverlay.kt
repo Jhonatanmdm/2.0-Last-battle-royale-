@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.AirlineSeatFlat
 import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -88,6 +89,8 @@ import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.SolarYellow
 import com.example.ui.theme.TextPrimary
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private val RefControlFill = Color(0x660B1220)
@@ -120,6 +123,8 @@ fun MatchHudOverlay(
     hudLayout: HudLayoutConfig = HudLayoutConfig()
 ) {
     var showInventory by remember { mutableStateOf(false) }
+    var showFullMap by remember { mutableStateOf(false) }
+    var mapMarker by remember { mutableStateOf<Pair<Float, Float>?>(null) }
 
     val activeWeaponName = remember(hud.selectedWeaponId, weaponName) {
         GameCatalog.weaponById(hud.selectedWeaponId).name.ifEmpty { weaponName }
@@ -170,23 +175,30 @@ fun MatchHudOverlay(
             }
         }
 
-        // TOP-LEFT: Minimap "Ilha Solaris"
+        // TOP-LEFT: Interactive Zoomed Minimap (tap to open full-screen map) + live region name
         Column(
             modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box {
-                TacticalMiniMap(hud = hud, modifier = Modifier.size(92.dp))
+                TacticalMiniMap(
+                    hud = hud,
+                    markerPos = mapMarker,
+                    onClick = { showFullMap = true },
+                    modifier = Modifier.size(96.dp)
+                )
                 Surface(
-                    color = Color(0xC8070A11),
+                    color = Color(0xD8070A11),
                     shape = RoundedCornerShape(4.dp),
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
                 ) {
                     Text(
-                        "Ilha Solaris",
+                        hud.regionName.ifBlank { "ILHA SOLARIS" },
                         color = Color.White,
-                        fontSize = 8.5.sp,
+                        fontSize = 7.5.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                     )
                 }
@@ -210,7 +222,12 @@ fun MatchHudOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            CompassStrip(playerYawRad = hud.playerYaw)
+            CompassStrip(
+                playerYawRad = hud.playerYaw,
+                playerX = hud.playerX,
+                playerZ = hud.playerZ,
+                markerPos = mapMarker
+            )
 
             Surface(
                 color = if (!hud.inZone) CrimsonAlert.copy(alpha = 0.88f) else Color(0x99071022),
@@ -319,15 +336,16 @@ fun MatchHudOverlay(
             }
 
             if (hud.phase == "GROUND") {
-                val primaryActive = hud.selectedWeaponId == hud.primaryWeaponId
+                val hasPrimary = hud.primaryWeaponId.isNotBlank()
+                val primaryActive = hasPrimary && hud.selectedWeaponId == hud.primaryWeaponId
                 Surface(
                     color = if (primaryActive) Color(0xB80E2E54) else Color(0x880B182E),
                     shape = RoundedCornerShape(5.dp),
-                    border = BorderStroke(if (primaryActive) 1.5.dp else 1.dp, if (primaryActive) Color.White else Color(0x88FFFFFF)),
+                    border = BorderStroke(if (primaryActive) 1.5.dp else 1.dp, if (primaryActive) Color.White else Color(0x66FFFFFF)),
                     modifier = Modifier
                         .width(196.dp)
                         .height(50.dp)
-                        .clickable { onSwitchWeapon(hud.primaryWeaponId) }
+                        .clickable(enabled = hasPrimary) { onSwitchWeapon(hud.primaryWeaponId) }
                         .testTag("weapon_slot_primary")
                 ) {
                     Column(
@@ -341,23 +359,31 @@ fun MatchHudOverlay(
                         ) {
                             Column {
                                 Text(
-                                    text = if (primaryActive) "${hud.ammo}/${hud.reserveAmmo}"
-                                    else "${hud.slotAmmo[hud.primaryWeaponId] ?: GameCatalog.weaponById(hud.primaryWeaponId).magSize}",
-                                    color = Color.White,
+                                    text = when {
+                                        !hasPrimary -> "VAZIO"
+                                        primaryActive -> "${hud.ammo}/${hud.reserveAmmo}"
+                                        else -> "${hud.slotAmmo[hud.primaryWeaponId] ?: GameCatalog.weaponById(hud.primaryWeaponId).magSize}"
+                                    },
+                                    color = if (hasPrimary) Color.White else Color(0xFF94A3B8),
                                     fontWeight = FontWeight.Black,
                                     fontSize = 14.sp
                                 )
                                 Text(
-                                    text = if (hud.reloading && primaryActive) "RECARREGANDO..."
-                                    else GameCatalog.weaponById(hud.primaryWeaponId).name,
-                                    color = if (hud.reloading && primaryActive) SolarYellow else Color(0xFFDCE7F3),
+                                    text = when {
+                                        !hasPrimary -> "PEGUE ARMA NO CHÃO"
+                                        hud.reloading && primaryActive -> "RECARREGANDO..."
+                                        else -> GameCatalog.weaponById(hud.primaryWeaponId).name
+                                    },
+                                    color = if (hud.reloading && primaryActive) SolarYellow else if (hasPrimary) Color(0xFFDCE7F3) else Color(0xFFFACC15),
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            WeaponSilhouetteGlyph("RIFLE", Color.White, Modifier.width(74.dp).height(28.dp))
+                            if (hasPrimary) {
+                                WeaponSilhouetteGlyph("RIFLE", Color.White, Modifier.width(74.dp).height(28.dp))
+                            }
                         }
                         Box(
                             modifier = Modifier
@@ -365,10 +391,10 @@ fun MatchHudOverlay(
                                 .height(3.dp)
                                 .background(Color(0x44FFFFFF))
                         ) {
-                            val frac = (hud.ammo.toFloat() / hud.magSize.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                            val frac = if (hasPrimary) (hud.ammo.toFloat() / hud.magSize.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) else 0f
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(if (primaryActive) frac else 1f)
+                                    .fillMaxWidth(if (primaryActive) frac else if (hasPrimary) 1f else 0f)
                                     .height(3.dp)
                                     .background(if (hud.reloading && primaryActive) SolarYellow else Color.White)
                             )
@@ -378,20 +404,21 @@ fun MatchHudOverlay(
 
                 Row(modifier = Modifier.width(196.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     listOf(
-                        Triple(hud.secondaryWeaponId, "SHOTGUN", hud.slotAmmo[hud.secondaryWeaponId]?.toString() ?: "8"),
-                        Triple(hud.pistolWeaponId, "PISTOL", hud.slotAmmo[hud.pistolWeaponId]?.toString() ?: "15"),
+                        Triple(hud.secondaryWeaponId, "SHOTGUN", if (hud.secondaryWeaponId.isNotBlank()) (hud.slotAmmo[hud.secondaryWeaponId]?.toString() ?: "0") else "—"),
+                        Triple(hud.pistolWeaponId, "PISTOL", if (hud.pistolWeaponId.isNotBlank()) (hud.slotAmmo[hud.pistolWeaponId]?.toString() ?: "0") else "—"),
                         Triple("melee_fists", "FIST", "∞")
                     ).forEach { (wId, kind, ammoTxt) ->
-                        val active = hud.selectedWeaponId == wId
+                        val hasSlot = wId.isNotBlank()
+                        val active = hasSlot && hud.selectedWeaponId == wId
                         Surface(
                             color = if (active) Color(0xB80E2E54) else Color(0x880B182E),
                             shape = RoundedCornerShape(4.dp),
-                            border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) Color.White else Color(0x70FFFFFF)),
+                            border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) Color.White else Color(0x60FFFFFF)),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
-                                .clickable { onSwitchWeapon(wId) }
-                                .testTag("weapon_slot_$wId")
+                                .clickable(enabled = hasSlot) { onSwitchWeapon(wId) }
+                                .testTag("weapon_slot_${if (hasSlot) wId else kind.lowercase()}")
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxSize().padding(3.dp),
@@ -401,11 +428,11 @@ fun MatchHudOverlay(
                                 if (kind == "FIST") {
                                     Icon(Icons.Filled.SportsMma, contentDescription = "Punho", tint = Color.White, modifier = Modifier.size(22.dp))
                                 } else {
-                                    WeaponSilhouetteGlyph(kind, Color.White, Modifier.width(42.dp).height(20.dp))
+                                    WeaponSilhouetteGlyph(kind, if (hasSlot) Color.White else Color(0x55FFFFFF), Modifier.width(42.dp).height(20.dp))
                                 }
                                 Text(
                                     text = if (active && wId != "melee_fists") "${hud.ammo}" else ammoTxt,
-                                    color = Color.White,
+                                    color = if (hasSlot) Color.White else Color(0xFF94A3B8),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp
                                 )
@@ -431,6 +458,45 @@ fun MatchHudOverlay(
                 Icon(Icons.Filled.FlightTakeoff, contentDescription = "Saltar do avião")
                 Spacer(Modifier.width(8.dp))
                 Text("SALTAR DO AVIÃO", fontWeight = FontWeight.Black, fontSize = 14.sp)
+            }
+        }
+
+        // Skydiving / Parachute stage banner & manual deploy trigger
+        if (hud.phase == "DROPPING" && !hud.matchEnded) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Black.copy(alpha = 0.56f),
+                    border = BorderStroke(1.dp, if (hud.dropStage == "FREEFALL") SolarYellow.copy(alpha = 0.7f) else CyberCyan.copy(alpha = 0.7f))
+                ) {
+                    Text(
+                        text = if (hud.dropStage == "FREEFALL") "QUEDA LIVRE • ${hud.altitudeM}m" else "PARAQUEDAS • ${hud.altitudeM}m",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+                if (hud.dropStage == "FREEFALL") {
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onJump,
+                        colors = ButtonDefaults.buttonColors(containerColor = CyberCyan, contentColor = ObsidianDeep),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("deploy_parachute_button")
+                    ) {
+                        Icon(Icons.Filled.FlightLand, contentDescription = "Abrir paraquedas")
+                        Spacer(Modifier.width(6.dp))
+                        Text("ABRIR PARAQUEDAS", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    }
+                }
             }
         }
 
@@ -779,6 +845,16 @@ fun MatchHudOverlay(
             )
         }
 
+        if (showFullMap && !hud.matchEnded) {
+            TacticalMapOverlay(
+                hud = hud,
+                markerPos = mapMarker,
+                onSetMarker = { wx, wz -> mapMarker = wx to wz },
+                onClearMarker = { mapMarker = null },
+                onClose = { showFullMap = false }
+            )
+        }
+
         if (hud.matchEnded) {
             Box(
                 modifier = Modifier.fillMaxSize().background(Color(0xBB070A11)),
@@ -820,27 +896,78 @@ fun MatchHudOverlay(
 }
 
 @Composable
-private fun CompassStrip(playerYawRad: Float) {
-    val headingDeg = (((-Math.toDegrees(playerYawRad.toDouble())).toInt() % 360) + 360) % 360
-    val cardinals = listOf(0 to "N", 45 to "NE", 90 to "E", 135 to "SE", 180 to "S", 225 to "SW", 270 to "W", 315 to "NW")
-    Surface(
-        color = Color(0x66071022),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-    ) {
-        Row(
-            modifier = Modifier.width(244.dp).padding(horizontal = 10.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+private fun CompassStrip(
+    playerYawRad: Float,
+    playerX: Float = 0f,
+    playerZ: Float = 0f,
+    markerPos: Pair<Float, Float>? = null
+) {
+    val headingDeg = (((-Math.toDegrees(playerYawRad.toDouble())) % 360.0) + 360.0) % 360.0
+    val headingInt = headingDeg.roundToInt() % 360
+    val cardinals = listOf(0 to "N", 45 to "NE", 90 to "L", 135 to "SE", 180 to "S", 225 to "SO", 270 to "O", 315 to "NO")
+    val markerInfo = markerPos?.let { (mx, mz) ->
+        val dx = (mx - playerX).toDouble()
+        val dz = (mz - playerZ).toDouble()
+        val distM = hypot(dx, dz).roundToInt()
+        val bearing = ((Math.toDegrees(atan2(dx, -dz)) % 360.0) + 360.0) % 360.0
+        var delta = bearing - headingDeg
+        if (delta > 180.0) delta -= 360.0
+        if (delta < -180.0) delta += 360.0
+        distM to delta.toFloat()
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Surface(
+            color = Color(0x88071022),
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
         ) {
-            listOf(-30, -15, 0, 15, 30).forEach { offset ->
-                val deg = (headingDeg + offset + 360) % 360
-                val match = cardinals.firstOrNull { abs(it.first - deg) <= 7 || abs(it.first - deg) >= 353 }
+            Box(modifier = Modifier.width(248.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(-30, -15, 0, 15, 30).forEach { offset ->
+                        val deg = (headingInt + offset + 360) % 360
+                        val match = cardinals.firstOrNull { abs(it.first - deg) <= 7 || abs(it.first - deg) >= 353 }
+                        Text(
+                            text = match?.second ?: deg.toString(),
+                            color = if (offset == 0) SolarYellow else Color(0xFFE2E8F0),
+                            fontWeight = if (offset == 0 || match != null) FontWeight.Black else FontWeight.Medium,
+                            fontSize = if (offset == 0) 11.5.sp else 9.5.sp
+                        )
+                    }
+                }
+                // Crisp center heading tick
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .width(2.dp)
+                        .height(4.dp)
+                        .background(SolarYellow)
+                )
+            }
+        }
+        if (markerInfo != null) {
+            val (distM, deltaDeg) = markerInfo
+            val frac = (deltaDeg / 45f).coerceIn(-1f, 1f)
+            val arrow = when {
+                deltaDeg < -22f -> "◀ "
+                deltaDeg > 22f -> " ▶"
+                else -> "▼ "
+            }
+            Surface(
+                color = Color(0xCC1E293B),
+                shape = RoundedCornerShape(5.dp),
+                border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.85f)),
+                modifier = Modifier.offset(x = (frac * 78f).dp)
+            ) {
                 Text(
-                    text = match?.second ?: deg.toString(),
-                    color = if (offset == 0) SolarYellow else Color(0xFFE2E8F0),
-                    fontWeight = if (offset == 0 || match != null) FontWeight.Black else FontWeight.Medium,
-                    fontSize = if (offset == 0) 11.5.sp else 9.5.sp
+                    text = if (deltaDeg > 22f) "DESTINO ${distM}m$arrow" else "${arrow}DESTINO ${distM}m",
+                    color = AmberGold,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                 )
             }
         }

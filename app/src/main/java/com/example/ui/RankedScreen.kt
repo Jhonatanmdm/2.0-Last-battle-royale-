@@ -277,9 +277,9 @@ fun RankedScreen(
                                 )
                             }
                             Text(
-                                text = "8 Patentes",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan
+                                text = "6 Ligas • ${RankedCatalog.totalDivisions} Patentes",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = HudStartYellow
                             )
                         }
 
@@ -290,11 +290,13 @@ fun RankedScreen(
                             items(RankedCatalog.tiers.reversed(), key = { it.id }) { tier ->
                                 val isCurrent = tier.id == status.tier.id
                                 val isUnlocked = status.currentRp >= tier.minRp
+                                val currentDivIdx = if (isCurrent) RankedCatalog.divisionIndexFor(tier, status.currentRp) else -1
                                 RankLadderRow(
                                     tier = tier,
                                     tierIndex = RankedCatalog.tiers.indexOf(tier),
                                     isCurrent = isCurrent,
-                                    isUnlocked = isUnlocked
+                                    isUnlocked = isUnlocked,
+                                    currentDivIdx = currentDivIdx
                                 )
                             }
                         }
@@ -328,16 +330,13 @@ private fun RankLadderRow(
     tier: RankedTierDef,
     tierIndex: Int,
     isCurrent: Boolean,
-    isUnlocked: Boolean
+    isUnlocked: Boolean,
+    currentDivIdx: Int
 ) {
     val accent = remember(tier.accentHex) { parseHexColor(tier.accentHex, SunsetGold) }
     val secondary = remember(tier.secondaryHex) { parseHexColor(tier.secondaryHex, Color(0xFF1E293B)) }
     val rangeLabel = if (tier.maxRp == Long.MAX_VALUE) "${tier.minRp}+ RP" else "${tier.minRp}–${tier.maxRp} RP"
-    val divText = when (tier.subdivisions) {
-        3 -> "Divisões I – III"
-        4 -> "Divisões I – IV"
-        else -> "Patente Suprema"
-    }
+    val divText = "I – ${RankedCatalog.romanFor(tier.subdivisions - 1)} (${tier.subdivisions} níveis)"
 
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -357,24 +356,24 @@ private fun RankLadderRow(
         modifier = Modifier.fillMaxWidth().testTag("rank_tier_${tier.id}")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RankEmblemCanvas(
                 primary = accent,
                 secondary = secondary,
-                division = "",
+                division = if (isCurrent) RankedCatalog.romanFor(currentDivIdx) else "",
                 tierIndex = tierIndex,
-                sizeDp = 42.dp
+                sizeDp = 44.dp
             )
             Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = tier.name.uppercase(),
                         color = if (isUnlocked) accent else Color(0xFF94A3B8),
                         fontWeight = FontWeight.Black,
-                        fontSize = 14.sp
+                        fontSize = 13.5.sp
                     )
                     Spacer(Modifier.width(8.dp))
                     Surface(
@@ -384,7 +383,7 @@ private fun RankLadderRow(
                         Text(
                             text = rangeLabel,
                             color = TextPrimary,
-                            fontSize = 9.5.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
@@ -395,9 +394,31 @@ private fun RankLadderRow(
                             Text(
                                 text = "ATUAL",
                                 color = ObsidianDeep,
-                                fontSize = 8.5.sp,
+                                fontSize = 8.sp,
                                 fontWeight = FontWeight.Black,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (d in 0 until tier.subdivisions) {
+                        val reached = isUnlocked && (!isCurrent || d <= currentDivIdx)
+                        val isDivHere = isCurrent && d == currentDivIdx
+                        Surface(
+                            shape = RoundedCornerShape(3.dp),
+                            color = when {
+                                isDivHere -> accent
+                                reached -> accent.copy(alpha = 0.28f)
+                                else -> Color(0x33FFFFFF)
+                            }
+                        ) {
+                            Text(
+                                text = RankedCatalog.romanFor(d),
+                                color = if (isDivHere) ObsidianDeep else if (reached) Color.White else Color(0xFF94A3B8),
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
                     }
@@ -405,7 +426,7 @@ private fun RankLadderRow(
                 Text(
                     text = "$divText  •  ${tier.seasonReward}",
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 9.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -435,69 +456,98 @@ internal fun RankEmblemCanvas(
             val cx = w / 2f
             val cy = h / 2f
 
-            // Wings accent for Platina+
-            if (tierIndex >= 3) {
-                val wingPath = Path().apply {
-                    moveTo(cx - w * 0.44f, cy - h * 0.14f)
-                    lineTo(cx - w * 0.18f, cy - h * 0.04f)
-                    lineTo(cx - w * 0.24f, cy + h * 0.18f)
-                    close()
-                    moveTo(cx + w * 0.44f, cy - h * 0.14f)
-                    lineTo(cx + w * 0.18f, cy - h * 0.04f)
-                    lineTo(cx + w * 0.24f, cy + h * 0.18f)
-                    close()
-                }
-                drawPath(wingPath, color = primary.copy(alpha = 0.72f))
+            // Double layered sharp wings matching LAST STAND rank crest chart
+            val outerWings = Path().apply {
+                // Left outer wing blades
+                moveTo(cx - w * 0.48f, cy - h * 0.24f)
+                lineTo(cx - w * 0.18f, cy - h * 0.10f)
+                lineTo(cx - w * 0.24f, cy + h * 0.04f)
+                lineTo(cx - w * 0.44f, cy - h * 0.06f)
+                close()
+                moveTo(cx - w * 0.42f, cy + h * 0.02f)
+                lineTo(cx - w * 0.18f, cy + h * 0.06f)
+                lineTo(cx - w * 0.22f, cy + h * 0.22f)
+                close()
+                // Right outer wing blades
+                moveTo(cx + w * 0.48f, cy - h * 0.24f)
+                lineTo(cx + w * 0.18f, cy - h * 0.10f)
+                lineTo(cx + w * 0.24f, cy + h * 0.04f)
+                lineTo(cx + w * 0.44f, cy - h * 0.06f)
+                close()
+                moveTo(cx + w * 0.42f, cy + h * 0.02f)
+                lineTo(cx + w * 0.18f, cy + h * 0.06f)
+                lineTo(cx + w * 0.22f, cy + h * 0.22f)
+                close()
             }
+            drawPath(
+                outerWings,
+                brush = Brush.verticalGradient(
+                    if (tierIndex >= 5) listOf(Color.White, primary, secondary)
+                    else listOf(primary.copy(alpha = 0.95f), secondary)
+                )
+            )
 
-            // Hex/Shield outer crest
+            // Angular dark-interior shield crest with metallic rim
             val shield = Path().apply {
                 moveTo(cx, h * 0.08f)
-                lineTo(cx + w * 0.34f, h * 0.24f)
-                lineTo(cx + w * 0.28f, h * 0.68f)
-                lineTo(cx, h * 0.92f)
-                lineTo(cx - w * 0.28f, h * 0.68f)
-                lineTo(cx - w * 0.34f, h * 0.24f)
+                lineTo(cx + w * 0.29f, h * 0.22f)
+                lineTo(cx + w * 0.24f, h * 0.66f)
+                lineTo(cx, h * 0.90f)
+                lineTo(cx - w * 0.24f, h * 0.66f)
+                lineTo(cx - w * 0.29f, h * 0.22f)
                 close()
             }
             drawPath(
                 path = shield,
-                brush = Brush.verticalGradient(listOf(primary, secondary))
+                brush = Brush.verticalGradient(listOf(Color(0xFF1A1C24), secondary.copy(alpha = 0.92f), Color(0xFF0A0B0F)))
             )
             drawPath(
                 path = shield,
-                color = Color.White.copy(alpha = 0.85f),
-                style = Stroke(width = w * 0.04f)
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.92f), primary, secondary)),
+                style = Stroke(width = w * 0.055f)
             )
 
-            // Inner diamond facet
-            val gem = Path().apply {
-                moveTo(cx, h * 0.26f)
-                lineTo(cx + w * 0.16f, cy)
-                lineTo(cx, h * 0.74f)
-                lineTo(cx - w * 0.16f, cy)
+            // Crown silhouette inside shield top
+            val crown = Path().apply {
+                moveTo(cx - w * 0.13f, cy + h * 0.03f)
+                lineTo(cx - w * 0.16f, cy - h * 0.16f)
+                lineTo(cx - w * 0.06f, cy - h * 0.06f)
+                lineTo(cx, cy - h * 0.20f)
+                lineTo(cx + w * 0.06f, cy - h * 0.06f)
+                lineTo(cx + w * 0.16f, cy - h * 0.16f)
+                lineTo(cx + w * 0.13f, cy + h * 0.03f)
                 close()
             }
-            drawPath(gem, color = Color(0x55FFFFFF))
-            drawCircle(
-                color = Color(0xAA000000),
-                radius = w * 0.14f,
-                center = Offset(cx, cy)
-            )
+            drawPath(crown, color = primary)
+
+            // Bottom badge ribbon bar for Roman numeral / tier mark
+            val ribbon = Path().apply {
+                moveTo(cx - w * 0.22f, h * 0.60f)
+                lineTo(cx + w * 0.22f, h * 0.60f)
+                lineTo(cx + w * 0.17f, h * 0.80f)
+                lineTo(cx - w * 0.17f, h * 0.80f)
+                close()
+            }
+            drawPath(ribbon, color = Color(0xEE080B12))
+            drawPath(ribbon, color = primary, style = Stroke(width = w * 0.025f))
         }
         if (division.isNotEmpty()) {
             Text(
                 text = division,
                 color = Color.White,
                 fontWeight = FontWeight.Black,
-                fontSize = if (sizeDp > 60.dp) 18.sp else 10.sp
+                fontStyle = FontStyle.Italic,
+                fontSize = if (sizeDp > 60.dp) 13.sp else 7.5.sp,
+                modifier = Modifier.padding(top = sizeDp * 0.36f)
             )
         } else {
             Icon(
                 imageVector = Icons.Filled.EmojiEvents,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(sizeDp * 0.24f)
+                modifier = Modifier
+                    .padding(top = sizeDp * 0.36f)
+                    .size(sizeDp * 0.16f)
             )
         }
     }

@@ -131,9 +131,6 @@ data class ShopItemDef(
 
 object GameCatalog {
     val missingAssetsNotice = listOf(
-        "j.b_chimpanski.glb (substituído pelo Chisel Dream 3D)",
-        "veiculo_jeep.glb / veiculo_moto.glb (Veículos 3D)",
-        "pet_panda.glb / pet_aguia.glb (Pets 3D)",
         "cabelo_pack.glb / mascara_tatica.glb / calca_cargo.glb / tenis_urban.glb (Moda modular separada)"
     )
 
@@ -181,17 +178,6 @@ object GameCatalog {
             armorHex = "#1E3A8A",
             priceCoins = 0,
             rarity = "LENDÁRIO"
-        ),
-        CharacterDef(
-            id = "kaelen",
-            name = "KAELEN",
-            role = "Assalto Tático • Customizável",
-            perk = "+10% velocidade ao recarregar • Visual dinâmico",
-            primaryHex = "#1E293B",
-            accentHex = "#22D3EE",
-            armorHex = "#334155",
-            priceCoins = 0,
-            rarity = "ÉPICO"
         )
     )
 
@@ -271,189 +257,7 @@ object GameCatalog {
             previewModelId = "chisel_dream_beta",
             isFeatured = true
         ),
-        // === MODA (Visualização em tempo real no personagem Kaelen) ===
-        ShopItemDef(
-            id = "fashion_horizonte",
-            name = "Conjunto Horizonte",
-            kind = "FASHION",
-            targetId = "fashion_horizonte",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 0,
-            priceGems = 75,
-            originalPriceGems = 150,
-            discountPercent = 50,
-            rarity = "LENDÁRIO",
-            swatchHex = "#EF4444",
-            description = "Jaqueta preta com vermelho neon, calça tática e máscara facial no Kaelen.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1184276,"pantsHex":921104,"accentHex":15680580,"hairHex":1118481,"visorHex":15680580,"shoeHex":14431557,"shoeAccentHex":16185078,"maskVisible":true,"maskHex":987154,"backpackVisible":true}""",
-            isFeatured = true
-        ),
-        ShopItemDef(
-            id = "fashion_vortice_azul",
-            name = "Jaqueta Vórtice Azul",
-            kind = "FASHION",
-            targetId = "fashion_vortice_azul",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 900,
-            originalPriceCoins = 1500,
-            discountPercent = 40,
-            rarity = "ÉPICO",
-            swatchHex = "#2563EB",
-            description = "Conjunto azul elétrico com detalhes cibernéticos brancos.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1918666,"pantsHex":1056058,"accentHex":3718648,"hairHex":2565933,"visorHex":3718648,"shoeHex":2451179,"shoeAccentHex":15922425,"maskVisible":true,"maskHex":1522026,"backpackVisible":true}""",
-            isFeatured = true
-        ),
-        ShopItemDef(
-            id = "fashion_espectro_branco",
-            name = "Traje Espectro Alpha",
-            kind = "FASHION",
-            targetId = "fashion_espectro_branco",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 1200,
-            originalPriceCoins = 2000,
-            discountPercent = 40,
-            rarity = "ÉPICO",
-            swatchHex = "#E2E8F0",
-            description = "Estilo urbano branco gelo com traços carmesim.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":14869221,"pantsHex":2501170,"accentHex":14431557,"hairHex":14869221,"visorHex":15680580,"shoeHex":15132390,"shoeAccentHex":14431557,"maskVisible":true,"maskHex":13487565,"backpackVisible":true}"""
-        ),
-        ShopItemDef(
-            id = "fashion_cabelo_neve",
-            name = "Cabelo Gelo Urbano",
-            kind = "FASHION",
-            targetId = "fashion_cabelo_neve",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 450,
-            originalPriceCoins = 750,
-            discountPercent = 40,
-            rarity = "RARO",
-            swatchHex = "#F8FAFC",
-            description = "Visual aplicado em tempo real no cabelo do Kaelen.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1976123,"pantsHex":1056058,"accentHex":2282478,"hairHex":15922425,"visorHex":2282478,"shoeHex":15922425,"shoeAccentHex":2282478,"maskVisible":false,"backpackVisible":true}"""
-        ),
-        ShopItemDef(
-            id = "fashion_mascara_rubra",
-            name = "Máscara Bandana Rubra",
-            kind = "FASHION",
-            targetId = "fashion_mascara_rubra",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 380,
-            originalPriceCoins = 640,
-            discountPercent = 40,
-            rarity = "RARO",
-            swatchHex = "#DC2626",
-            description = "Aplica bandana tática escura com detalhe vermelho no rosto.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1976123,"pantsHex":1056058,"accentHex":14431557,"hairHex":1118481,"visorHex":14431557,"shoeHex":1976123,"shoeAccentHex":14431557,"maskVisible":true,"maskHex":9961472,"backpackVisible":true}"""
-        ),
-        ShopItemDef(
-            id = "fashion_calca_cargo",
-            name = "Calça Cargo Sombria",
-            kind = "FASHION",
-            targetId = "fashion_calca_cargo",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 520,
-            originalPriceCoins = 860,
-            discountPercent = 40,
-            rarity = "RARO",
-            swatchHex = "#475569",
-            description = "Calça tática reforçada com costura amarela neon.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1976123,"pantsHex":1184274,"accentHex":16436245,"hairHex":1118481,"visorHex":16436245,"shoeHex":16436245,"shoeAccentHex":1118481,"maskVisible":false,"backpackVisible":true}"""
-        ),
-        ShopItemDef(
-            id = "fashion_tenis_solar",
-            name = "Tênis Runner Solar",
-            kind = "FASHION",
-            targetId = "fashion_tenis_solar",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 420,
-            originalPriceCoins = 700,
-            discountPercent = 40,
-            rarity = "RARO",
-            swatchHex = "#FACC15",
-            description = "Calçado esportivo em alto contraste preto e amarelo.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1976123,"pantsHex":1056058,"accentHex":16436245,"hairHex":1118481,"visorHex":16436245,"shoeHex":16436245,"shoeAccentHex":1184274,"maskVisible":false,"backpackVisible":true}"""
-        ),
-        ShopItemDef(
-            id = "fashion_cyber_ninja",
-            name = "Ninja Cibernético",
-            kind = "FASHION",
-            targetId = "fashion_cyber_ninja",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 1150,
-            originalPriceCoins = 1750,
-            discountPercent = 34,
-            rarity = "ÉPICO",
-            swatchHex = "#EC4899",
-            description = "Armadura furtiva escura com detalhes magenta neon, capacete e máscara.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":986906,"pantsHex":723728,"accentHex":15485081,"hairHex":15485081,"visorHex":2282478,"shoeHex":15485081,"shoeAccentHex":986906,"maskVisible":true,"maskHex":986906,"helmetVisible":true,"helmetHex":986906,"helmetAccentHex":15485081,"backpackVisible":true}""",
-            isFeatured = true
-        ),
-        ShopItemDef(
-            id = "fashion_solar_commander",
-            name = "Comandante Solaris",
-            kind = "FASHION",
-            targetId = "fashion_solar_commander",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 0,
-            priceGems = 85,
-            originalPriceGems = 140,
-            discountPercent = 39,
-            rarity = "LENDÁRIO",
-            swatchHex = "#FACC15",
-            description = "Uniforme tático dourado e azul-marinho com visor e capacete de elite.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":1056058,"pantsHex":658966,"accentHex":16436245,"hairHex":16436245,"visorHex":16436245,"shoeHex":16436245,"shoeAccentHex":1056058,"maskVisible":false,"helmetVisible":true,"helmetHex":1056058,"helmetAccentHex":16436245,"backpackVisible":true}""",
-            isFeatured = true
-        ),
-        ShopItemDef(
-            id = "fashion_crimson_ghost",
-            name = "Fantasma Escarlate",
-            kind = "FASHION",
-            targetId = "fashion_crimson_ghost",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 980,
-            originalPriceCoins = 1480,
-            discountPercent = 34,
-            rarity = "ÉPICO",
-            swatchHex = "#EF4444",
-            description = "Traje de combate fosco com máscara carmesim e detalhes em brasa.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":2823444,"pantsHex":1118481,"accentHex":15680580,"hairHex":14431557,"visorHex":15680580,"shoeHex":14431557,"shoeAccentHex":1118481,"maskVisible":true,"maskHex":9961472,"helmetVisible":false,"backpackVisible":true}"""
-        ),
-        ShopItemDef(
-            id = "fashion_arctic_wolf",
-            name = "Lobo Ártico",
-            kind = "FASHION",
-            targetId = "fashion_arctic_wolf",
-            category = ShopCategory.MODA,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 890,
-            originalPriceCoins = 1350,
-            discountPercent = 34,
-            rarity = "RARO",
-            swatchHex = "#67E8F9",
-            description = "Camuflagem glacial branca e ciano com capacete de assalto.",
-            previewType = "FASHION",
-            fashionJson = """{"hoodieHex":14869221,"pantsHex":3359829,"accentHex":6809849,"hairHex":15922425,"visorHex":6809849,"shoeHex":6809849,"shoeAccentHex":15922425,"maskVisible":true,"maskHex":3359829,"helmetVisible":true,"helmetHex":14869221,"helmetAccentHex":6809849,"backpackVisible":true}"""
-        ),
+        // === MOCHILAS 3D REAIS (MODA) ===
         ShopItemDef(
             id = "item_mochila_militar",
             name = "Mochila Militar 3D",
@@ -602,7 +406,7 @@ object GameCatalog {
             discountPercent = 35,
             rarity = "RARO",
             swatchHex = "#38BDF8",
-            description = "1ª skin oficial de Gelo com a logotipo alada do Last Battle Royale!",
+            description = "1ª skin oficial de Gelo com a logotipo alada do Last Stand Battle Royale!",
             previewType = "ITEM",
             previewModelId = "gloo_wall_lbr_rare",
             isFeatured = true
@@ -959,69 +763,98 @@ object GameCatalog {
             previewType = "ITEM",
             previewModelId = "tactical_rifle"
         ),
-
-        // === VEÍCULOS (Modelos .glb ainda ausentes — reportados claramente) ===
         ShopItemDef(
-            id = "veh_jeep_tatico",
-            name = "Jipe Solaris",
-            kind = "VEHICLE",
-            targetId = "veh_jeep_tatico",
-            category = ShopCategory.VEICULOS,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 1800,
-            rarity = "ÉPICO",
-            swatchHex = "#38BDF8",
-            description = "Requer modelo 3D externo para renderização no showroom.",
-            previewType = "MISSING",
-            missingModelFile = "veiculo_jeep.glb"
-        ),
-        ShopItemDef(
-            id = "veh_moto_neon",
-            name = "Moto Nitro",
-            kind = "VEHICLE",
-            targetId = "veh_moto_neon",
-            category = ShopCategory.VEICULOS,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 0,
-            priceGems = 90,
+            id = "weapon_awm_cube_glb",
+            name = "AWM Cube",
+            kind = "ITEM",
+            targetId = "weapon_awm_cube_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1650,
+            originalPriceCoins = 2200,
+            discountPercent = 25,
             rarity = "LENDÁRIO",
-            swatchHex = "#FACC15",
-            description = "Requer modelo 3D externo para renderização no showroom.",
-            previewType = "MISSING",
-            missingModelFile = "veiculo_moto.glb"
+            swatchHex = "#F59E0B",
+            secondaryHex = "#1E293B",
+            description = "Sniper AWM Cube importada do GitHub com inspeção 3D real.",
+            previewType = "ITEM",
+            previewModelId = "awm_cube",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_p90_cat_glb",
+            name = "P90 Cat Attacc",
+            kind = "ITEM",
+            targetId = "weapon_p90_cat_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1400,
+            originalPriceCoins = 1850,
+            discountPercent = 24,
+            rarity = "ÉPICO",
+            swatchHex = "#EC4899",
+            secondaryHex = "#2E1065",
+            description = "Submetralhadora P90 Cat Attacc 3D real do GitHub.",
+            previewType = "ITEM",
+            previewModelId = "p90_cat_attacc",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_mac10_cat_glb",
+            name = "MAC-10 Cat Attacc",
+            kind = "ITEM",
+            targetId = "weapon_mac10_cat_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1250,
+            originalPriceCoins = 1700,
+            discountPercent = 26,
+            rarity = "ÉPICO",
+            swatchHex = "#A855F7",
+            secondaryHex = "#1E1B4B",
+            description = "Pistola-metralhadora MAC-10 Cat Attacc 3D real do GitHub.",
+            previewType = "ITEM",
+            previewModelId = "mac10_cat_attacc"
         ),
 
-        // === PETS (Modelos .glb ainda ausentes — reportados claramente) ===
+        // === VEÍCULOS (Apenas o carro original sem skins: Opala Coupé BR) ===
         ShopItemDef(
-            id = "pet_panda_tatico",
-            name = "Panda Tático",
-            kind = "PET",
-            targetId = "pet_panda_tatico",
+            id = "veh_opala_coupe",
+            name = "Opala Coupé BR",
+            kind = "CAR_SKIN",
+            targetId = "car_default",
+            category = ShopCategory.VEICULOS,
+            subTab = ShopSubTab.NORMAL,
+            priceCoins = 0,
+            priceGems = 0,
+            rarity = "PADRÃO",
+            swatchHex = "#38BDF8",
+            secondaryHex = "#0F172A",
+            description = "Carro oficial original Chevrolet Opala Coupé 3D estacionado em Ilha Solaris.",
+            previewType = "ITEM",
+            previewModelId = "opala_coupe",
+            shapeTag = "ORIGINAL",
+            isFeatured = true
+        ),
+
+        // === PETS (Apenas o pet 3D original: Frango Tático) ===
+        ShopItemDef(
+            id = "pet_chicken_default",
+            name = "Frango Tático",
+            kind = "PET_SKIN",
+            targetId = "pet_chicken_default",
             category = ShopCategory.PETS,
             subTab = ShopSubTab.NORMAL,
             priceCoins = 0,
-            priceGems = 99,
-            originalPriceGems = 165,
-            discountPercent = 40,
-            rarity = "ÉPICO",
-            swatchHex = "#E2E8F0",
-            description = "Requer modelo 3D externo para renderização no showroom.",
-            previewType = "MISSING",
-            missingModelFile = "pet_panda.glb"
-        ),
-        ShopItemDef(
-            id = "pet_aguia_solaris",
-            name = "Águia Solaris",
-            kind = "PET",
-            targetId = "pet_aguia_solaris",
-            category = ShopCategory.PETS,
-            subTab = ShopSubTab.NORMAL,
-            priceCoins = 1200,
-            rarity = "RARO",
-            swatchHex = "#F59E0B",
-            description = "Requer modelo 3D externo para renderização no showroom.",
-            previewType = "MISSING",
-            missingModelFile = "pet_aguia.glb"
+            priceGems = 0,
+            rarity = "PADRÃO",
+            swatchHex = "#F8FAFC",
+            secondaryHex = "#F97316",
+            description = "Companheiro 3D animado oficial do lobby.",
+            previewType = "ITEM",
+            previewModelId = "chicken_pet",
+            shapeTag = "ORIGINAL",
+            isFeatured = true
         )
     )
 
@@ -1096,41 +929,65 @@ data class RankedStatus(
 )
 
 object RankedCatalog {
+    private val ROMAN_NUMERALS = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
+
     val tiers = listOf(
         RankedTierDef("bronze", "Bronze", 1000L, 1299L, 3, "#CD7F32", "#7C4A1D", "200 Ouro + Emblema Bronze"),
         RankedTierDef("prata", "Prata", 1300L, 1599L, 3, "#CBD5E1", "#64748B", "400 Ouro + Emblema Prata"),
         RankedTierDef("ouro", "Ouro", 1600L, 2099L, 4, "#FACC15", "#B45309", "800 Ouro + Skin Arma Ouro"),
-        RankedTierDef("platina", "Platina", 2100L, 2599L, 4, "#2DD4BF", "#0F766E", "1000 Ouro + 20 Diamantes"),
-        RankedTierDef("diamante", "Diamante", 2600L, 3199L, 4, "#38BDF8", "#1D4ED8", "1500 Ouro + 40 Diamantes"),
-        RankedTierDef("mestre", "Mestre", 3200L, 3999L, 1, "#EF4444", "#991B1B", "2200 Ouro + 80 Diamantes"),
-        RankedTierDef("desafiante", "Desafiante", 4000L, 4999L, 1, "#F97316", "#7C2D12", "3000 Ouro + 120 Diamantes"),
-        RankedTierDef("grao_mestre", "Grão-Mestre", 5000L, Long.MAX_VALUE, 1, "#A855F7", "#FACC15", "Troféu S1 + 200 Diamantes")
+        RankedTierDef("diamante", "Diamante", 2100L, 2849L, 5, "#38BDF8", "#0284C7", "1500 Ouro + 40 Diamantes"),
+        RankedTierDef("mestre", "Mestre", 2850L, 3849L, 5, "#EF4444", "#991B1B", "2500 Ouro + 100 Diamantes"),
+        RankedTierDef("grao_mestre", "Grão-Mestre", 3850L, Long.MAX_VALUE, 8, "#FACC15", "#DC2626", "Troféu S1 + 250 Diamantes")
     )
+
+    val totalDivisions: Int get() = tiers.sumOf { it.subdivisions }
+
+    fun romanFor(index: Int): String = ROMAN_NUMERALS.getOrElse(index) { "I" }
 
     fun pointsFor(profile: UserProfile): Long =
         1000L + profile.matchesPlayed * 25L + profile.wins * 120L + profile.eliminations * 18L
 
     fun statusFor(profile: UserProfile): RankedStatus = statusForPoints(pointsFor(profile))
 
+    fun divisionIndexFor(tier: RankedTierDef, rp: Long): Int {
+        val safeRp = rp.coerceAtLeast(tier.minRp)
+        return if (tier.maxRp == Long.MAX_VALUE) {
+            // Grão-Mestre I..VIII: +250 RP per division
+            ((safeRp - tier.minRp) / 250L).toInt().coerceIn(0, tier.subdivisions - 1)
+        } else {
+            val span = ((tier.maxRp - tier.minRp + 1L) / tier.subdivisions).coerceAtLeast(1L)
+            ((safeRp - tier.minRp) / span).toInt().coerceIn(0, tier.subdivisions - 1)
+        }
+    }
+
     fun statusForPoints(rp: Long): RankedStatus {
         val safeRp = rp.coerceAtLeast(1000L)
         val idx = tiers.indexOfLast { safeRp >= it.minRp }.coerceAtLeast(0)
         val tier = tiers[idx]
         val nextTier = tiers.getOrNull(idx + 1)
-        val divLabel = if (tier.subdivisions <= 1) {
-            ""
-        } else {
+        val divIndex = divisionIndexFor(tier, safeRp)
+        val divLabel = romanFor(divIndex)
+        val nextTargetRp: Long? = if (nextTier != null) {
             val span = ((tier.maxRp - tier.minRp + 1L) / tier.subdivisions).coerceAtLeast(1L)
-            val divIndex = ((safeRp - tier.minRp) / span).toInt().coerceIn(0, tier.subdivisions - 1)
-            listOf("I", "II", "III", "IV").getOrElse(divIndex) { "I" }
+            if (divIndex < tier.subdivisions - 1) tier.minRp + (divIndex + 1L) * span else nextTier.minRp
+        } else if (divIndex < tier.subdivisions - 1) {
+            tier.minRp + (divIndex + 1L) * 250L
+        } else {
+            null
         }
-        val progress = if (nextTier == null) {
+        val progress = if (nextTargetRp == null) {
             1f
         } else {
-            ((safeRp - tier.minRp).toFloat() / (nextTier.minRp - tier.minRp).coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+            val divStart = if (tier.maxRp == Long.MAX_VALUE) {
+                tier.minRp + divIndex * 250L
+            } else {
+                val span = ((tier.maxRp - tier.minRp + 1L) / tier.subdivisions).coerceAtLeast(1L)
+                tier.minRp + divIndex * span
+            }
+            ((safeRp - divStart).toFloat() / (nextTargetRp - divStart).coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
         }
-        val fullTitle = if (divLabel.isEmpty()) tier.name else "${tier.name} $divLabel"
-        return RankedStatus(tier, divLabel, fullTitle, safeRp, nextTier?.minRp, progress)
+        val fullTitle = "${tier.name} $divLabel"
+        return RankedStatus(tier, divLabel, fullTitle, safeRp, nextTargetRp, progress)
     }
 }
 
@@ -1179,12 +1036,12 @@ object ElitePassCatalog {
         ElitePassTierDef(
             4, 40,
             ElitePassReward("350 Ouro", "Suprimento", coins = 350L, rarity = "COMUM", iconType = "COIN"),
-            ElitePassReward("Cabelo Gelo Urbano", "Visual Kaelen", grantItemId = "fashion_cabelo_neve", rarity = "RARO", iconType = "ITEM")
+            ElitePassReward("Mochila Cyber", "Visual 3D", grantItemId = "pack_cyber_jetpack", rarity = "RARO", iconType = "ITEM")
         ),
         ElitePassTierDef(
             5, 60,
             ElitePassReward("15 Diamantes", "Gema Solar", gems = 15L, rarity = "RARO", iconType = "GEM"),
-            ElitePassReward("Máscara Rubra", "Visual Kaelen", grantItemId = "fashion_mascara_rubra", rarity = "RARO", iconType = "ITEM")
+            ElitePassReward("Mochila Samurai", "Visual 3D", grantItemId = "pack_katana_shield", rarity = "ÉPICO", iconType = "ITEM")
         ),
         ElitePassTierDef(
             6, 80,
@@ -1299,42 +1156,36 @@ object VaultCatalog {
         VaultItemDef("bonebruiser", "Bonebruiser Scorch", VaultCategory.ROUPAS, "LENDÁRIO", "#F97316", "#2B1414", "Armadura infernal 3D completa.", starterOwned = true, isCharacterBundle = true, targetCharId = "bonebruiser"),
         VaultItemDef("chisel_dream", "Chisel Dream Alfa", VaultCategory.ROUPAS, "LENDÁRIO", "#FACC15", "#18243D", "Campeão Alfa S41 em tamanho real.", starterOwned = true, isCharacterBundle = true, targetCharId = "chisel_dream"),
         VaultItemDef("chisel_dream_beta", "Chisel Dream Beta", VaultCategory.ROUPAS, "LENDÁRIO", "#38BDF8", "#172554", "Guardião Beta S41 em tamanho real.", starterOwned = true, isCharacterBundle = true, targetCharId = "chisel_dream_beta"),
-        VaultItemDef("kaelen", "Kaelen Custom", VaultCategory.ROUPAS, "ÉPICO", "#22D3EE", "#1E293B", "Personagem modular que exibe todas as peças do Cofre.", starterOwned = true, isCharacterBundle = true, targetCharId = "kaelen"),
-        VaultItemDef("vault_outfit_horizonte", "Conjunto Horizonte", VaultCategory.ROUPAS, "LENDÁRIO", "#EF4444", "#121214", "Jaqueta preta com detalhes vermelho neon.", ownerCheckId = "fashion_horizonte", targetCharId = "kaelen", outfitOverrideJson = """{"hoodieHex":1184276,"pantsHex":921104,"accentHex":15680580,"hairHex":1118481,"visorHex":15680580,"shoeHex":14431557,"shoeAccentHex":16185078,"maskVisible":true,"maskHex":987154,"helmetVisible":false,"backpackVisible":true}"""),
-        VaultItemDef("vault_outfit_cyber_ninja", "Ninja Cibernético", VaultCategory.ROUPAS, "ÉPICO", "#EC4899", "#0F0F1A", "Traje furtivo com detalhes magenta e capacete.", ownerCheckId = "fashion_cyber_ninja", targetCharId = "kaelen", outfitOverrideJson = """{"hoodieHex":986906,"pantsHex":723728,"accentHex":15485081,"hairHex":15485081,"visorHex":2282478,"shoeHex":15485081,"shoeAccentHex":986906,"maskVisible":true,"maskHex":986906,"helmetVisible":true,"helmetHex":986906,"helmetAccentHex":15485081,"backpackVisible":true}"""),
-        VaultItemDef("vault_outfit_solar_cmd", "Comandante Solaris", VaultCategory.ROUPAS, "LENDÁRIO", "#FACC15", "#101D3A", "Uniforme de elite dourado e azul-marinho.", ownerCheckId = "fashion_solar_commander", targetCharId = "kaelen", outfitOverrideJson = """{"hoodieHex":1056058,"pantsHex":658966,"accentHex":16436245,"hairHex":16436245,"visorHex":16436245,"shoeHex":16436245,"shoeAccentHex":1056058,"maskVisible":false,"helmetVisible":true,"helmetHex":1056058,"helmetAccentHex":16436245,"backpackVisible":true}"""),
-        VaultItemDef("vault_outfit_crimson_ghost", "Fantasma Escarlate", VaultCategory.ROUPAS, "ÉPICO", "#EF4444", "#2B1514", "Traje fosco de assalto com máscara carmesim.", ownerCheckId = "fashion_crimson_ghost", targetCharId = "kaelen", outfitOverrideJson = """{"hoodieHex":2823444,"pantsHex":1118481,"accentHex":15680580,"hairHex":14431557,"visorHex":15680580,"shoeHex":14431557,"shoeAccentHex":1118481,"maskVisible":true,"maskHex":9961472,"helmetVisible":false,"backpackVisible":true}"""),
-        VaultItemDef("vault_outfit_arctic_wolf", "Lobo Ártico", VaultCategory.ROUPAS, "RARO", "#67E8F9", "#E2E8F0", "Camuflagem glacial de inverno com capacete.", ownerCheckId = "fashion_arctic_wolf", targetCharId = "kaelen", outfitOverrideJson = """{"hoodieHex":14869221,"pantsHex":3359829,"accentHex":6809849,"hairHex":15922425,"visorHex":6809849,"shoeHex":6809849,"shoeAccentHex":15922425,"maskVisible":true,"maskHex":3359829,"helmetVisible":true,"helmetHex":14869221,"helmetAccentHex":6809849,"backpackVisible":true}"""),
 
         // === 2. CABEÇAS E CABELOS ===
-        VaultItemDef("vault_hair_silver", "Prata Tático", VaultCategory.CABELO, "PADRÃO", "#E2E8F0", "#64748B", "Corte espetado prata padrão do Kaelen.", starterOwned = true),
+        VaultItemDef("vault_hair_silver", "Prata Tático", VaultCategory.CABELO, "PADRÃO", "#E2E8F0", "#64748B", "Corte espetado prata.", starterOwned = true),
         VaultItemDef("vault_hair_obsidian", "Sombra Negra", VaultCategory.CABELO, "PADRÃO", "#111827", "#334155", "Cabelo preto fosco discreto.", starterOwned = true),
-        VaultItemDef("vault_hair_snow", "Gelo Urbano", VaultCategory.CABELO, "RARO", "#F8FAFC", "#38BDF8", "Visual nevado de alto destaque.", ownerCheckId = "fashion_cabelo_neve"),
-        VaultItemDef("vault_hair_crimson", "Chama Rubra", VaultCategory.CABELO, "ÉPICO", "#EF4444", "#7F1D1D", "Fios vermelhos brilhantes de batalha.", ownerCheckId = "fashion_horizonte"),
-        VaultItemDef("vault_hair_magenta", "Pulso Neon", VaultCategory.CABELO, "ÉPICO", "#EC4899", "#500724", "Estilo cibernético magenta.", ownerCheckId = "fashion_cyber_ninja"),
-        VaultItemDef("vault_hair_gold", "Coroa Solar", VaultCategory.CABELO, "LENDÁRIO", "#FACC15", "#713F12", "Cabelo dourado da elite Solaris.", ownerCheckId = "fashion_solar_commander"),
+        VaultItemDef("vault_hair_snow", "Gelo Urbano", VaultCategory.CABELO, "RARO", "#F8FAFC", "#38BDF8", "Visual nevado de alto destaque.", starterOwned = true),
+        VaultItemDef("vault_hair_crimson", "Chama Rubra", VaultCategory.CABELO, "ÉPICO", "#EF4444", "#7F1D1D", "Fios vermelhos brilhantes de batalha.", starterOwned = true),
+        VaultItemDef("vault_hair_magenta", "Pulso Neon", VaultCategory.CABELO, "ÉPICO", "#EC4899", "#500724", "Estilo cibernético magenta.", starterOwned = true),
+        VaultItemDef("vault_hair_gold", "Coroa Solar", VaultCategory.CABELO, "LENDÁRIO", "#FACC15", "#713F12", "Cabelo dourado da elite Solaris.", starterOwned = true),
 
         // === 3. CAMISAS ===
         VaultItemDef("vault_shirt_tactical", "Jaqueta Tática", VaultCategory.CAMISAS, "PADRÃO", "#1E293B", "#22D3EE", "Casaco de combate padrão em grafite.", starterOwned = true),
         VaultItemDef("vault_shirt_desert", "Camisa Solaris", VaultCategory.CAMISAS, "PADRÃO", "#334155", "#FACC15", "Uniforme leve cinza-aço.", starterOwned = true),
-        VaultItemDef("vault_shirt_vortex", "Jaqueta Vórtice Azul", VaultCategory.CAMISAS, "ÉPICO", "#2563EB", "#38BDF8", "Jaqueta azul elétrica com linhas neon.", ownerCheckId = "fashion_vortice_azul"),
-        VaultItemDef("vault_shirt_espectro", "Traje Espectro Branco", VaultCategory.CAMISAS, "ÉPICO", "#E2E8F0", "#EF4444", "Jaqueta branca urbana com acentos rubros.", ownerCheckId = "fashion_espectro_branco"),
-        VaultItemDef("vault_shirt_horizonte", "Jaqueta Horizonte", VaultCategory.CAMISAS, "LENDÁRIO", "#121214", "#EF4444", "Casaco preto obsidiana com friso vermelho.", ownerCheckId = "fashion_horizonte"),
-        VaultItemDef("vault_shirt_arctic", "Jaqueta Ártica", VaultCategory.CAMISAS, "RARO", "#CBD5E1", "#67E8F9", "Corta-vento glacial branco e ciano.", ownerCheckId = "fashion_arctic_wolf"),
+        VaultItemDef("vault_shirt_vortex", "Jaqueta Vórtice Azul", VaultCategory.CAMISAS, "ÉPICO", "#2563EB", "#38BDF8", "Jaqueta azul elétrica com linhas neon.", starterOwned = true),
+        VaultItemDef("vault_shirt_espectro", "Traje Espectro Branco", VaultCategory.CAMISAS, "ÉPICO", "#E2E8F0", "#EF4444", "Jaqueta branca urbana com acentos rubros.", starterOwned = true),
+        VaultItemDef("vault_shirt_horizonte", "Jaqueta Horizonte", VaultCategory.CAMISAS, "LENDÁRIO", "#121214", "#EF4444", "Casaco preto obsidiana com friso vermelho.", starterOwned = true),
+        VaultItemDef("vault_shirt_arctic", "Jaqueta Ártica", VaultCategory.CAMISAS, "RARO", "#CBD5E1", "#67E8F9", "Corta-vento glacial branco e ciano.", starterOwned = true),
 
         // === 4. CALÇAS ===
         VaultItemDef("vault_pants_default", "Calça Operacional", VaultCategory.CALCAS, "PADRÃO", "#111827", "#334155", "Calça tática escura padrão.", starterOwned = true),
         VaultItemDef("vault_pants_navy", "Calça Marinha", VaultCategory.CALCAS, "PADRÃO", "#101D3A", "#38BDF8", "Corte slim azul-marinho reforçado.", starterOwned = true),
-        VaultItemDef("vault_pants_cargo", "Calça Cargo Sombria", VaultCategory.CALCAS, "RARO", "#475569", "#FACC15", "Bolsos reforçados com costura amarela.", ownerCheckId = "fashion_calca_cargo"),
-        VaultItemDef("vault_pants_crimson", "Calça Fantasma", VaultCategory.CALCAS, "ÉPICO", "#1C1917", "#EF4444", "Calça de assalto preta com frisos vermelhos.", ownerCheckId = "fashion_crimson_ghost"),
-        VaultItemDef("vault_pants_arctic", "Calça Glacial", VaultCategory.CALCAS, "RARO", "#334155", "#67E8F9", "Isolamento térmico branco-azulado.", ownerCheckId = "fashion_arctic_wolf"),
+        VaultItemDef("vault_pants_cargo", "Calça Cargo Sombria", VaultCategory.CALCAS, "RARO", "#475569", "#FACC15", "Bolsos reforçados com costura amarela.", starterOwned = true),
+        VaultItemDef("vault_pants_crimson", "Calça Fantasma", VaultCategory.CALCAS, "ÉPICO", "#1C1917", "#EF4444", "Calça de assalto preta com frisos vermelhos.", starterOwned = true),
+        VaultItemDef("vault_pants_arctic", "Calça Glacial", VaultCategory.CALCAS, "RARO", "#334155", "#67E8F9", "Isolamento térmico branco-azulado.", starterOwned = true),
 
         // === 5. SAPATOS ===
         VaultItemDef("vault_shoes_default", "Botas Táticas", VaultCategory.SAPATOS, "PADRÃO", "#334155", "#F8FAFC", "Botas reforçadas padrão.", starterOwned = true),
         VaultItemDef("vault_shoes_stealth", "Coturno Preto", VaultCategory.SAPATOS, "PADRÃO", "#111827", "#22D3EE", "Sola aderente escura para corrida.", starterOwned = true),
-        VaultItemDef("vault_shoes_solar", "Tênis Runner Solar", VaultCategory.SAPATOS, "RARO", "#FACC15", "#111827", "Tênis esportivo preto e amarelo neon.", ownerCheckId = "fashion_tenis_solar"),
-        VaultItemDef("vault_shoes_horizonte", "Tênis Horizonte", VaultCategory.SAPATOS, "LENDÁRIO", "#DC2626", "#F8FAFC", "Cano alto vermelho e branco.", ownerCheckId = "fashion_horizonte"),
-        VaultItemDef("vault_shoes_magenta", "Tênis Cibernético", VaultCategory.SAPATOS, "ÉPICO", "#EC4899", "#0F172A", "Calçado leve com sola neon.", ownerCheckId = "fashion_cyber_ninja"),
+        VaultItemDef("vault_shoes_solar", "Tênis Runner Solar", VaultCategory.SAPATOS, "RARO", "#FACC15", "#111827", "Tênis esportivo preto e amarelo neon.", starterOwned = true),
+        VaultItemDef("vault_shoes_horizonte", "Tênis Horizonte", VaultCategory.SAPATOS, "LENDÁRIO", "#DC2626", "#F8FAFC", "Cano alto vermelho e branco.", starterOwned = true),
+        VaultItemDef("vault_shoes_magenta", "Tênis Cibernético", VaultCategory.SAPATOS, "ÉPICO", "#EC4899", "#0F172A", "Calçado leve com sola neon.", starterOwned = true),
 
         // === 6. MOCHILAS ===
         VaultItemDef("vault_pack_default", "Mochila Militar", VaultCategory.MOCHILAS, "PADRÃO", "#84CC16", "#334155", "Mochila 3D real ajustada à coluna.", starterOwned = true, backpackVisible = true, shapeTag = "TÁTICA"),
@@ -1345,21 +1196,21 @@ object VaultCatalog {
         VaultItemDef("pack_crystal_core", "Prisma Glacial", VaultCategory.MOCHILAS, "ÉPICO", "#67E8F9", "#0C4A6E", "Cristais 3D radiando ao redor de núcleo flutuante.", ownerCheckId = "pack_crystal_core", backpackVisible = true, shapeTag = "CRISTAL"),
         VaultItemDef("pack_solar_drone", "Drone Solaris", VaultCategory.MOCHILAS, "LENDÁRIO", "#F59E0B", "#F1F5F9", "Drone quad-rotor branco e ouro com hélices girando.", ownerCheckId = "pack_solar_drone", backpackVisible = true, shapeTag = "DRONE"),
         VaultItemDef("vault_pack_cyber", "Mochila Aura Ciano", VaultCategory.MOCHILAS, "ÉPICO", "#22D3EE", "#083344", "Mochila militar com aura holográfica ciano.", ownerCheckId = "item_mochila_militar", backpackVisible = true, shapeTag = "AURA"),
-        VaultItemDef("vault_pack_gold", "Mochila Elite Ouro", VaultCategory.MOCHILAS, "LENDÁRIO", "#FACC15", "#451A03", "Aura dourada exclusiva da elite.", ownerCheckId = "fashion_solar_commander", backpackVisible = true, shapeTag = "OURO"),
+        VaultItemDef("vault_pack_gold", "Mochila Elite Ouro", VaultCategory.MOCHILAS, "LENDÁRIO", "#FACC15", "#451A03", "Aura dourada exclusiva da elite.", starterOwned = true, backpackVisible = true, shapeTag = "OURO"),
 
         // === 7. CAPACETES ===
         VaultItemDef("vault_helmet_none", "Sem Capacete", VaultCategory.CAPACETES, "PADRÃO", "#475569", "#0F172A", "Deixa o cabelo totalmente visível.", starterOwned = true, helmetVisible = false),
         VaultItemDef("vault_helmet_tactical", "Capacete Tático Nv.1", VaultCategory.CAPACETES, "PADRÃO", "#1E293B", "#22D3EE", "Proteção leve em grafite e ciano.", starterOwned = true, helmetVisible = true),
-        VaultItemDef("vault_helmet_solar", "Capacete Solaris", VaultCategory.CAPACETES, "LENDÁRIO", "#101D3A", "#FACC15", "Capacete blindado dourado de comando.", ownerCheckId = "fashion_solar_commander", helmetVisible = true),
-        VaultItemDef("vault_helmet_ninja", "Capacete Cibernético", VaultCategory.CAPACETES, "ÉPICO", "#0F0F1A", "#EC4899", "Crista neon magenta de alto contraste.", ownerCheckId = "fashion_cyber_ninja", helmetVisible = true),
-        VaultItemDef("vault_helmet_arctic", "Capacete Lobo Ártico", VaultCategory.CAPACETES, "RARO", "#E2E8F0", "#67E8F9", "Blindagem térmica glacial.", ownerCheckId = "fashion_arctic_wolf", helmetVisible = true),
+        VaultItemDef("vault_helmet_solar", "Capacete Solaris", VaultCategory.CAPACETES, "LENDÁRIO", "#101D3A", "#FACC15", "Capacete blindado dourado de comando.", starterOwned = true, helmetVisible = true),
+        VaultItemDef("vault_helmet_ninja", "Capacete Cibernético", VaultCategory.CAPACETES, "ÉPICO", "#0F0F1A", "#EC4899", "Crista neon magenta de alto contraste.", starterOwned = true, helmetVisible = true),
+        VaultItemDef("vault_helmet_arctic", "Capacete Lobo Ártico", VaultCategory.CAPACETES, "RARO", "#E2E8F0", "#67E8F9", "Blindagem térmica glacial.", starterOwned = true, helmetVisible = true),
 
         // === 8. MÁSCARAS ===
         VaultItemDef("vault_mask_default", "Máscara Tática", VaultCategory.MASCARAS, "PADRÃO", "#111827", "#38BDF8", "Respirador tático padrão.", starterOwned = true, maskVisible = true),
         VaultItemDef("vault_mask_none", "Sem Máscara", VaultCategory.MASCARAS, "PADRÃO", "#64748B", "#0F172A", "Mostra o rosto completo do operador.", starterOwned = true, maskVisible = false),
-        VaultItemDef("vault_mask_rubra", "Bandana Rubra", VaultCategory.MASCARAS, "RARO", "#DC2626", "#7F1D1D", "Bandana vermelha escura de combate.", ownerCheckId = "fashion_mascara_rubra", maskVisible = true),
-        VaultItemDef("vault_mask_white", "Máscara Espectro", VaultCategory.MASCARAS, "ÉPICO", "#E2E8F0", "#EF4444", "Máscara clara de operações especiais.", ownerCheckId = "fashion_espectro_branco", maskVisible = true),
-        VaultItemDef("vault_mask_ninja", "Máscara Magenta", VaultCategory.MASCARAS, "ÉPICO", "#EC4899", "#0F0F1A", "Vedação tática do Ninja Cibernético.", ownerCheckId = "fashion_cyber_ninja", maskVisible = true),
+        VaultItemDef("vault_mask_rubra", "Bandana Rubra", VaultCategory.MASCARAS, "RARO", "#DC2626", "#7F1D1D", "Bandana vermelha escura de combate.", starterOwned = true, maskVisible = true),
+        VaultItemDef("vault_mask_white", "Máscara Espectro", VaultCategory.MASCARAS, "ÉPICO", "#E2E8F0", "#EF4444", "Máscara clara de operações especiais.", starterOwned = true, maskVisible = true),
+        VaultItemDef("vault_mask_ninja", "Máscara Magenta", VaultCategory.MASCARAS, "ÉPICO", "#EC4899", "#0F0F1A", "Vedação tática do Ninja Cibernético.", starterOwned = true, maskVisible = true),
 
         // === 9. SKINS DE ARMAS ===
         VaultItemDef("vault_wskin_default", "Aço Carbono", VaultCategory.ARMAS, "PADRÃO", "#475569", "#1E293B", "Acabamento fosco de fábrica.", starterOwned = true, targetSkinId = "skin_default"),
@@ -1386,8 +1237,8 @@ object VaultCatalog {
         VaultItemDef("emote_wave", "Saudação LBR", VaultCategory.EMOTES, "PADRÃO", "#38BDF8", "#0F172A", "Acena para o esquadrão no lobby.", starterOwned = true, emoteId = "emote_wave"),
         VaultItemDef("emote_salute", "Continência", VaultCategory.EMOTES, "PADRÃO", "#FACC15", "#1E293B", "Pose militar de respeito.", starterOwned = true, emoteId = "emote_salute"),
         VaultItemDef("emote_victory", "Salto da Vitória", VaultCategory.EMOTES, "RARO", "#10B981", "#064E3B", "Comemora erguendo os dois braços.", starterOwned = true, emoteId = "emote_victory"),
-        VaultItemDef("emote_dance", "Dança Solaris", VaultCategory.EMOTES, "ÉPICO", "#A855F7", "#2E1065", "Coreografia ritmada no pátio.", ownerCheckId = "fashion_vortice_azul", emoteId = "emote_dance"),
-        VaultItemDef("emote_flex", "Força Alfa", VaultCategory.EMOTES, "LENDÁRIO", "#EF4444", "#450A0A", "Exibe poder e confiança máxima.", ownerCheckId = "fashion_horizonte", emoteId = "emote_flex"),
+        VaultItemDef("emote_dance", "Dança Solaris", VaultCategory.EMOTES, "ÉPICO", "#A855F7", "#2E1065", "Coreografia ritmada no pátio.", starterOwned = true, emoteId = "emote_dance"),
+        VaultItemDef("emote_flex", "Força Alfa", VaultCategory.EMOTES, "LENDÁRIO", "#EF4444", "#450A0A", "Exibe poder e confiança máxima.", starterOwned = true, emoteId = "emote_flex"),
 
         // === 12. PAREDES DE GELO ===
         VaultItemDef("vault_gloo_default", "Gelo Glacial", VaultCategory.GELOS, "PADRÃO", "#7DD3FC", "#0EA5E9", "Barreira clássica em arco (Padrão).", starterOwned = true, targetGlooId = "gloo_default", previewModelId = "gloo_wall_free_fire"),

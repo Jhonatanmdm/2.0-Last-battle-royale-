@@ -10,6 +10,7 @@ const WEAPON_SOCKETS = {
   chisel_dream_beta: { x: 0.25, y: 1.06, z: 0.26, adsX: 0.17, adsY: 1.24, adsZ: 0.34, scale: 0.96 },
   bonebruiser: { x: 0.29, y: 1.04, z: 0.28, adsX: 0.20, adsY: 1.20, adsZ: 0.36, scale: 0.98 },
   defiers_anthem: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
+  steve_aegis: { x: 0.24, y: 1.08, z: 0.28, adsX: 0.16, adsY: 1.26, adsZ: 0.36, scale: 0.94 },
 };
 
 const gltfLoader = new GLTFLoader();
@@ -22,19 +23,41 @@ function reportGlbError(msg) {
   }
 }
 
-export function loadGlbModel(path) {
-  if (modelCache.has(path)) {
-    return modelCache.get(path).then((scene) => scene.clone(true));
+let globalSoftwareGl = false;
+
+export function setGlobalSoftwareGl(flag) {
+  globalSoftwareGl = !!flag;
+}
+
+export function loadGlbModel(path, opts = {}) {
+  const maxTexDim = opts.maxTexDim || (globalSoftwareGl ? 256 : 512);
+  const cacheKey = `${path}@${maxTexDim}`;
+  if (modelCache.has(cacheKey)) {
+    return modelCache.get(cacheKey).then((scene) => scene.clone(true));
   }
   const p = new Promise((resolve) => {
     gltfLoader.load(
       path,
       (gltf) => {
+        const seenImages = new Map();
         gltf.scene.traverse((child) => {
+          if (child.isLight) {
+            child.intensity = 0;
+            child.visible = false;
+            return;
+          }
           if (child.isMesh) {
-            child.castShadow = true;
+            child.castShadow = !globalSoftwareGl;
             child.receiveShadow = true;
             child.frustumCulled = false;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              if (!mat) return;
+              TEXTURE_SLOTS.forEach((slot) => {
+                if (mat[slot]) clampTextureInPlace(mat[slot], maxTexDim, seenImages);
+              });
+              mat.needsUpdate = true;
+            });
           }
         });
         resolve(gltf.scene);
@@ -46,7 +69,7 @@ export function loadGlbModel(path) {
       }
     );
   });
-  modelCache.set(path, p);
+  modelCache.set(cacheKey, p);
   return p.then((scene) => scene.clone(true));
 }
 
@@ -502,6 +525,362 @@ export const loadDefiersAnthemTemplate = createNormalizedGlbLoader(
   { targetHeight: 1.76, swTexDim: 256, hwTexDim: 512, castShadow: true, frustumCulled: false, doubleSide: true, name: "defiers_anthem_normalized" }
 );
 
+let _stevePromise = null;
+let _ramChutePromise = null;
+let _chickenPetPromise = null;
+
+function loadRamAirParachuteTemplate() {
+  if (_ramChutePromise) return _ramChutePromise.then((g) => (g ? g.clone(true) : null));
+  _ramChutePromise = new Promise((resolve) => {
+    gltfLoader.load(
+      "./models/ram-air-skydiving-parachute.glb",
+      (gltf) => {
+        try {
+          const wrap = new THREE.Group();
+          const inner = gltf.scene;
+          inner.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(inner);
+          const sz = new THREE.Vector3();
+          const ctr = new THREE.Vector3();
+          b.getSize(sz);
+          b.getCenter(ctr);
+          const sx = Math.max(sz.x, 0.01);
+          const sy = Math.max(sz.y, 0.01);
+          const szLen = Math.max(sz.z, 0.01);
+          const sc = 4.35 / Math.max(sz.x, sz.z, 0.01);
+          inner.scale.setScalar(sc);
+          // Align bottom harness risers right onto local pivot (0, -0.04, 0) at operator shoulders
+          inner.position.set(-ctr.x * sc, -b.min.y * sc - 0.04, -ctr.z * sc);
+          const seenImages = new Map();
+          const maxTexDim = globalSoftwareGl ? 256 : 512;
+          inner.traverse((c) => {
+            if (c.isMesh) {
+              c.castShadow = false;
+              c.receiveShadow = true;
+              c.frustumCulled = false;
+              if (c.material) {
+                const mats = Array.isArray(c.material) ? c.material : [c.material];
+                mats.forEach((mat) => {
+                  if (!mat) return;
+                  TEXTURE_SLOTS.forEach((slot) => {
+                    if (mat[slot]) clampTextureInPlace(mat[slot], maxTexDim, seenImages);
+                  });
+                });
+                // Clone so each operator/preview can tint their canopy independently
+                c.material = c.material.clone();
+                c.material.side = THREE.DoubleSide;
+              }
+            }
+          });
+          wrap.add(inner);
+          resolve(wrap);
+        } catch (_) {
+          resolve(null);
+        }
+      },
+      undefined,
+      () => resolve(null)
+    );
+  });
+  return _ramChutePromise.then((g) => (g ? g.clone(true) : null));
+}
+
+export const CAR_SKIN_CONFIGS = {
+  car_default: {
+    color: 0xffffff,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+    metalness: 0.18,
+    roughness: 0.14,
+    glow: 0x38bdf8,
+    aeroKit: false,
+  },
+};
+
+export function applyCarSkin(carRoot, skinId = "car_default") {
+  if (!carRoot) return;
+  if (carRoot.userData.__aeroKit) {
+    carRoot.userData.__aeroKit.visible = false;
+  }
+  if (!skinId || skinId === "car_default") return;
+  carRoot.traverse((c) => {
+    if (!c.isMesh || !c.material || c.userData.__isAeroKit) return;
+    if (!c.userData.__origMatCloned) {
+      c.material = c.material.clone();
+      c.userData.__origMatCloned = true;
+    }
+    const m = c.material;
+    if (m.color) m.color.setHex(0xffffff);
+    if (m.emissive) {
+      m.emissive.setHex(0x000000);
+      m.emissiveIntensity = 0.0;
+    }
+    m.needsUpdate = true;
+  });
+}
+
+export const PET_SKIN_CONFIGS = {
+  pet_chicken_default: { color: 0xffffff, glow: 0xfacc15 },
+};
+
+export function applyPetSkin(petRoot, skinId = "pet_chicken_default") {
+  if (!petRoot) return;
+  const cfg = PET_SKIN_CONFIGS[skinId] || PET_SKIN_CONFIGS.pet_chicken_default;
+  petRoot.traverse((c) => {
+    if (!c.isMesh || !c.material) return;
+    if (!c.userData.__origPetMatCloned) {
+      c.material = c.material.clone();
+      c.userData.__origPetMatCloned = true;
+    }
+    if (c.material.color) c.material.color.setHex(cfg.color);
+    c.material.needsUpdate = true;
+  });
+}
+
+function loadChickenPetGltf() {
+  if (!_chickenPetPromise) {
+    _chickenPetPromise = new Promise((resolve) => {
+      gltfLoader.load(
+        "./models/chicken_pet.glb",
+        (gltf) => {
+          const seenImages = new Map();
+          const maxTexDim = globalSoftwareGl ? 256 : 512;
+          gltf.scene.traverse((c) => {
+            if (c.isMesh) {
+              c.castShadow = !globalSoftwareGl;
+              c.receiveShadow = true;
+              c.frustumCulled = false;
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach((mat) => {
+                if (!mat) return;
+                TEXTURE_SLOTS.forEach((slot) => {
+                  if (mat[slot]) clampTextureInPlace(mat[slot], maxTexDim, seenImages);
+                });
+              });
+            }
+          });
+          resolve(gltf);
+        },
+        undefined,
+        () => resolve(null)
+      );
+    });
+  }
+  return _chickenPetPromise;
+}
+
+export function loadChickenPetTemplate(skinId = "pet_chicken_default") {
+  return loadChickenPetGltf().then((gltf) => {
+    if (!gltf) return null;
+    const cloned = cloneSkinnedRoot(gltf.scene);
+    const b = new THREE.Box3().setFromObject(cloned);
+    const sz = new THREE.Vector3();
+    const ctr = new THREE.Vector3();
+    b.getSize(sz);
+    b.getCenter(ctr);
+    const sc = 1.15 / Math.max(sz.y, 0.05);
+    cloned.scale.setScalar(sc);
+    cloned.position.set(-ctr.x * sc, -b.min.y * sc, -ctr.z * sc);
+    applyPetSkin(cloned, skinId);
+    const holder = new THREE.Group();
+    holder.name = "chicken_pet_preview";
+    holder.add(cloned);
+    return holder;
+  });
+}
+
+function captureBoneRest(bone) {
+  if (!bone) return null;
+  const restWorldQ = new THREE.Quaternion();
+  bone.getWorldQuaternion(restWorldQ);
+  return {
+    bone,
+    restLocalQ: bone.quaternion.clone(),
+    restWorldQInv: restWorldQ.clone().invert(),
+    restLocalPos: bone.position.clone(),
+  };
+}
+
+const _tmpCharQ = new THREE.Quaternion();
+const _tmpEuler = new THREE.Euler(0, 0, 0, "XYZ");
+const _tmpAxis = new THREE.Vector3();
+const _tmpDeltaQ = new THREE.Quaternion();
+
+function setBoneCharEuler(info, rx, ry, rz) {
+  if (!info || !info.bone) return;
+  _tmpEuler.set(rx, ry, rz, "XYZ");
+  _tmpCharQ.setFromEuler(_tmpEuler);
+  // Extract axis-angle in character root space and map into bone's exact rest-local frame
+  const w = Math.max(-1, Math.min(1, _tmpCharQ.w));
+  const angle = 2 * Math.acos(w);
+  const s = Math.sqrt(Math.max(0, 1 - w * w));
+  if (s < 1e-5 || angle < 1e-5) {
+    info.bone.quaternion.copy(info.restLocalQ);
+    return;
+  }
+  _tmpAxis.set(_tmpCharQ.x / s, _tmpCharQ.y / s, _tmpCharQ.z / s);
+  _tmpAxis.applyQuaternion(info.restWorldQInv).normalize();
+  _tmpDeltaQ.setFromAxisAngle(_tmpAxis, angle);
+  info.bone.quaternion.copy(info.restLocalQ).multiply(_tmpDeltaQ);
+}
+
+function buildSteveInstance(sourceScene) {
+  const cloned = cloneSkinnedRoot(sourceScene);
+  const wrap = new THREE.Group();
+  wrap.name = "steve_aegis_rigged";
+  wrap.add(cloned);
+  wrap.updateMatrixWorld(true);
+
+  const b = new THREE.Box3().setFromObject(cloned);
+  const sz = new THREE.Vector3();
+  b.getSize(sz);
+  const sc = 1.76 / Math.max(sz.y, 0.1);
+  cloned.scale.setScalar(sc);
+  cloned.position.set(0, -b.min.y * sc, 0);
+  wrap.updateMatrixWorld(true);
+
+  const findBone = (regex) => {
+    let found = null;
+    cloned.traverse((n) => {
+      if (!found && n.name && regex.test(n.name)) found = n;
+    });
+    return captureBoneRest(found);
+  };
+
+  const bones = {
+    pelvis: findBone(/^pelvis/i),
+    spine1: findBone(/^spine_01/i),
+    spine2: findBone(/^spine_03|^spine_02/i),
+    neck: findBone(/^neck_01/i),
+    head: findBone(/^head_/i),
+    upperArmL: findBone(/^upperarm_l/i),
+    lowerArmL: findBone(/^lowerarm_l/i),
+    handL: findBone(/^hand_l/i),
+    upperArmR: findBone(/^upperarm_r/i),
+    lowerArmR: findBone(/^lowerarm_r/i),
+    handR: findBone(/^hand_r/i),
+    thighL: findBone(/^thigh_l/i),
+    calfL: findBone(/^calf_l/i),
+    footL: findBone(/^foot_l/i),
+    thighR: findBone(/^thigh_r/i),
+    calfR: findBone(/^calf_r/i),
+    footR: findBone(/^foot_r/i),
+  };
+  return { wrapper: wrap, bones };
+}
+
+function loadSteveAegisSource() {
+  if (_stevePromise) return _stevePromise;
+  _stevePromise = new Promise((resolve) => {
+    gltfLoader.load(
+      "./models/safety_first_steve_-_fortnite_skin.glb",
+      (gltf) => {
+        try {
+          const seenImages = new Map();
+          const maxTexDim = globalSoftwareGl ? 256 : 512;
+          gltf.scene.traverse((c) => {
+            if (c.isMesh) {
+              c.castShadow = !globalSoftwareGl;
+              c.receiveShadow = true;
+              c.frustumCulled = false;
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach((m) => {
+                if (!m) return;
+                TEXTURE_SLOTS.forEach((slot) => {
+                  if (m[slot]) clampTextureInPlace(m[slot], maxTexDim, seenImages);
+                });
+                if (m.map && "colorSpace" in m.map) {
+                  m.map.colorSpace = THREE.SRGBColorSpace;
+                }
+              });
+            }
+          });
+          resolve(gltf.scene);
+        } catch (err) {
+          reportGlbError("Steve Aegis parse failed: " + err);
+          resolve(null);
+        }
+      },
+      undefined,
+      (err) => {
+        reportGlbError("Falha ao carregar safety_first_steve: " + err);
+        resolve(null);
+      }
+    );
+  });
+  return _stevePromise;
+}
+
+export function createLobbyPetCompanion() {
+  const root = new THREE.Group();
+  root.name = "lobby_pet_chicken";
+  let mixer = null;
+  let standAction = null;
+  let runAction = null;
+  let petMesh = null;
+  let currentPetSkinId = "pet_chicken_default";
+
+  const petShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.95),
+    new THREE.MeshBasicMaterial({
+      map: getContactShadowTexture(),
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    })
+  );
+  petShadow.rotation.x = -Math.PI / 2;
+  petShadow.position.y = 0.008;
+  root.add(petShadow);
+
+  loadChickenPetGltf().then((gltf) => {
+    if (!gltf) return;
+    const cloned = cloneSkinnedRoot(gltf.scene);
+    const b = new THREE.Box3().setFromObject(cloned);
+    const sz = new THREE.Vector3();
+    b.getSize(sz);
+    const sc = 0.56 / Math.max(sz.y, 0.05);
+    cloned.scale.setScalar(sc);
+    cloned.position.set(0, -b.min.y * sc, 0);
+    applyPetSkin(cloned, currentPetSkinId);
+    petMesh = cloned;
+    root.add(cloned);
+
+    if (gltf.animations && gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(cloned);
+      const standClip = gltf.animations.find((a) => /stand|idle/i.test(a.name)) || gltf.animations[0];
+      const runClip = gltf.animations.find((a) => /run|walk/i.test(a.name));
+      standAction = mixer.clipAction(standClip);
+      standAction.play();
+      if (runClip) runAction = mixer.clipAction(runClip);
+    }
+  });
+
+  return {
+    root,
+    setPetSkin(skinId) {
+      currentPetSkinId = skinId || "pet_chicken_default";
+      if (petMesh) applyPetSkin(petMesh, currentPetSkinId);
+    },
+    update(dt, t) {
+      if (mixer) mixer.update(dt);
+      root.rotation.y = -0.35 + Math.sin(t * 0.65) * 0.14;
+    },
+    setHappyHop() {
+      if (runAction && standAction) {
+        standAction.fadeOut(0.15);
+        runAction.reset().fadeIn(0.15).play();
+        setTimeout(() => {
+          if (runAction && standAction) {
+            runAction.fadeOut(0.2);
+            standAction.reset().fadeIn(0.2).play();
+          }
+        }, 1600);
+      }
+    },
+  };
+}
+
 const CHISEL_ALFA_NAMES = new Set(["Object_2", "Object_3", "Object_4", "Object_5", "Object_6", "Object_7"]);
 const CHISEL_BETA_NAMES = new Set(["Object_8", "Object_9", "Object_10", "Object_11", "Object_12", "Object_13", "Object_14"]);
 
@@ -951,15 +1330,27 @@ export const CHARACTER_PALETTES = {
   kaelen:            { primary: 0x1e293b, accent: 0x22d3ee, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
   bonebruiser:       { primary: 0x2b1414, accent: 0xf97316, armor: 0x451a1a, visor: 0xef4444, skin: 0xd4a373 },
   defiers_anthem:    { primary: 0x1e1b4b, accent: 0xa855f7, armor: 0x312e81, visor: 0x22d3ee, skin: 0xd4a373 },
+  steve_aegis:       { primary: 0x1e293b, accent: 0xf59e0b, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
 };
 
 // Exact measured upper-spine anchors keeping mochila_militar.glb flush with straps wrapped over the shoulders
 const PACK_ANCHORS = {
-  chisel_dream:      { x: 0.0, y: 1.24, z: 0.02,  scale: 0.90 },
-  chisel_dream_beta: { x: 0.0, y: 1.22, z: -0.17, scale: 0.92 },
-  bonebruiser:       { x: 0.0, y: 1.22, z: -0.09, scale: 0.94 },
-  defiers_anthem:    { x: 0.0, y: 1.22, z: -0.14, scale: 0.90 },
+  chisel_dream:      { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
+  chisel_dream_beta: { x: 0.0, y: 1.22, z: -0.15, scale: 0.90 },
+  bonebruiser:       { x: 0.0, y: 1.22, z: -0.12, scale: 0.95 },
+  defiers_anthem:    { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
+  steve_aegis:       { x: 0.0, y: 1.24, z: -0.14, scale: 0.90 },
   kaelen:            { x: 0.0, y: 0.36, z: -0.12, scale: 0.88 },
+};
+
+// Universal per-character parachute shoulder harness fit so straps & risers align cleanly on every operator
+const CHUTE_ANCHORS = {
+  chisel_dream:      { y: 1.38, z: -0.07, halfWidth: 0.175, strapH: 0.34, strapZ: 0.05 },
+  chisel_dream_beta: { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.34, strapZ: 0.05 },
+  bonebruiser:       { y: 1.40, z: -0.09, halfWidth: 0.21,  strapH: 0.38, strapZ: 0.06 },
+  defiers_anthem:    { y: 1.37, z: -0.07, halfWidth: 0.165, strapH: 0.34, strapZ: 0.04 },
+  steve_aegis:       { y: 1.39, z: -0.08, halfWidth: 0.18,  strapH: 0.35, strapZ: 0.05 },
+  kaelen:            { y: 1.36, z: -0.08, halfWidth: 0.17,  strapH: 0.34, strapZ: 0.05 },
 };
 
 export const SKIN_COLORS = {
@@ -988,11 +1379,11 @@ function applyWeaponSkinToMesh(weaponMesh, skinId) {
 }
 
 function normalizeCharId(raw) {
-  if (raw === "kaelen") return "kaelen";
   if (raw === "bonebruiser") return "bonebruiser";
   if (raw === "defiers_anthem") return "defiers_anthem";
   if (raw === "chisel_dream_beta") return "chisel_dream_beta";
   if (raw === "chisel_dream" || raw === "chimpanski") return "chisel_dream";
+  // Removed placeholder characters (kaelen, steve_aegis) fall back to real GLB hero
   return "defiers_anthem";
 }
 
@@ -1168,6 +1559,18 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           if (!mesh) return;
           group.remove(ring);
           torsoPivot.add(mesh);
+          // Universal upper-back calibration so backpacks always sit flush on the character's rear torso
+          try {
+            mesh.updateMatrixWorld(true);
+            const mb = new THREE.Box3().setFromObject(mesh);
+            const mSize = new THREE.Vector3();
+            mb.getSize(mSize);
+            if (Number.isFinite(mSize.y) && mSize.y > 0.8) {
+              const targetY = mb.min.y + mSize.y * 0.69;
+              const safeBackZ = Math.min(packAnchor.z, -0.105);
+              packMountSlot.position.set(0, targetY, safeBackZ);
+            }
+          } catch (_) {}
           slot.loaded = true;
         });
       },
@@ -1179,10 +1582,25 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   const chiselBetaSlot = createBundleSlot("chisel_dream_beta", CHARACTER_PALETTES.chisel_dream_beta.accent, loadChiselDreamBetaTemplate);
   const boneSlot = createBundleSlot("bonebruiser", CHARACTER_PALETTES.bonebruiser.accent, loadBonebruiserTemplate);
   const defierSlot = createBundleSlot("defiers_anthem", CHARACTER_PALETTES.defiers_anthem.accent, loadDefiersAnthemTemplate);
+  const steveSlot = createBundleSlot("steve_aegis", CHARACTER_PALETTES.steve_aegis.accent, () => Promise.resolve(null));
+  steveSlot.bones = null;
+  steveSlot.ensureLoaded = function ensureSteveLoaded() {
+    if (steveSlot.loaded || steveSlot.loading) return;
+    steveSlot.loading = true;
+    loadSteveAegisSource().then((src) => {
+      if (!src) return;
+      const inst = buildSteveInstance(src);
+      steveSlot.group.remove(steveSlot.ring);
+      steveSlot.torsoPivot.add(inst.wrapper);
+      steveSlot.bones = inst.bones;
+      steveSlot.loaded = true;
+    });
+  };
   if (currentCharId === "chisel_dream") chiselSlot.ensureLoaded();
   if (currentCharId === "chisel_dream_beta") chiselBetaSlot.ensureLoaded();
   if (currentCharId === "bonebruiser") boneSlot.ensureLoaded();
   if (currentCharId === "defiers_anthem") defierSlot.ensureLoaded();
+  if (currentCharId === "steve_aegis") steveSlot.ensureLoaded();
 
   // ---- Procedural Articulated Group (Kaelen — Sleek Athletic Free Fire ~1.76m Proportions) ----
   const proceduralGroup = new THREE.Group();
@@ -1446,33 +1864,98 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   rightSole.position.set(0, -0.46, 0.045);
   rightKneePivot.add(rightSole);
 
-  // Parachute canopy (shared across operators with customizable Vault accent colors!)
+  // Parachute canopy pivoted at shoulder harness (0, 1.36, -0.08) so risers NEVER detach on tilt/sway!
   const chute = new THREE.Group();
-  chute.position.set(0, 3.1, 0);
+  chute.position.set(0, 1.36, -0.08);
+  const harnessMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.35 });
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.85 });
+  // Twin shoulder straps + carabiner rings dynamically fitted to each operator's shoulder width & back depth
+  const harnessGroup = new THREE.Group();
+  const harnessStraps = [];
+  const harnessRings = [];
+  [-1, 1].forEach((side) => {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.14), harnessMat);
+    strap.position.set(side * 0.17, -0.14, 0.05);
+    harnessGroup.add(strap);
+    harnessStraps.push({ side, mesh: strap });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 14), ringMat);
+    ring.position.set(side * 0.17, 0.04, 0.0);
+    ring.rotation.y = Math.PI / 2;
+    harnessGroup.add(ring);
+    harnessRings.push({ side, mesh: ring });
+  });
+  chute.add(harnessGroup);
+  const canopyGroup = new THREE.Group();
   const canopy = new THREE.Mesh(
-    new THREE.SphereGeometry(2.15, 16, 9, 0, Math.PI * 2, 0, Math.PI * 0.48),
-    new THREE.MeshStandardMaterial({ color: pal.accent, roughness: 0.46, metalness: 0.18, side: THREE.DoubleSide })
+    new THREE.SphereGeometry(2.05, 16, 9, 0, Math.PI * 2, 0, Math.PI * 0.48),
+    new THREE.MeshStandardMaterial({ color: pal.accent, roughness: 0.46, metalness: 0.16, side: THREE.DoubleSide })
   );
-  canopy.scale.set(1.28, 0.65, 0.85);
-  chute.add(canopy);
+  canopy.scale.set(1.28, 0.62, 0.84);
+  canopy.position.set(0, 2.95, 0);
+  canopyGroup.add(canopy);
   const canopyBand = new THREE.Mesh(
-    new THREE.TorusGeometry(2.13, 0.08, 6, 28),
+    new THREE.TorusGeometry(2.03, 0.075, 6, 28),
     new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.35 })
   );
   canopyBand.rotation.x = Math.PI / 2;
-  canopyBand.scale.set(1.28, 0.85, 1.0);
-  canopyBand.position.y = 0.05;
-  chute.add(canopyBand);
+  canopyBand.scale.set(1.28, 0.84, 1.0);
+  canopyBand.position.set(0, 3.00, 0);
+  canopyGroup.add(canopyBand);
   const cordMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0 });
-  [[-1.8, -0.8], [1.8, -0.8], [-1.8, 0.8], [1.8, 0.8]].forEach(([cx, cz]) => {
+  const chuteCords = [];
+  [[-1.85, -0.82], [1.85, -0.82], [-1.85, 0.82], [1.85, 0.82]].forEach(([cx, cz]) => {
     const geom = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(cx, 0.15, cz),
-      new THREE.Vector3(0, -1.6, 0),
+      new THREE.Vector3(cx, 3.05, cz),
+      new THREE.Vector3(cx > 0 ? 0.17 : -0.17, 0.04, 0),
     ]);
-    chute.add(new THREE.Line(geom, cordMat));
+    const line = new THREE.Line(geom, cordMat);
+    canopyGroup.add(line);
+    chuteCords.push({ cx, cz, geom });
   });
+  chute.add(canopyGroup);
+  let ramChuteMesh = null;
+  let pendingChutePrimary = null;
   chute.visible = false;
   root.add(chute);
+
+  function applyChuteFit(charIdToFit) {
+    const a = CHUTE_ANCHORS[charIdToFit] || CHUTE_ANCHORS.defiers_anthem;
+    chute.position.set(0, a.y, a.z);
+    harnessStraps.forEach(({ side, mesh }) => {
+      mesh.scale.set(1, a.strapH / 0.34, 1);
+      mesh.position.set(side * a.halfWidth, -a.strapH * 0.41, a.strapZ);
+    });
+    harnessRings.forEach(({ side, mesh }) => {
+      mesh.position.set(side * a.halfWidth, 0.04, 0.0);
+    });
+    chuteCords.forEach(({ cx, geom }) => {
+      const pos = geom.getAttribute("position");
+      if (pos) {
+        pos.setXYZ(1, cx > 0 ? a.halfWidth : -a.halfWidth, 0.04, 0);
+        pos.needsUpdate = true;
+      }
+    });
+  }
+  applyChuteFit(currentCharId);
+
+  function tintRamChute(meshRoot, hexColor) {
+    if (!meshRoot || !hexColor) return;
+    meshRoot.traverse((c) => {
+      if (c.isMesh && c.material && c.material.color) {
+        c.material.color.set(hexColor);
+      }
+    });
+  }
+
+  // Seamlessly upgrade procedural parachute canopy to real 3D ram-air parachute from GitHub
+  // while keeping the shoulder harness straps & carabiner rings visible on the character!
+  loadRamAirParachuteTemplate().then((ramMesh) => {
+    if (!ramMesh) return;
+    ramChuteMesh = ramMesh;
+    if (pendingChutePrimary) tintRamChute(ramChuteMesh, pendingChutePrimary);
+    canopyGroup.visible = false;
+    chute.add(ramMesh);
+  });
 
   // Free Fire-style secondary spring physics state
   const phys = {
@@ -1517,17 +2000,21 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     const isKaelen = currentCharId === "kaelen";
     const isBone = currentCharId === "bonebruiser";
     const isDefier = currentCharId === "defiers_anthem";
+    const isSteve = currentCharId === "steve_aegis";
     customGroup.visible = false;
     proceduralGroup.visible = isKaelen;
     chiselSlot.group.visible = isChisel;
     chiselBetaSlot.group.visible = isChiselBeta;
     boneSlot.group.visible = isBone;
     defierSlot.group.visible = isDefier;
+    steveSlot.group.visible = isSteve;
     if (isChisel) chiselSlot.ensureLoaded();
     if (isChiselBeta) chiselBetaSlot.ensureLoaded();
     if (isBone) boneSlot.ensureLoaded();
     if (isDefier) defierSlot.ensureLoaded();
-    rig.muzzle = isChisel ? chiselSlot.muzzle : (isChiselBeta ? chiselBetaSlot.muzzle : (isBone ? boneSlot.muzzle : (isDefier ? defierSlot.muzzle : muzzle)));
+    if (isSteve) steveSlot.ensureLoaded();
+    rig.muzzle = isChisel ? chiselSlot.muzzle : (isChiselBeta ? chiselBetaSlot.muzzle : (isBone ? boneSlot.muzzle : (isDefier ? defierSlot.muzzle : (isSteve ? steveSlot.muzzle : muzzle))));
+    applyChuteFit(currentCharId);
     if (!customChuteColorSet) {
       const p = CHARACTER_PALETTES[currentCharId] || CHARACTER_PALETTES.defiers_anthem;
       canopy.material.color.setHex(p.accent);
@@ -1580,6 +2067,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       applyWeaponSkinToMesh(chiselBetaSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(boneSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(defierSlot.weaponModel, nextSkinId);
+      applyWeaponSkinToMesh(steveSlot.weaponModel, nextSkinId);
     },
     setBackpackVisible(visible) {
       backpackVisible = !!visible;
@@ -1587,6 +2075,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       chiselBetaSlot.packMount.visible = backpackVisible;
       boneSlot.packMount.visible = backpackVisible;
       defierSlot.packMount.visible = backpackVisible;
+      steveSlot.packMount.visible = backpackVisible;
       proceduralPackMount.visible = backpackVisible;
     },
     setBackpackStyle(nextBackpackId) {
@@ -1623,6 +2112,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       syncMount(chiselBetaSlot.packMount, chiselBetaSlot.packAnchor.scale);
       syncMount(boneSlot.packMount, boneSlot.packAnchor.scale);
       syncMount(defierSlot.packMount, defierSlot.packAnchor.scale);
+      syncMount(steveSlot.packMount, steveSlot.packAnchor.scale);
       syncMount(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
       proceduralPackMount.position.set(PACK_ANCHORS.kaelen.x, PACK_ANCHORS.kaelen.y, PACK_ANCHORS.kaelen.z);
 
@@ -1639,6 +2129,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     setChuteStyle(primaryHex, accentHex) {
       if (primaryHex) {
         canopy.material.color.set(primaryHex);
+        pendingChutePrimary = primaryHex;
+        if (ramChuteMesh) tintRamChute(ramChuteMesh, primaryHex);
         customChuteColorSet = true;
       }
       if (accentHex) {
@@ -1648,9 +2140,28 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     },
     setChutePreview(visible, primaryHex, accentHex) {
       chutePreviewActive = !!visible;
+      if (visible) {
+        chute.scale.set(1, 1, 1);
+      }
       if (primaryHex || accentHex) {
         rig.setChuteStyle(primaryHex, accentHex);
       }
+    },
+    setChuteDeploy(deployFrac, tiltX = 0, tiltZ = 0) {
+      const d = THREE.MathUtils.clamp(deployFrac, 0, 1.16);
+      if (d <= 0.02) {
+        chute.visible = false;
+        return;
+      }
+      chute.visible = true;
+      const sxz = THREE.MathUtils.lerp(0.20, 1.0, Math.min(1.12, d));
+      const sy = THREE.MathUtils.lerp(0.30, 1.0, Math.min(1.06, d * 1.1));
+      chute.scale.set(sxz, sy, sxz);
+      chute.rotation.set(
+        THREE.MathUtils.clamp(tiltX, -0.22, 0.22),
+        0,
+        THREE.MathUtils.clamp(tiltZ, -0.22, 0.22)
+      );
     },
     playEmote(emoteId, durationSec = 3.6) {
       activeEmoteId = emoteId || "";
@@ -1745,12 +2256,68 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       chiselBetaSlot.group.position.y = 0;
       boneSlot.group.position.y = 0;
       defierSlot.group.position.y = 0;
+      steveSlot.group.position.y = 0;
       proceduralPackMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       chiselSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       chiselBetaSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       boneSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       defierSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
+      steveSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       animateCustomBackpack(proceduralPackMount, t);
+
+      if (currentCharId === "steve_aegis") {
+        steveSlot.ensureLoaded();
+        steveSlot.weaponMount.visible = false;
+        steveSlot.packMount.visible = backpackVisible;
+        animateCustomBackpack(steveSlot.packMount, t);
+        if (steveSlot.ring.parent === steveSlot.group) {
+          steveSlot.ring.rotation.z = t * 2.2;
+          steveSlot.ring.position.y = 0.9 + Math.sin(t * 3.0) * 0.12;
+        }
+        const breath = Math.sin(t * 2.2);
+        steveSlot.torsoPivot.position.set(Math.sin(t * 0.85) * 0.018, breath * 0.014, 0);
+        steveSlot.torsoPivot.rotation.set(0, Math.sin(t * 0.6) * 0.08, 0);
+        const sb = steveSlot.bones;
+        if (sb) {
+          // Relaxed athletic Battle Royale idle pose using real humanoid bones!
+          setBoneCharEuler(sb.spine1, breath * 0.025, Math.sin(t * 0.72) * 0.06, Math.sin(t * 0.85) * 0.025);
+          setBoneCharEuler(sb.spine2, breath * 0.02, Math.sin(t * 0.8) * 0.04, 0);
+          setBoneCharEuler(sb.head, Math.sin(t * 1.3) * 0.04, Math.sin(t * 0.92) * 0.18, Math.sin(t * 0.65) * 0.03);
+          // Bring arms naturally down from T-pose into ready stance
+          if (emActive && activeEmoteId === "emote_wave") {
+            setBoneCharEuler(sb.upperArmR, -0.35, 0, -2.1 + Math.sin(t * 9.0) * 0.35);
+            setBoneCharEuler(sb.lowerArmR, 0, 0, Math.sin(t * 9.0) * 0.32);
+            setBoneCharEuler(sb.upperArmL, 0.08, 0, -1.25);
+            setBoneCharEuler(sb.lowerArmL, -0.18, 0, 0);
+          } else if (emActive && activeEmoteId === "emote_victory") {
+            steveSlot.torsoPivot.position.y = Math.abs(Math.sin(t * 6.5)) * 0.18;
+            setBoneCharEuler(sb.upperArmR, -0.25, 0, 0.85);
+            setBoneCharEuler(sb.upperArmL, -0.25, 0, -0.85);
+            setBoneCharEuler(sb.lowerArmR, -0.35, 0, 0);
+            setBoneCharEuler(sb.lowerArmL, -0.35, 0, 0);
+          } else if (emActive && activeEmoteId === "emote_dance") {
+            const beat = Math.sin(t * 8.0);
+            steveSlot.torsoPivot.position.y = Math.abs(beat) * 0.09;
+            setBoneCharEuler(sb.spine1, 0.06, beat * 0.25, beat * 0.10);
+            setBoneCharEuler(sb.upperArmR, -0.45 + beat * 0.55, 0, 1.15);
+            setBoneCharEuler(sb.upperArmL, -0.45 - beat * 0.55, 0, -1.15);
+            setBoneCharEuler(sb.thighL, beat * 0.22, 0, -0.06);
+            setBoneCharEuler(sb.thighR, -beat * 0.22, 0, 0.06);
+            setBoneCharEuler(sb.calfL, Math.max(0, -beat) * 0.28, 0, 0);
+            setBoneCharEuler(sb.calfR, Math.max(0, beat) * 0.28, 0, 0);
+          } else {
+            setBoneCharEuler(sb.upperArmL, 0.10 + breath * 0.03, 0, -1.18);
+            setBoneCharEuler(sb.lowerArmL, -0.22, 0, -0.10);
+            setBoneCharEuler(sb.upperArmR, 0.10 - breath * 0.03, 0, 1.18);
+            setBoneCharEuler(sb.lowerArmR, -0.22, 0, 0.10);
+            setBoneCharEuler(sb.thighL, 0.05, 0, -0.06);
+            setBoneCharEuler(sb.calfL, 0.08, 0, 0);
+            setBoneCharEuler(sb.thighR, -0.06, 0, 0.06);
+            setBoneCharEuler(sb.calfR, 0.08, 0, 0);
+          }
+        }
+        return;
+      }
 
       if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem") {
         const activeSlot = currentCharId === "chisel_dream"
@@ -1764,45 +2331,51 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           activeSlot.ring.rotation.z = t * 2.2;
           activeSlot.ring.position.y = 0.9 + Math.sin(t * 3.0) * 0.12;
         }
-        let bounceY = Math.sin(t * 2.15) * 0.014;
-        let rotY = Math.sin(t * 0.72) * 0.075;
-        let rotZ = Math.sin(t * 1.1) * 0.016;
+        let bounceY = Math.sin(t * 2.15) * 0.022 + Math.abs(Math.sin(t * 1.075)) * 0.012;
+        let shiftX = Math.sin(t * 0.85) * 0.032;
+        let rotY = Math.sin(t * 0.72) * 0.115 + Math.sin(t * 0.34) * 0.055;
+        let rotZ = Math.sin(t * 0.85) * 0.028;
+        let rotX = Math.sin(t * 1.45) * 0.018;
+        let chestScale = 1 + Math.sin(t * 2.15) * 0.018;
         if (emActive) {
           if (activeEmoteId === "emote_victory") {
-            bounceY = Math.abs(Math.sin(t * 6.5)) * 0.18;
-            rotZ = Math.sin(t * 6.5) * 0.08;
+            bounceY = Math.abs(Math.sin(t * 6.5)) * 0.22;
+            rotZ = Math.sin(t * 6.5) * 0.11;
           } else if (activeEmoteId === "emote_dance") {
-            bounceY = Math.abs(Math.sin(t * 9.0)) * 0.10;
-            rotY = Math.sin(t * 4.5) * 0.42;
-            rotZ = Math.sin(t * 4.5) * 0.12;
+            bounceY = Math.abs(Math.sin(t * 9.0)) * 0.12;
+            shiftX = Math.sin(t * 4.5) * 0.09;
+            rotY = Math.sin(t * 4.5) * 0.46;
+            rotZ = Math.sin(t * 4.5) * 0.14;
           } else if (activeEmoteId === "emote_flex") {
-            bounceY = 0.04;
-            rotY = Math.sin(t * 3.0) * 0.25;
-            activeSlot.torsoPivot.scale.set(1.06, 1.04, 1.06);
+            bounceY = 0.045;
+            rotY = Math.sin(t * 3.0) * 0.28;
+            activeSlot.torsoPivot.scale.set(1.07, 1.045, 1.07);
           } else if (activeEmoteId === "emote_salute") {
-            bounceY = 0.02;
-            rotY = -0.18;
+            bounceY = 0.024;
+            rotY = -0.20;
+            rotX = -0.04;
           } else {
-            rotZ = Math.sin(t * 6.0) * 0.09;
+            rotZ = Math.sin(t * 6.0) * 0.11;
           }
         }
-        activeSlot.torsoPivot.position.set(0, bounceY, 0);
-        activeSlot.torsoPivot.rotation.set(Math.sin(t * 1.4) * 0.012, rotY, rotZ);
+        activeSlot.torsoPivot.position.set(shiftX, bounceY, 0);
+        activeSlot.torsoPivot.rotation.set(rotX, rotY, rotZ);
         if (!emActive || activeEmoteId !== "emote_flex") {
-          activeSlot.torsoPivot.scale.set(1, 1 + Math.sin(t * 2.15) * 0.011, 1);
+          activeSlot.torsoPivot.scale.set(1 + (chestScale - 1) * 0.65, chestScale, 1 + (chestScale - 1) * 0.65);
         }
-        activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y, activeSlot.packAnchor.z);
+        activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + bounceY * 0.35, activeSlot.packAnchor.z);
         return;
       }
 
       proceduralPackMount.visible = backpackVisible;
-      body.position.y = 0.915 + Math.sin(t * 2.15) * 0.018;
-      body.rotation.set(Math.sin(t * 1.2) * 0.012, Math.sin(t * 0.72) * 0.075, Math.sin(t * 1.05) * 0.014);
-      head.rotation.set(Math.sin(t * 1.3) * 0.025, Math.sin(t * 0.95) * 0.14, 0);
-      leftLegPivot.rotation.set(0.05, 0, -0.05);
-      leftKneePivot.rotation.set(0.08, 0, 0);
-      rightLegPivot.rotation.set(-0.06, 0, 0.05);
-      rightKneePivot.rotation.set(0.08, 0, 0);
+      const kShiftX = Math.sin(t * 0.85) * 0.022;
+      body.position.set(kShiftX, 0.915 + Math.sin(t * 2.15) * 0.022, 0);
+      body.rotation.set(Math.sin(t * 1.25) * 0.018, Math.sin(t * 0.72) * 0.105, Math.sin(t * 0.85) * 0.026);
+      head.rotation.set(Math.sin(t * 1.35) * 0.035, Math.sin(t * 0.92) * 0.18, Math.sin(t * 0.62) * 0.025);
+      leftLegPivot.rotation.set(0.06 + Math.sin(t * 0.85) * 0.02, 0, -0.06);
+      leftKneePivot.rotation.set(0.10, 0, 0);
+      rightLegPivot.rotation.set(-0.07 - Math.sin(t * 0.85) * 0.02, 0, 0.06);
+      rightKneePivot.rotation.set(0.10, 0, 0);
       weaponMount.position.set(0.01, -0.16, 0.24);
 
       if (emActive) {
@@ -1855,7 +2428,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         leftElbowPivot.rotation.set(-0.52, 0.22, 0);
       }
     },
-    poseMatch(t, speed, crouching, aiming, recoil, dropping, dt = 0.016, strafe = 0, fwd = 0, yawVel = 0, vy = 0, onGround = true, proning = false, reloading = false, aimPitch = 0) {
+    poseMatch(t, speed, crouching, aiming, recoil, dropping, dt = 0.016, strafe = 0, fwd = 0, yawVel = 0, vy = 0, onGround = true, proning = false, reloading = false, aimPitch = 0, dropStage = "PARACHUTE") {
+      const isFreefall = dropping && dropStage === "FREEFALL";
+      const isParachute = dropping && !isFreefall;
       contactShadow.visible = !dropping;
       if (phys.dead) {
         chute.visible = false;
@@ -1915,13 +2490,17 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       // Velocity banking, sprint lean & turn-flick twist
       const moveAmt = THREE.MathUtils.clamp(speed / 10.5, 0, 1.15);
       const sprintBoost = speed > 9.6 ? 1.32 : 1.0;
-      const targetLeanX = dropping
-        ? fwd * 0.38
-        : (proning ? 0 : (crouching ? moveAmt * 0.14 : moveAmt * 0.19 * sprintBoost) * (fwd >= -0.2 ? 1 : -0.6));
+      const targetLeanX = isFreefall
+        ? 0.92 + fwd * 0.28
+        : (isParachute
+          ? fwd * 0.12
+          : (proning ? 0 : (crouching ? moveAmt * 0.14 : moveAmt * 0.19 * sprintBoost) * (fwd >= -0.2 ? 1 : -0.6)));
       const clampedYawVel = THREE.MathUtils.clamp(yawVel, -6.5, 6.5);
-      const targetLeanZ = dropping
-        ? -strafe * 0.28
-        : (-strafe * 0.13 + clampedYawVel * 0.022) * (1 - proneBlend * 0.7);
+      const targetLeanZ = isFreefall
+        ? -strafe * 0.36
+        : (isParachute
+          ? -strafe * 0.12
+          : (-strafe * 0.13 + clampedYawVel * 0.022) * (1 - proneBlend * 0.7));
       const targetTwistY = THREE.MathUtils.clamp(clampedYawVel * 0.048, -0.24, 0.24) * (1 - proneBlend * 0.7);
 
       phys.leanX = THREE.MathUtils.lerp(phys.leanX, targetLeanX, Math.min(1, clampedDt * 10));
@@ -1933,9 +2512,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       const cycle = Math.sin(t * cadence) * Math.min(1, moveAmt);
       const doubleCycle = Math.abs(Math.sin(t * cadence)) * Math.min(1, moveAmt);
       const targetPackPitch = dropping
-        ? 0.25 + fwd * 0.22
+        ? (isFreefall ? 0.08 : 0.06 + fwd * 0.08)
         : (-phys.leanX * 0.6 + THREE.MathUtils.clamp(-vy * 0.026, -0.28, 0.28) + doubleCycle * 0.09);
-      const targetPackRoll = THREE.MathUtils.clamp(-strafe * 0.16 - clampedYawVel * 0.04 + cycle * 0.06, -0.34, 0.34);
+      const targetPackRoll = THREE.MathUtils.clamp(-strafe * 0.12 - clampedYawVel * 0.04 + cycle * 0.06, -0.34, 0.34);
 
       phys.packPitchVel += ((targetPackPitch - phys.packPitch) * 95 - phys.packPitchVel * 11) * clampedDt;
       phys.packPitch += phys.packPitchVel * clampedDt;
@@ -1943,11 +2522,22 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       phys.packRoll += phys.packRollVel * clampedDt;
       phys.packBounceY = THREE.MathUtils.lerp(phys.packBounceY, doubleCycle * 0.045, Math.min(1, clampedDt * 14));
 
-      chute.visible = dropping;
-      if (dropping) {
-        phys.chuteTiltX = THREE.MathUtils.lerp(phys.chuteTiltX, fwd * 0.26 + Math.sin(t * 2.2) * 0.04, Math.min(1, clampedDt * 7));
-        phys.chuteTiltZ = THREE.MathUtils.lerp(phys.chuteTiltZ, -strafe * 0.28 + Math.cos(t * 1.7) * 0.05, Math.min(1, clampedDt * 7));
-        chute.rotation.set(phys.chuteTiltX, 0, phys.chuteTiltZ);
+      if (!dropping || isFreefall) {
+        chute.visible = false;
+      } else {
+        // Keep harness pivot locked directly onto operator's upper shoulders!
+        chute.position.set(
+          Math.sin(phys.leanZ) * 0.06,
+          1.36 + (currentCharId === "kaelen" ? 0.0 : 0.02),
+          -0.08 - Math.sin(phys.leanX) * 0.06
+        );
+        if (!chute.visible) {
+          chute.visible = true;
+          chute.scale.set(1, 1, 1);
+          phys.chuteTiltX = THREE.MathUtils.lerp(phys.chuteTiltX, fwd * 0.14 + Math.sin(t * 1.9) * 0.03, Math.min(1, clampedDt * 7));
+          phys.chuteTiltZ = THREE.MathUtils.lerp(phys.chuteTiltZ, -strafe * 0.16 + Math.cos(t * 1.5) * 0.03, Math.min(1, clampedDt * 7));
+          chute.rotation.set(phys.chuteTiltX, 0, phys.chuteTiltZ);
+        }
       }
 
       const att = getWeaponAttachment(currentWeaponId);
@@ -1971,6 +2561,79 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       phys.adsBlend = THREE.MathUtils.lerp(phys.adsBlend, aiming ? 1 : 0, Math.min(1, clampedDt * 14));
       const ads = phys.adsBlend;
 
+      if (currentCharId === "steve_aegis") {
+        steveSlot.ensureLoaded();
+        steveSlot.weaponMount.visible = !dropping && !isMelee;
+        steveSlot.packMount.visible = backpackVisible;
+        animateCustomBackpack(steveSlot.packMount, t);
+        if (steveSlot.ring.parent === steveSlot.group) steveSlot.ring.rotation.z = t * 2.2;
+
+        const strideAmt = dropping ? 0 : Math.min(1, moveAmt) * (1 - phys.airBlend);
+        const legSwing = cycle * (isSprinting ? 0.78 : (crouching ? 0.42 : 0.62)) * strideAmt;
+        const bobY = dropping ? Math.sin(t * 3.0) * 0.04 : (doubleCycle * 0.075 * strideAmt - phys.crouchBlend * 0.24);
+        steveSlot.torsoPivot.position.set(0, bobY, 0);
+        steveSlot.torsoPivot.rotation.set(
+          phys.leanX * 0.7 + (isSprinting ? 0.16 : 0) + proneBlend * 1.35,
+          phys.twistY * 0.75,
+          phys.leanZ * 0.65
+        );
+        const sb = steveSlot.bones;
+        if (sb) {
+          setBoneCharEuler(sb.spine1, -pitchClamp * 0.18 + (crouching ? 0.16 : 0), phys.twistY * 0.35 + cycle * 0.08 * strideAmt, 0);
+          setBoneCharEuler(sb.spine2, -pitchClamp * 0.22 - recoil * 0.09, -phys.twistY * 0.18, 0);
+          setBoneCharEuler(sb.head, -pitchClamp * 0.55, phys.twistY * 0.55, 0);
+          if (isFreefall) {
+            setBoneCharEuler(sb.thighL, 0.28 + Math.sin(t * 6.5) * 0.08, 0, -0.22);
+            setBoneCharEuler(sb.calfL, 0.92, 0, 0);
+            setBoneCharEuler(sb.thighR, 0.24 - Math.sin(t * 6.5) * 0.08, 0, 0.22);
+            setBoneCharEuler(sb.calfR, 0.88, 0, 0);
+            setBoneCharEuler(sb.upperArmL, -0.25, 0, -0.95);
+            setBoneCharEuler(sb.lowerArmL, -0.45, 0, 0);
+            setBoneCharEuler(sb.upperArmR, -0.25, 0, 0.95);
+            setBoneCharEuler(sb.lowerArmR, -0.45, 0, 0);
+          } else if (isParachute) {
+            setBoneCharEuler(sb.thighL, -0.28 + Math.sin(t * 2.2) * 0.08, 0, -0.10);
+            setBoneCharEuler(sb.calfL, 0.42, 0, 0);
+            setBoneCharEuler(sb.thighR, -0.22 - Math.sin(t * 2.2) * 0.08, 0, 0.10);
+            setBoneCharEuler(sb.calfR, 0.36, 0, 0);
+            setBoneCharEuler(sb.upperArmL, -2.05, 0, -0.32);
+            setBoneCharEuler(sb.lowerArmL, -0.42, 0, 0);
+            setBoneCharEuler(sb.upperArmR, -2.05, 0, 0.32);
+            setBoneCharEuler(sb.lowerArmR, -0.42, 0, 0);
+          } else {
+            const crouchHip = phys.crouchBlend * -0.58;
+            const crouchKnee = phys.crouchBlend * 0.92;
+            setBoneCharEuler(sb.thighL, crouchHip + legSwing - phys.airBlend * 0.32, 0, -0.05);
+            setBoneCharEuler(sb.calfL, crouchKnee + Math.max(0, -legSwing) * 0.95 + phys.airBlend * 0.58, 0, 0);
+            setBoneCharEuler(sb.thighR, crouchHip - legSwing - phys.airBlend * 0.18, 0, 0.05);
+            setBoneCharEuler(sb.calfR, crouchKnee + Math.max(0, legSwing) * 0.95 + phys.airBlend * 0.38, 0, 0);
+            // Weapon-holding tactical arms
+            const armPitch = -0.82 - pitchClamp * 0.65 - recoil * 0.25 + reloadTilt * 0.55;
+            setBoneCharEuler(sb.upperArmR, armPitch, -0.22, 0.96);
+            setBoneCharEuler(sb.lowerArmR, -0.58 + recoil * 0.18, 0, 0);
+            setBoneCharEuler(sb.upperArmL, armPitch + 0.08, 0.48, -0.88);
+            setBoneCharEuler(sb.lowerArmL, -0.78 - reloadTilt * 0.4, 0, 0);
+          }
+        }
+        const ws = WEAPON_SOCKETS.steve_aegis;
+        steveSlot.weaponMount.position.set(
+          THREE.MathUtils.lerp(ws.x, ws.adsX, ads),
+          THREE.MathUtils.lerp(ws.y, ws.adsY, ads) + reloadDrop - swapDip * 0.24,
+          THREE.MathUtils.lerp(ws.z, ws.adsZ, ads) - recoil * att.recoilKick
+        );
+        steveSlot.weaponMount.rotation.set(
+          -pitchClamp * 0.88 - recoil * att.recoilRise + reloadTilt + swapDip * 0.6 + (isSprinting ? att.sprintCantX : 0),
+          -0.02 + (isSprinting ? att.sprintCantY : 0),
+          reloadRoll
+        );
+        if (contactShadow) {
+          const shScale = dropping ? 0.35 : THREE.MathUtils.clamp(1.0 - phys.airBlend * 0.32, 0.58, 1.08);
+          contactShadow.scale.setScalar(shScale);
+          contactShadow.material.opacity = dropping ? 0.30 : (0.96 - phys.airBlend * 0.42);
+        }
+        return;
+      }
+
       if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem") {
         const activeSlot = currentCharId === "chisel_dream"
           ? chiselSlot
@@ -1980,22 +2643,30 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         if (activeSlot.ring.parent === activeSlot.group) {
           activeSlot.ring.rotation.z = t * 2.2;
         }
-        const crouchScale = THREE.MathUtils.lerp(1.0, 0.74, phys.crouchBlend * (1 - proneBlend));
-        const bobY = dropping ? Math.sin(t * 2.8) * 0.045 : (doubleCycle * 0.072 * (1 - phys.airBlend) * (1 - proneBlend));
-        activeSlot.torsoPivot.position.set(0, bobY, 0);
-        activeSlot.torsoPivot.scale.set(
-          1.0 + phys.crouchBlend * 0.05,
-          crouchScale,
-          1.0 + phys.crouchBlend * 0.05
-        );
+        const crouchScale = THREE.MathUtils.lerp(1.0, 0.73, phys.crouchBlend * (1 - proneBlend));
+        const breathY = moveAmt < 0.08 ? Math.sin(t * 2.3) * 0.018 : 0;
+        const strideBob = dropping ? Math.sin(t * 3.1) * 0.055 : (doubleCycle * 0.105 * (1 - phys.airBlend) * (1 - proneBlend));
+        const sideSway = dropping ? Math.sin(t * 1.9) * 0.06 : (cycle * 0.048 * Math.min(1, moveAmt) * (1 - phys.airBlend) * (1 - proneBlend));
+        const airStretch = phys.airBlend * 0.055;
+        const bobSq = Math.max(-0.06, Math.min(0.06, strideBob * 0.42));
+        const squashY = Math.max(0.70, crouchScale + bobSq + airStretch - recoil * 0.03);
+        const squashXZ = 1.0 + phys.crouchBlend * 0.06 - bobSq * 0.5 - airStretch * 0.35 + recoil * 0.025;
+        activeSlot.torsoPivot.position.set(sideSway, strideBob + breathY, -recoil * 0.045);
+        activeSlot.torsoPivot.scale.set(squashXZ, squashY, squashXZ);
         activeSlot.torsoPivot.rotation.set(
-          phys.leanX + phys.flinchX,
-          phys.twistY + Math.sin(t * 1.6) * 0.015,
-          phys.leanZ + phys.flinchZ + (dropping ? 0 : cycle * 0.038)
+          phys.leanX * 1.25 + phys.flinchX - recoil * 0.075 + (isSprinting ? 0.14 : 0),
+          phys.twistY * 1.15 + Math.sin(t * 1.8) * 0.025 + (dropping ? 0 : cycle * 0.095),
+          phys.leanZ * 1.18 + phys.flinchZ + (dropping ? Math.sin(t * 1.9) * 0.07 : cycle * 0.068)
         );
+        // Subtle altitude-responsive contact shadow
+        if (contactShadow) {
+          const shScale = dropping ? 0.35 : THREE.MathUtils.clamp(1.0 - phys.airBlend * 0.32, 0.58, 1.08);
+          contactShadow.scale.setScalar(shScale);
+          contactShadow.material.opacity = dropping ? 0.30 : (0.96 - phys.airBlend * 0.42);
+        }
         activeSlot.packMount.visible = backpackVisible;
         activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + phys.packBounceY, activeSlot.packAnchor.z);
-        activeSlot.packMount.rotation.set(phys.packPitch * 0.35, 0, phys.packRoll * 0.35);
+        activeSlot.packMount.rotation.set(phys.packPitch * 0.52, 0, phys.packRoll * 0.52);
         animateCustomBackpack(activeSlot.packMount, t);
 
         const ws = activeSlot.weaponSocket || WEAPON_SOCKETS.defiers_anthem;
@@ -2042,10 +2713,15 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       const lSwing = cycle * legStride * (1 - proneBlend * 0.7);
       const rSwing = -cycle * legStride * (1 - proneBlend * 0.7);
 
-      if (dropping) {
-        leftLegPivot.rotation.x = 0.32 + Math.sin(t * 3.1) * 0.08;
-        rightLegPivot.rotation.x = -0.18 - Math.sin(t * 3.1) * 0.08;
-        leftKneePivot.rotation.x = 0.45;
+      if (isFreefall) {
+        leftLegPivot.rotation.x = -0.28 + Math.sin(t * 7.0) * 0.09;
+        rightLegPivot.rotation.x = -0.22 - Math.sin(t * 7.0) * 0.09;
+        leftKneePivot.rotation.x = 0.85;
+        rightKneePivot.rotation.x = 0.78;
+      } else if (isParachute) {
+        leftLegPivot.rotation.x = 0.28 + Math.sin(t * 2.4) * 0.07;
+        rightLegPivot.rotation.x = -0.14 - Math.sin(t * 2.4) * 0.07;
+        leftKneePivot.rotation.x = 0.42;
         rightKneePivot.rotation.x = 0.28;
       } else {
         leftLegPivot.rotation.x = THREE.MathUtils.lerp(lSwing - crouchHip, airLeft, phys.airBlend);
@@ -2056,44 +2732,59 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         rightKneePivot.rotation.x = THREE.MathUtils.lerp(Math.max(rKneeRun, crouchKnee), 0.45, phys.airBlend);
       }
 
-      // Compute exact right-arm & elbow angles so hand grips pistol-grip & weapon stays LEVEL on crosshair!
-      const sprintPitch = isSprinting ? 0.26 : 0;
-      const armPump = (aiming ? 0.015 : (isSprinting ? 0.16 : 0.09)) * cycle * (1 - phys.airBlend);
-      const rArmX = THREE.MathUtils.lerp(att.rightArmIdle[0], -1.46, ads) - pitchClamp * 0.78 + sprintPitch + recoil * att.recoilRise + armPump + reloadTilt * 0.65 + swapDip * 0.55 + proneBlend * 0.52;
-      const rArmY = THREE.MathUtils.lerp(att.rightArmIdle[1], -0.06, ads) + phys.twistY * 0.25 + (isSprinting ? -0.18 : 0);
-      const rArmZ = att.rightArmIdle[2] - phys.leanZ * 0.15;
-      const rElbX = THREE.MathUtils.lerp(att.rightElbowIdle[0], -0.18, ads) - recoil * (att.recoilRise * 0.55);
-      const rElbY = reloading ? 0.34 : att.rightElbowIdle[1];
+      // Hide weapon while airborne/parachuting and drive realistic skydiving & toggle-grip poses!
+      weaponMount.visible = !dropping && !isMelee;
+      if (isFreefall) {
+        rightArmPivot.rotation.set(-0.28, -0.25, 1.08 + Math.sin(t * 7.0) * 0.06);
+        rightElbowPivot.rotation.set(-0.48, 0, 0);
+        leftArmPivot.rotation.set(-0.28, 0.25, -1.08 - Math.sin(t * 7.0) * 0.06);
+        leftElbowPivot.rotation.set(-0.48, 0, 0);
+      } else if (isParachute) {
+        // Raise both hands cleanly upward onto the parachute steering toggles/risers
+        rightArmPivot.rotation.set(-2.48 + fwd * 0.14, -0.18, 0.28 - strafe * 0.12);
+        rightElbowPivot.rotation.set(-0.42, 0, 0);
+        leftArmPivot.rotation.set(-2.48 + fwd * 0.14, 0.18, -0.28 - strafe * 0.12);
+        leftElbowPivot.rotation.set(-0.42, 0, 0);
+      } else {
+        // Compute exact right-arm & elbow angles so hand grips pistol-grip & weapon stays LEVEL on crosshair!
+        const sprintPitch = isSprinting ? 0.26 : 0;
+        const armPump = (aiming ? 0.015 : (isSprinting ? 0.16 : 0.09)) * cycle * (1 - phys.airBlend);
+        const rArmX = THREE.MathUtils.lerp(att.rightArmIdle[0], -1.46, ads) - pitchClamp * 0.78 + sprintPitch + recoil * att.recoilRise + armPump + reloadTilt * 0.65 + swapDip * 0.55 + proneBlend * 0.52;
+        const rArmY = THREE.MathUtils.lerp(att.rightArmIdle[1], -0.06, ads) + phys.twistY * 0.25 + (isSprinting ? -0.18 : 0);
+        const rArmZ = att.rightArmIdle[2] - phys.leanZ * 0.15;
+        const rElbX = THREE.MathUtils.lerp(att.rightElbowIdle[0], -0.18, ads) - recoil * (att.recoilRise * 0.55);
+        const rElbY = reloading ? 0.34 : att.rightElbowIdle[1];
 
-      rightArmPivot.rotation.set(rArmX, rArmY, rArmZ);
-      rightElbowPivot.rotation.set(rElbX, rElbY, 0);
+        rightArmPivot.rotation.set(rArmX, rArmY, rArmZ);
+        rightElbowPivot.rotation.set(rElbX, rElbY, 0);
 
-      // Counter-level the weapon socket in right-wrist space so barrel ALWAYS points straight along camera aim!
-      weaponMount.position.set(
-        WEAPON_SOCKETS.kaelen.x,
-        WEAPON_SOCKETS.kaelen.y + (swapDip * -0.05),
-        WEAPON_SOCKETS.kaelen.z - recoil * att.recoilKick
-      );
-      weaponMount.rotation.set(
-        -(rArmX + rElbX) - pitchClamp * 0.90 + reloadTilt * 0.32 + swapDip * 0.45 + (isSprinting ? att.sprintCantX : 0) - recoil * (att.recoilRise * 0.65),
-        -(rArmY + rElbY) + (isSprinting ? att.sprintCantY : 0),
-        reloadRoll
-      );
+        // Counter-level the weapon socket in right-wrist space so barrel ALWAYS points straight along camera aim!
+        weaponMount.position.set(
+          WEAPON_SOCKETS.kaelen.x,
+          WEAPON_SOCKETS.kaelen.y + (swapDip * -0.05),
+          WEAPON_SOCKETS.kaelen.z - recoil * att.recoilKick
+        );
+        weaponMount.rotation.set(
+          -(rArmX + rElbX) - pitchClamp * 0.90 + reloadTilt * 0.32 + swapDip * 0.45 + (isSprinting ? att.sprintCantX : 0) - recoil * (att.recoilRise * 0.65),
+          -(rArmY + rElbY) + (isSprinting ? att.sprintCantY : 0),
+          reloadRoll
+        );
 
-      // Dynamic left-hand foregrip coupling matched to each weapon's profile (pistol / smg / ar / sniper / shotgun)
-      const lBaseX = THREE.MathUtils.lerp(att.rightArmIdle[0] + 0.04, -1.38, ads);
-      const lPump = (isSprinting ? -0.14 : -0.05) * cycle * (1 - phys.airBlend);
-      const lReloadDrop = reloading ? (0.34 - reloadPhase * 0.26) : 0;
-      leftArmPivot.rotation.set(
-        lBaseX - pitchClamp * 0.72 + sprintPitch * 0.8 + recoil * (att.recoilRise * 0.7) + lPump + lReloadDrop + swapDip * 0.35 + proneBlend * 0.50,
-        att.leftArmOffset[1] + (isSprinting ? 0.16 : 0) + phys.twistY * 0.22 - (reloading ? 0.12 : 0),
-        att.leftArmOffset[2] + phys.airBlend * 0.14
-      );
-      leftElbowPivot.rotation.set(
-        att.leftElbowIdle[0] - (reloading ? 0.32 : 0),
-        att.leftElbowIdle[1],
-        0
-      );
+        // Dynamic left-hand foregrip coupling matched to each weapon's profile (pistol / smg / ar / sniper / shotgun)
+        const lBaseX = THREE.MathUtils.lerp(att.rightArmIdle[0] + 0.04, -1.38, ads);
+        const lPump = (isSprinting ? -0.14 : -0.05) * cycle * (1 - phys.airBlend);
+        const lReloadDrop = reloading ? (0.34 - reloadPhase * 0.26) : 0;
+        leftArmPivot.rotation.set(
+          lBaseX - pitchClamp * 0.72 + sprintPitch * 0.8 + recoil * (att.recoilRise * 0.7) + lPump + lReloadDrop + swapDip * 0.35 + proneBlend * 0.50,
+          att.leftArmOffset[1] + (isSprinting ? 0.16 : 0) + phys.twistY * 0.22 - (reloading ? 0.12 : 0),
+          att.leftArmOffset[2] + phys.airBlend * 0.14
+        );
+        leftElbowPivot.rotation.set(
+          att.leftElbowIdle[0] - (reloading ? 0.32 : 0),
+          att.leftElbowIdle[1],
+          0
+        );
+      }
     }
   };
 
@@ -2141,10 +2832,11 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       if (key === "chisel_dream_beta") return { obj: chiselBetaSlot, mount: chiselBetaSlot.weaponMount, muzzleRef: chiselBetaSlot.muzzle };
       if (key === "bonebruiser") return { obj: boneSlot, mount: boneSlot.weaponMount, muzzleRef: boneSlot.muzzle };
       if (key === "defiers_anthem") return { obj: defierSlot, mount: defierSlot.weaponMount, muzzleRef: defierSlot.muzzle };
+      if (key === "steve_aegis") return { obj: steveSlot, mount: steveSlot.weaponMount, muzzleRef: steveSlot.muzzle };
       return { obj: rig, mount: weaponMount, muzzleRef: muzzle };
     };
 
-    const allKeys = ["kaelen", "chisel_dream", "chisel_dream_beta", "bonebruiser", "defiers_anthem"];
+    const allKeys = ["kaelen", "chisel_dream", "chisel_dream_beta", "bonebruiser", "defiers_anthem", "steve_aegis"];
     allKeys.forEach((key) => {
       const { obj, mount, muzzleRef } = mountForChar(key);
       if (key !== currentCharId) {
@@ -2183,6 +2875,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       attach(chiselBetaSlot, chiselBetaSlot.packAnchor.scale);
       attach(boneSlot, boneSlot.packAnchor.scale);
       attach(defierSlot, defierSlot.packAnchor.scale);
+      attach(steveSlot, steveSlot.packAnchor.scale);
       const pKaelen = packMesh.clone(true);
       pKaelen.userData.isDefaultPack = true;
       pKaelen.visible = showDefault;

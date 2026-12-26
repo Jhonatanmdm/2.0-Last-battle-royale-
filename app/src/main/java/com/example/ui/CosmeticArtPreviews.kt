@@ -37,19 +37,33 @@ internal fun backpackDrawableRes(id: String): Int? = when (id) {
     else -> null
 }
 
-/** Real generated studio portrait icon for all 5 official characters. */
+/** Real generated studio portrait icon for all 4 official 3D characters. */
 internal fun characterDrawableRes(id: String): Int? = when {
     id == "defiers_anthem" || id == "bundle_defiers" -> R.drawable.img_char_defiers
     id == "bonebruiser" || id == "bundle_bonebruiser" -> R.drawable.img_char_bonebruiser
     id == "chisel_dream" || id == "bundle_chisel" -> R.drawable.img_char_chisel_alfa
     id == "chisel_dream_beta" || id == "bundle_chisel_beta" -> R.drawable.img_char_chisel_beta
-    id == "kaelen" -> R.drawable.img_char_kaelen
     else -> null
 }
 
-/** Real generated studio artwork emblem for Shop tactical items (crates, medkit, loot case, backpack, gloo, characters). */
+/** Real generated studio render for the single original Opala Coupe vehicle. */
+internal fun carSkinDrawableRes(id: String): Int? = when (id) {
+    "car_default", "veh_opala_coupe" -> R.drawable.img_car_opala_default
+    else -> null
+}
+
+/** Real generated studio pet portrait for the single original companion pet. */
+internal fun petDrawableRes(id: String): Int? = when (id) {
+    "pet_chicken_default", "chicken_pet" -> R.drawable.img_pet_chicken
+    else -> null
+}
+
+/** Real generated studio artwork emblem for Shop tactical items (gloos, cars, pet, crates, medkit, loot case, backpack, characters). */
 internal fun shopProductDrawableRes(targetId: String, previewModelId: String = ""): Int? =
     glooSkinDrawableRes(targetId)
+        ?: carSkinDrawableRes(targetId)
+        ?: petDrawableRes(targetId)
+        ?: petDrawableRes(previewModelId)
         ?: backpackDrawableRes(targetId)
         ?: backpackDrawableRes(previewModelId)
         ?: characterDrawableRes(targetId)
@@ -59,6 +73,7 @@ internal fun shopProductDrawableRes(targetId: String, previewModelId: String = "
             "loot_case" -> R.drawable.img_item_loot_case
             "medkit_2" -> R.drawable.img_item_medkit_pro
             "gloo_wall_free_fire" -> R.drawable.img_item_gloo_default
+            "opala_coupe" -> R.drawable.img_car_opala_default
             else -> null
         }
 
@@ -512,5 +527,131 @@ fun CharacterSkinThumb(
             size = Size(w * 0.22f, h * 0.065f),
             cornerRadius = CornerRadius(6f, 6f)
         )
+    }
+}
+
+/**
+ * Stylized Chevrolet Opala Coupé silhouette painted with each car skin's metallic finish and neon underglow.
+ */
+@Composable
+fun CarSkinThumb(
+    skinId: String,
+    primary: Color,
+    secondary: Color,
+    modifier: Modifier = Modifier
+) {
+    val bodyTop = if (skinId == "car_default") Color(0xFF94A3B8) else primary
+    val bodyBot = if (skinId == "car_default") Color(0xFF1E293B) else secondary
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val cy = h * 0.54f
+
+        // Ground neon underglow bar
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(primary.copy(alpha = 0.55f), Color.Transparent),
+                center = Offset(w * 0.5f, cy + h * 0.19f),
+                radius = w * 0.42f
+            ),
+            topLeft = Offset(w * 0.10f, cy + h * 0.08f),
+            size = Size(w * 0.80f, h * 0.20f)
+        )
+
+        // Classic fastback coupe body
+        val body = Path().apply {
+            moveTo(w * 0.09f, cy + h * 0.09f)
+            lineTo(w * 0.10f, cy - h * 0.04f)
+            lineTo(w * 0.29f, cy - h * 0.07f)
+            lineTo(w * 0.40f, cy - h * 0.23f)
+            lineTo(w * 0.65f, cy - h * 0.23f)
+            lineTo(w * 0.81f, cy - h * 0.06f)
+            lineTo(w * 0.91f, cy - h * 0.03f)
+            lineTo(w * 0.92f, cy + h * 0.09f)
+            close()
+        }
+        drawPath(
+            path = body,
+            brush = Brush.verticalGradient(
+                colors = listOf(bodyTop, bodyBot),
+                startY = cy - h * 0.23f,
+                endY = cy + h * 0.10f
+            )
+        )
+        drawPath(body, primary.copy(alpha = 0.95f), style = Stroke(width = 2.2f))
+
+        // Side window greenhouse
+        val glass = Path().apply {
+            moveTo(w * 0.34f, cy - h * 0.07f)
+            lineTo(w * 0.43f, cy - h * 0.19f)
+            lineTo(w * 0.63f, cy - h * 0.19f)
+            lineTo(w * 0.75f, cy - h * 0.07f)
+            close()
+        }
+        drawPath(glass, Color(0xCC0B1120))
+        drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.44f, cy - h * 0.17f), Offset(w * 0.61f, cy - h * 0.17f), strokeWidth = 1.6f)
+
+        // Wheels & metallic rims
+        listOf(w * 0.27f, w * 0.73f).forEach { wx ->
+            drawCircle(Color(0xFF090D16), radius = h * 0.125f, center = Offset(wx, cy + h * 0.09f))
+            drawCircle(Color(0xFFCBD5E1), radius = h * 0.065f, center = Offset(wx, cy + h * 0.09f), style = Stroke(width = 2.4f))
+        }
+        // Headlight & taillight accents
+        drawRect(Color(0xFFFEF08A), topLeft = Offset(w * 0.87f, cy - h * 0.01f), size = Size(w * 0.045f, h * 0.045f))
+        drawRect(Color(0xFFEF4444), topLeft = Offset(w * 0.085f, cy - h * 0.01f), size = Size(w * 0.035f, h * 0.045f))
+    }
+}
+
+/**
+ * Stylized animated Chicken Pet companion emblem tinted to each pet skin finish.
+ */
+@Composable
+fun PetSkinThumb(
+    primary: Color,
+    secondary: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.54f
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(primary.copy(alpha = 0.42f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = minOf(w, h) * 0.46f
+            ),
+            radius = minOf(w, h) * 0.46f,
+            center = Offset(cx, cy)
+        )
+
+        // Legs
+        drawLine(Color(0xFFF97316), Offset(cx - w * 0.08f, cy + h * 0.18f), Offset(cx - w * 0.08f, cy + h * 0.32f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+        drawLine(Color(0xFFF97316), Offset(cx + w * 0.08f, cy + h * 0.18f), Offset(cx + w * 0.08f, cy + h * 0.32f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+
+        // Plump body + wing
+        drawOval(
+            brush = Brush.verticalGradient(colors = listOf(primary, primary.copy(alpha = 0.85f))),
+            topLeft = Offset(cx - w * 0.22f, cy - h * 0.12f),
+            size = Size(w * 0.44f, h * 0.34f)
+        )
+        drawOval(secondary.copy(alpha = 0.85f), topLeft = Offset(cx - w * 0.14f, cy - h * 0.02f), size = Size(w * 0.20f, h * 0.16f))
+
+        // Head & red comb crest
+        drawCircle(primary, radius = h * 0.14f, center = Offset(cx + w * 0.10f, cy - h * 0.14f))
+        drawCircle(Color(0xFFEF4444), radius = h * 0.055f, center = Offset(cx + w * 0.08f, cy - h * 0.28f))
+        drawCircle(Color(0xFFEF4444), radius = h * 0.045f, center = Offset(cx + w * 0.14f, cy - h * 0.26f))
+
+        // Beak & eye
+        val beak = Path().apply {
+            moveTo(cx + w * 0.22f, cy - h * 0.16f)
+            lineTo(cx + w * 0.31f, cy - h * 0.12f)
+            lineTo(cx + w * 0.22f, cy - h * 0.08f)
+            close()
+        }
+        drawPath(beak, Color(0xFFF59E0B))
+        drawCircle(Color(0xFF0F172A), radius = h * 0.026f, center = Offset(cx + w * 0.15f, cy - h * 0.16f))
     }
 }

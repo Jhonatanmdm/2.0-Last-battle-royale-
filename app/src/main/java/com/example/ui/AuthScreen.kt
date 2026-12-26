@@ -256,7 +256,7 @@ fun AuthScreen(
         // Full-bleed Battle Royale key art with gentle breathing motion (unobstructed!)
         Image(
             painter = painterResource(id = R.drawable.img_entry_keyart),
-            contentDescription = "Cenário oficial Last Battle Royale",
+            contentDescription = "Cenário oficial Last Stand Battle Royale",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
@@ -325,7 +325,7 @@ fun AuthScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_lbr_logo),
-                            contentDescription = "Emblema Last Battle Royale",
+                            contentDescription = "Emblema Last Stand Battle Royale",
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(RoundedCornerShape(4.dp))
@@ -354,12 +354,12 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "LAST BATTLE ROYALE",
+                    text = "LAST STAND BATTLE ROYALE",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 36.sp,
+                        fontSize = 31.sp,
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 2.2.sp,
+                        letterSpacing = 1.8.sp,
                         brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE590), SunsetGold))
                     )
                 )

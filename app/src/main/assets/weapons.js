@@ -1,4 +1,158 @@
 import * as THREE from "./three/three.module.min.js";
+import { GLTFLoader } from "./three/GLTFLoader.js";
+
+const weaponGltfLoader = new GLTFLoader();
+const weaponGlbCache = new Map();
+let weaponSoftwareGl = false;
+
+export function setWeaponSoftwareGl(flag) {
+  weaponSoftwareGl = !!flag;
+}
+
+const WEAPON_TEX_SLOTS = [
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "emissiveMap",
+  "aoMap",
+  "bumpMap",
+  "alphaMap",
+];
+
+function clampWeaponTexture(tex, maxDim, seenImages) {
+  if (!tex || !tex.image) return;
+  try {
+    const img = tex.image;
+    if (seenImages.has(img)) {
+      tex.image = seenImages.get(img);
+      tex.needsUpdate = true;
+      return;
+    }
+    const w = img.width || img.naturalWidth || 0;
+    const h = img.height || img.naturalHeight || 0;
+    if (w <= maxDim && h <= maxDim) {
+      seenImages.set(img, img);
+      return;
+    }
+    const scale = maxDim / Math.max(w, h);
+    const nw = Math.max(1, Math.round(w * scale));
+    const nh = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = nw;
+    canvas.height = nh;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0, nw, nh);
+    seenImages.set(img, canvas);
+    tex.image = canvas;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    if (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap && typeof img.close === "function") {
+      try { img.close(); } catch (_) {}
+    }
+  } catch (_) {}
+}
+
+// Real 3D weapon models synced from GitHub (optimized for mobile WebView RAM)
+const WEAPON_GLB_DEFS = {
+  ar_valkyrie: { url: "./models/gun_m4a1.glb", targetLen: 1.04, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
+  smg_pulse: { url: "./models/mp5_gun.glb", targetLen: 0.72, zOffset: 0.14, yOffset: 0.04, rotY: 0 },
+  dmr_solaris: { url: "./models/ots-14_groza.glb", targetLen: 0.90, zOffset: 0.18, yOffset: 0.04, rotY: Math.PI / 2 },
+  sniper_apex: { url: "./models/flame_awm_bgmi_pubg_mobile.glb", targetLen: 1.38, zOffset: 0.34, yOffset: 0.05, rotY: -Math.PI / 2 },
+  sg_titan: { url: "./models/shotgun_m10__m1014.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.05, rotY: -Math.PI / 2 },
+  melee_fists: { url: "./models/katana.glb", targetLen: 0.96, zOffset: 0.38, yOffset: 0.02, rotY: 0, rotX: 0.08 },
+};
+
+function loadWeaponGlbTemplate(weaponId) {
+  const def = WEAPON_GLB_DEFS[weaponId];
+  if (!def) return null;
+  if (weaponGlbCache.has(weaponId)) return weaponGlbCache.get(weaponId);
+
+  const p = new Promise((resolve) => {
+    weaponGltfLoader.load(
+      def.url,
+      (gltf) => {
+        try {
+          const wrap = new THREE.Group();
+          const inner = gltf.scene;
+          inner.updateMatrixWorld(true);
+          const rawBox = new THREE.Box3().setFromObject(inner);
+          const rawSize = new THREE.Vector3();
+          const rawCenter = new THREE.Vector3();
+          rawBox.getSize(rawSize);
+          rawBox.getCenter(rawCenter);
+
+          // Center geometry at origin before orienting
+          inner.position.sub(rawCenter);
+          const orient = new THREE.Group();
+          orient.add(inner);
+
+          // Align longest horizontal axis with +Z barrel direction
+          if (def.rotY !== undefined) orient.rotation.y = def.rotY;
+          if (def.rotX !== undefined) orient.rotation.x = def.rotX;
+          orient.updateMatrixWorld(true);
+
+          const postBox = new THREE.Box3().setFromObject(orient);
+          const postSize = new THREE.Vector3();
+          postBox.getSize(postSize);
+          if (postSize.x > postSize.z * 1.15 && postSize.x > postSize.y * 1.1) {
+            orient.rotation.y += Math.PI / 2;
+            orient.updateMatrixWorld(true);
+            postBox.setFromObject(orient);
+            postBox.getSize(postSize);
+          } else if (postSize.y > postSize.z * 1.35 && postSize.y > postSize.x * 1.35) {
+            orient.rotation.x += Math.PI / 2;
+            orient.updateMatrixWorld(true);
+            postBox.setFromObject(orient);
+            postBox.getSize(postSize);
+          }
+
+          const maxDim = Math.max(postSize.x, postSize.y, postSize.z, 0.001);
+          const s = def.targetLen / maxDim;
+          orient.scale.setScalar(s);
+          orient.position.set(0, def.yOffset || 0, def.zOffset || 0);
+
+          wrap.add(orient);
+          wrap.userData.isRealWeaponGlb = true;
+          const seenImages = new Map();
+          const maxTexDim = weaponId === "smg_pulse"
+            ? (weaponSoftwareGl ? 128 : 256)
+            : (weaponSoftwareGl ? 256 : 512);
+          wrap.traverse((c) => {
+            if (!c.isMesh) return;
+            c.castShadow = !weaponSoftwareGl;
+            c.receiveShadow = false;
+            c.frustumCulled = false;
+            c.userData.isSharedGlb = true;
+            if (c.material) {
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach((m) => {
+                if (!m) return;
+                WEAPON_TEX_SLOTS.forEach((slot) => {
+                  if (m[slot]) clampWeaponTexture(m[slot], maxTexDim, seenImages);
+                });
+                if (m.map && "colorSpace" in m.map) {
+                  m.map.colorSpace = THREE.SRGBColorSpace;
+                }
+              });
+              c.userData.origWeaponMat = Array.isArray(c.material) ? c.material[0] : c.material;
+            }
+          });
+          resolve(wrap);
+        } catch (err) {
+          console.warn("Weapon GLB normalize failed:", weaponId, err);
+          resolve(null);
+        }
+      },
+      undefined,
+      () => resolve(null)
+    );
+  });
+  weaponGlbCache.set(weaponId, p);
+  return p;
+}
 
 export const WEAPON_SKIN_COLORS = {
   skin_default: 0x475569,
@@ -563,20 +717,23 @@ function getCachedSkinMaterials(skinId) {
 
 export function disposeWeaponGroup(group) {
   if (!group) return;
+  if (group.userData) group.userData.disposed = true;
   const disposedGeos = new Set();
   const disposedMats = new Set();
   group.traverse((c) => {
-    if (c.geometry && !disposedGeos.has(c.geometry)) {
+    const isShared = !!(c.userData && c.userData.isSharedGlb);
+    if (!isShared && c.geometry && !disposedGeos.has(c.geometry)) {
       disposedGeos.add(c.geometry);
       try { c.geometry.dispose(); } catch (_) {}
     }
     const mats = Array.isArray(c.material) ? c.material : (c.material ? [c.material] : []);
     mats.forEach((m) => {
       if (!m || (m.userData && m.userData.shared) || disposedMats.has(m)) return;
+      if (isShared && m === c.userData.origWeaponMat) return;
       disposedMats.add(m);
       try { m.dispose(); } catch (_) {}
     });
-    if (c.userData && c.userData.origWeaponMat && !(c.userData.origWeaponMat.userData && c.userData.origWeaponMat.userData.shared)) {
+    if (!isShared && c.userData && c.userData.origWeaponMat && !(c.userData.origWeaponMat.userData && c.userData.origWeaponMat.userData.shared)) {
       const om = c.userData.origWeaponMat;
       if (!disposedMats.has(om)) {
         disposedMats.add(om);
@@ -588,6 +745,7 @@ export function disposeWeaponGroup(group) {
 
 export function applySkinToWeaponGroup(group, skinId = "skin_default") {
   if (!group) return;
+  group.userData.currentSkinId = skinId;
   const { wrapMat, lensMat, crystalEdgeMat } = getCachedSkinMaterials(skinId);
 
   // Remove any previously added crystalline ice wireframe edges (dispose geometry only; material is shared!)
@@ -617,7 +775,9 @@ export function applySkinToWeaponGroup(group, skinId = "skin_default") {
     if (wrapMat) {
       // Full-weapon wrap: stock, grip, mag, receiver, scope body, rail, handguard, barrel, muzzle!
       c.material = wrapMat;
-      if (crystalEdgeMat && c.geometry) {
+      const posAttr = c.geometry && c.geometry.attributes ? c.geometry.attributes.position : null;
+      const allowEdges = !c.userData.isSharedGlb || (posAttr && posAttr.count <= 3200);
+      if (crystalEdgeMat && c.geometry && allowEdges) {
         const edgesGeo = new THREE.EdgesGeometry(c.geometry, 26);
         const edges = new THREE.LineSegments(edgesGeo, crystalEdgeMat);
         edges.userData.isCrystalEdge = true;
@@ -784,9 +944,26 @@ export function buildWeaponMesh(weaponId = "ar_valkyrie", skinId = "skin_default
   g.userData.rightGripNode = rightGripNode;
   g.userData.leftGripNode = leftGripNode;
   g.userData.muzzleNode = muzzleNode;
+  g.userData.currentSkinId = skinId;
 
-  // Project continuous planar UVs across the entire assembled weapon once
+  // Project continuous planar UVs across the entire assembled procedural weapon once
   applyPlanarWeaponWrapUVs(g);
   applySkinToWeaponGroup(g, skinId);
+
+  // Seamlessly upgrade to real 3D GitHub weapon GLB once loaded (zero blank frame!)
+  const glbPromise = loadWeaponGlbTemplate(weaponId);
+  if (glbPromise) {
+    glbPromise.then((tpl) => {
+      if (!tpl || !g.userData || g.userData.disposed) return;
+      // Hide procedural fallback parts once real GLB is attached
+      g.children.forEach((child) => {
+        if (child.isMesh) child.visible = false;
+      });
+      const realModel = tpl.clone(true);
+      g.add(realModel);
+      applySkinToWeaponGroup(g, g.userData.currentSkinId || skinId);
+    });
+  }
+
   return { group: g, muzzleZ, muzzleY, attach, rightGripNode, leftGripNode, muzzleNode };
 }

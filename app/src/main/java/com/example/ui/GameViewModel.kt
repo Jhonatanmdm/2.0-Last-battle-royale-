@@ -64,16 +64,23 @@ data class NearbyLootItem(
     val dist: Float = 0f
 )
 
+data class MapPoint(
+    val x: Float = 0f,
+    val z: Float = 0f
+)
+
 data class HudState(
     val hp: Int = 100,
-    val shield: Int = 60,
-    val ammo: Int = 30,
-    val magSize: Int = 30,
-    val reserveAmmo: Int = 120,
+    val shield: Int = 0,
+    val ammo: Int = 0,
+    val magSize: Int = 0,
+    val reserveAmmo: Int = 0,
     val reloading: Boolean = false,
     val phase: String = "PLANE", // PLANE | DROPPING | GROUND | ELIMINATED
+    val dropStage: String = "PARACHUTE", // FREEFALL | PARACHUTE
+    val altitudeM: Int = 0,
     val zoneDistance: Int = 0,
-    val zoneRadius: Int = 160,
+    val zoneRadius: Int = 245,
     val zonePhase: Int = 1,
     val zoneTimerSec: Int = 45,
     val zoneShrinking: Boolean = false,
@@ -87,12 +94,12 @@ data class HudState(
     val crouching: Boolean = false,
     val proning: Boolean = false,
     val sprintLocked: Boolean = false,
-    val selectedWeaponId: String = "ar_valkyrie",
-    val primaryWeaponId: String = "ar_valkyrie",
-    val secondaryWeaponId: String = "sg_titan",
-    val pistolWeaponId: String = "pistol_viper",
-    val armorLevel: Int = 1,
-    val helmetLevel: Int = 1,
+    val selectedWeaponId: String = "melee_fists",
+    val primaryWeaponId: String = "",
+    val secondaryWeaponId: String = "",
+    val pistolWeaponId: String = "",
+    val armorLevel: Int = 0,
+    val helmetLevel: Int = 0,
     val slotAmmo: Map<String, Int> = emptyMap(),
     val nearbyLoot: List<NearbyLootItem> = emptyList(),
     val playerX: Float = 0f,
@@ -101,6 +108,7 @@ data class HudState(
     val zoneCenterX: Float = 0f,
     val zoneCenterZ: Float = 0f,
     val radarBlips: List<RadarBlip> = emptyList(),
+    val carSpots: List<MapPoint> = emptyList(),
     val killFeedText: String = "",
     val killFeedCrit: Boolean = false,
     val grenades: Int = 3,
@@ -113,6 +121,9 @@ data class HudState(
     val airdropActive: Boolean = false,
     val airdropX: Float = 0f,
     val airdropZ: Float = 0f,
+    val regionName: String = "ILHA SOLARIS",
+    val planeAngleDeg: Int = 25,
+    val planeProgress: Float = 0f,
     val matchEnded: Boolean = false,
     val victory: Boolean = false
 )
@@ -345,7 +356,7 @@ class GameViewModel(
 
     fun equipCharacter(charId: String) {
         val profile = currentProfile() ?: return
-        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta", "kaelen")
+        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta")
         val normalized = when {
             charId in validChars -> charId
             charId == "chimpanski" -> "chisel_dream"

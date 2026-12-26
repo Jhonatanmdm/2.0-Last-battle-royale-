@@ -136,7 +136,7 @@ fun LoadingEntryScreen(
         // Full-bleed Battle Royale key art matching the game's island, plane, crates & explosive barrels
         Image(
             painter = painterResource(id = R.drawable.img_entry_keyart),
-            contentDescription = "Arte oficial Last Battle Royale na Ilha Solaris",
+            contentDescription = "Arte oficial Last Stand Battle Royale na Ilha Solaris",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
@@ -242,12 +242,12 @@ fun LoadingEntryScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "LAST BATTLE ROYALE",
+                    text = "LAST STAND BATTLE ROYALE",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 38.sp,
+                        fontSize = 31.sp,
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 2.2.sp,
+                        letterSpacing = 1.8.sp,
                         brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
                     )
                 )

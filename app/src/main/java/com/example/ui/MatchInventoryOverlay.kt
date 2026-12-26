@@ -104,7 +104,7 @@ fun MatchInventoryOverlay(
                             hud.secondaryWeaponId,
                             hud.pistolWeaponId,
                             "melee_fists"
-                        )
+                        ).filter { it.isNotBlank() }
                         slots.forEach { wId ->
                             val w = GameCatalog.weaponById(wId)
                             val active = hud.selectedWeaponId == wId

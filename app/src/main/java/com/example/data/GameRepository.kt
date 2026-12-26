@@ -213,7 +213,7 @@ class GameRepository(
                     "selectedCharacterId" to "defiers_anthem",
                     "selectedWeaponId" to "ar_valkyrie",
                     "selectedWeaponSkinId" to "skin_default",
-                    "ownedCharacterIds" to listOf("defiers_anthem", "bonebruiser", "chisel_dream", "kaelen"),
+                    "ownedCharacterIds" to listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"),
                     "ownedSkinIds" to listOf("skin_default"),
                     "graphicsQuality" to "HIGH",
                     "masterVolume" to 0.85,
@@ -392,7 +392,7 @@ class GameRepository(
                     "planeAngleDeg" to Random.nextDouble(0.0, 360.0),
                     "zoneCenterX" to Random.nextDouble(-25.0, 25.0),
                     "zoneCenterZ" to Random.nextDouble(-25.0, 25.0),
-                    "zoneRadius" to 160.0,
+                    "zoneRadius" to 245.0,
                     "countdownEndsMs" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
