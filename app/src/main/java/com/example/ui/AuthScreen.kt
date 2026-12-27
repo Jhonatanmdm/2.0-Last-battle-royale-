@@ -98,6 +98,16 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+private fun resolveWebClientId(context: Context): String? {
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId == 0) return null
+    return try {
+        context.getString(resId).takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -110,11 +120,7 @@ fun attemptAutoSignIn(
         return
     }
     val activity = context.findActivity() ?: run { onFinished(); return }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onFinished(); return
-    }
+    val clientId = resolveWebClientId(context) ?: run { onFinished(); return }
     val googleIdOption = GetGoogleIdOption.Builder()
         .setFilterByAuthorizedAccounts(true)
         .setServerClientId(clientId)
@@ -150,10 +156,8 @@ fun onGoogleSignInClicked(
     val activity = context.findActivity() ?: run {
         onAuthError("Contexto de Activity indisponível para login Google."); return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onAuthError("Configuração Google Sign-In ausente (default_web_client_id)."); return
+    val clientId = resolveWebClientId(context) ?: run {
+        onAuthError("Login Google indisponível neste build (google-services.json ausente). Use Jogar sem Google."); return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
