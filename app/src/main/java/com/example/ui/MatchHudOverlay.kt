@@ -11,7 +11,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -146,6 +148,7 @@ fun MatchHudOverlay(
     val zoneMin = (hud.zoneTimerSec / 60).toString().padStart(2, '0')
     val zoneSec = (hud.zoneTimerSec % 60).toString().padStart(2, '0')
 
+    val rm = LocalResponsiveMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -253,12 +256,15 @@ fun MatchHudOverlay(
                     hud = hud,
                     markerPos = mapMarker,
                     onClick = { showFullMap = true },
-                    modifier = Modifier.size(96.dp)
+                    sizeDp = rm.minimapSize
                 )
                 Surface(
                     color = Color(0xD8070A11),
                     shape = RoundedCornerShape(4.dp),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 3.dp)
+                        .widthIn(max = (rm.minimapSize - 6.dp).coerceAtLeast(60.dp))
                 ) {
                     Text(
                         hud.regionName.ifBlank { "ILHA SOLARIS" },
@@ -294,16 +300,18 @@ fun MatchHudOverlay(
                 playerYawRad = hud.playerYaw,
                 playerX = hud.playerX,
                 playerZ = hud.playerZ,
-                markerPos = mapMarker
+                markerPos = mapMarker,
+                widthDp = rm.compassWidth
             )
 
             Surface(
                 color = if (!hud.inZone) CrimsonAlert.copy(alpha = 0.88f) else Color(0x99071022),
                 shape = RoundedCornerShape(6.dp),
-                border = BorderStroke(1.dp, if (!hud.inZone) Color.White.copy(alpha = 0.8f) else SolarYellow.copy(alpha = 0.65f))
+                border = BorderStroke(1.dp, if (!hud.inZone) Color.White.copy(alpha = 0.8f) else SolarYellow.copy(alpha = 0.65f)),
+                modifier = Modifier.widthIn(max = (rm.widthDp - rm.minimapSize.value - 246f).coerceAtLeast(148f).dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = if (rm.isCompactWidth) 7.dp else 10.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -320,8 +328,10 @@ fun MatchHudOverlay(
                             else -> "A zona segura irá diminuir em $zoneMin:$zoneSec"
                         },
                         color = if (!hud.inZone) Color.White else SolarYellow,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = if (rm.isCompactWidth) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -360,10 +370,10 @@ fun MatchHudOverlay(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 2.dp else 4.dp)) {
                 Surface(color = Color(0xD80284C7), shape = RoundedCornerShape(4.dp)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = if (rm.isCompactWidth) 5.dp else 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -373,7 +383,7 @@ fun MatchHudOverlay(
                 }
                 Surface(color = Color(0xD8DC2626), shape = RoundedCornerShape(4.dp)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = if (rm.isCompactWidth) 5.dp else 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -430,7 +440,7 @@ fun MatchHudOverlay(
                     shape = RoundedCornerShape(5.dp),
                     border = BorderStroke(if (primaryActive) 1.5.dp else 1.dp, if (primaryActive) Color.White else Color(0x66FFFFFF)),
                     modifier = Modifier
-                        .width(196.dp)
+                        .width(rm.weaponSlotWidth)
                         .height(50.dp)
                         .clickable(enabled = hasPrimary) { onSwitchWeapon(hud.primaryWeaponId) }
                         .testTag("weapon_slot_primary")
@@ -501,7 +511,7 @@ fun MatchHudOverlay(
                     }
                 }
 
-                Row(modifier = Modifier.width(196.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(modifier = Modifier.width(rm.weaponSlotWidth), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     listOf(
                         Triple(hud.secondaryWeaponId, "SHOTGUN", if (hud.secondaryWeaponId.isNotBlank()) (hud.slotAmmo[hud.secondaryWeaponId]?.toString() ?: "0") else "—"),
                         Triple(hud.pistolWeaponId, "PISTOL", if (hud.pistolWeaponId.isNotBlank()) (hud.slotAmmo[hud.pistolWeaponId]?.toString() ?: "0") else "—"),
@@ -564,7 +574,10 @@ fun MatchHudOverlay(
                     )
                 } else {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        modifier = Modifier
+                            .widthIn(max = (rm.widthDp - 32f).coerceAtLeast(220f).dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 6.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -679,13 +692,10 @@ fun MatchHudOverlay(
 
                 fun place(id: String, baseDp: Dp): Triple<IntOffset, Dp, Float> {
                     val slot = hudLayout.slot(id)
-                    val visualDp = (baseDp * slot.scale).coerceAtLeast(48.dp)
-                    val halfPx = with(density) { visualDp.toPx() } / 2f
+                    val visualDp = (baseDp * rm.controlScale * slot.scale).coerceAtLeast(48.dp)
+                    val sizePx = with(density) { visualDp.toPx() }
                     return Triple(
-                        IntOffset(
-                            x = (slot.xFrac * maxWpx - halfPx).roundToInt(),
-                            y = (slot.yFrac * maxHpx - halfPx).roundToInt()
-                        ),
+                        computeClampedHudOffset(slot.xFrac, slot.yFrac, sizePx, maxWpx, maxHpx),
                         visualDp,
                         slot.alpha
                     )
@@ -987,7 +997,7 @@ fun MatchHudOverlay(
                         fontSize = 11.sp
                     )
 
-                    Column(modifier = Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(modifier = Modifier.width(rm.hpBarWidth), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         LinearProgressIndicator(
                             progress = { (hud.hp / 100f).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(3.dp)),
@@ -1070,7 +1080,8 @@ private fun CompassStrip(
     playerYawRad: Float,
     playerX: Float = 0f,
     playerZ: Float = 0f,
-    markerPos: Pair<Float, Float>? = null
+    markerPos: Pair<Float, Float>? = null,
+    widthDp: Dp = 248.dp
 ) {
     val headingDeg = (((-Math.toDegrees(playerYawRad.toDouble())) % 360.0) + 360.0) % 360.0
     val headingInt = headingDeg.roundToInt() % 360
@@ -1091,7 +1102,7 @@ private fun CompassStrip(
             shape = RoundedCornerShape(8.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
         ) {
-            Box(modifier = Modifier.width(248.dp)) {
+            Box(modifier = Modifier.width(widthDp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1130,7 +1141,7 @@ private fun CompassStrip(
                 color = Color(0xCC1E293B),
                 shape = RoundedCornerShape(5.dp),
                 border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.85f)),
-                modifier = Modifier.offset(x = (frac * 78f).dp)
+                modifier = Modifier.offset(x = (frac * (widthDp.value * 0.31f)).dp)
             ) {
                 Text(
                     text = if (deltaDeg > 22f) "DESTINO ${distM}m$arrow" else "${arrow}DESTINO ${distM}m",

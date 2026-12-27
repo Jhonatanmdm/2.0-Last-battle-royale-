@@ -78,16 +78,21 @@ private fun AccentDrawerFrame(
     bgResId: Int = R.drawable.img_entry_keyart,
     content: @Composable () -> Unit
 ) {
+    val rm = LocalResponsiveMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(top = 56.dp, bottom = 56.dp, end = 14.dp)
+            .padding(
+                top = rm.lobbyTopBarClearance,
+                bottom = if (rm.isCompactHeight) 14.dp else 54.dp,
+                end = if (rm.isCompactWidth) 10.dp else 14.dp
+            )
     ) {
         Surface(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(widthDp.dp)
+                .width(rm.drawerWidth(widthDp, maxFraction = 0.54f))
                 .fillMaxHeight(),
             shape = RoundedCornerShape(12.dp),
             color = Color(0xF012161C),

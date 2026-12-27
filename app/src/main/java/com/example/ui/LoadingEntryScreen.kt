@@ -69,6 +69,7 @@ import kotlinx.coroutines.delay
 fun LoadingEntryScreen(
     onFinished: () -> Unit
 ) {
+    val rm = LocalResponsiveMetrics.current
     var targetProgress by remember { mutableFloatStateOf(0.08f) }
     var statusText by remember { mutableStateOf("Inicializando motor 3D...") }
     var tipText by remember { mutableStateOf("Dica: arraste no lobby para inspecionar seu operador em 360°.") }
@@ -185,7 +186,7 @@ fun LoadingEntryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 28.dp, vertical = 16.dp),
+                .padding(horizontal = if (rm.isCompactWidth) 16.dp else 28.dp, vertical = if (rm.isCompactHeight) 10.dp else 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Top bar: Season tag + Version badge
@@ -243,7 +244,7 @@ fun LoadingEntryScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 8.dp else 12.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -254,42 +255,49 @@ fun LoadingEntryScreen(
                             painter = painterResource(id = R.drawable.ic_lbr_logo),
                             contentDescription = "Logotipo oficial Last Stand Battle Royale",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(56.dp)
+                            modifier = Modifier.size(rm.entryLogoSize)
                         )
                     }
                     Column(horizontalAlignment = Alignment.Start) {
                         Text(
                             text = "LAST STAND BATTLE ROYALE",
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 29.sp,
+                                fontSize = (27f * rm.fontScale).coerceIn(16f, 30f).sp,
                                 fontWeight = FontWeight.Black,
                                 fontStyle = FontStyle.Italic,
-                                letterSpacing = 1.6.sp,
+                                letterSpacing = if (rm.isCompactWidth) 0.5.sp else 1.4.sp,
                                 brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
                             )
                         )
                         Text(
                             text = tipText,
-                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = rm.sp(13f)),
                             color = TextSecondary
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
 
                 // Status row
                 Row(
-                    modifier = Modifier.fillMaxWidth(0.76f),
+                    modifier = Modifier.fillMaxWidth(rm.entryProgressFraction),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = statusText.uppercase(),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge.copy(
-                            letterSpacing = 1.1.sp,
+                            letterSpacing = 1.0.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = SunsetGold
+                        color = SunsetGold,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Text(
                         text = "${(animatedProgress * 100).toInt()}%",
@@ -305,7 +313,7 @@ fun LoadingEntryScreen(
                 // Custom slanted AAA progress bar with animated gleam
                 Canvas(
                     modifier = Modifier
-                        .fillMaxWidth(0.76f)
+                        .fillMaxWidth(rm.entryProgressFraction)
                         .height(12.dp)
                 ) {
                     val w = size.width

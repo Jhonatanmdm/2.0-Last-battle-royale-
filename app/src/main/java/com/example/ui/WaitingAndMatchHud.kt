@@ -250,9 +250,10 @@ fun WaitingRoomOverlay(
                         OutlinedButton(
                             onClick = onLeave,
                             border = BorderStroke(1.dp, CrimsonAlert),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("SAIR", color = CrimsonAlert, style = MaterialTheme.typography.labelLarge)
+                            Text("SAIR", color = CrimsonAlert, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         Button(
                             onClick = { onToggleReady(!isReady) },
@@ -260,21 +261,23 @@ fun WaitingRoomOverlay(
                                 containerColor = if (isReady) SlateElevated else EmeraldReady,
                                 contentColor = if (isReady) TextPrimary else ObsidianDeep
                             ),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                         ) {
-                            Text(if (isReady) "CANCELAR PRONTO" else "ESTOU PRONTO", style = MaterialTheme.typography.labelLarge)
+                            Text(if (isReady) "CANCELAR PRONTO" else "ESTOU PRONTO", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         if (isHost) {
                             Button(
                                 onClick = onStartCountdown,
                                 colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                             ) {
-                                Text("INICIAR PARTIDA", style = MaterialTheme.typography.labelLarge)
+                                Text("INICIAR PARTIDA", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -357,11 +360,12 @@ internal fun TacticalMiniMap(
     hud: HudState,
     markerPos: Pair<Float, Float>? = null,
     onClick: (() -> Unit)? = null,
+    sizeDp: androidx.compose.ui.unit.Dp = 96.dp,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier
-            .size(96.dp)
+            .size(sizeDp)
             .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base }
             .testTag("tactical_minimap"),
         shape = RoundedCornerShape(10.dp),

@@ -235,6 +235,7 @@ fun ShopScreen(
         (selectedItem.priceCoins <= 0 || profile.coins >= selectedItem.priceCoins)
     val isMissingModel = selectedItem.missingModelFile != null
 
+    val rm = LocalResponsiveMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -289,7 +290,8 @@ fun ShopScreen(
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     "Nv. ${profile.level}",
@@ -335,7 +337,7 @@ fun ShopScreen(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.28f)),
                     modifier = Modifier
-                        .width(126.dp)
+                        .width(rm.shopRailWidth)
                         .fillMaxHeight()
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -1013,13 +1015,14 @@ private fun ShopProductCard(
     val glooExactArt = glooSkinDrawableRes(item.targetId)
     val productArtRes = shopProductDrawableRes(item.targetId, item.previewModelId)
 
+    val rm = LocalResponsiveMetrics.current
     Surface(
         color = ShopCardBg,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderCol),
         modifier = Modifier
             .fillMaxWidth()
-            .height(128.dp)
+            .height(rm.shopCardHeight)
             .clickable { onClick() }
             .testTag("shop_item_${item.id}")
     ) {

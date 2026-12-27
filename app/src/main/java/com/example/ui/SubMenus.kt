@@ -100,16 +100,17 @@ private fun RightSideDrawerFrame(
     bgResId: Int = R.drawable.img_entry_keyart,
     content: @Composable () -> Unit
 ) {
+    val rm = LocalResponsiveMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(top = 60.dp, bottom = 10.dp, end = 14.dp)
+            .padding(top = rm.lobbyTopBarClearance, bottom = 10.dp, end = if (rm.isCompactWidth) 10.dp else 14.dp)
     ) {
         Surface(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(widthDp.dp)
+                .width(rm.drawerWidth(widthDp, maxFraction = 0.52f))
                 .fillMaxHeight(),
             shape = RoundedCornerShape(12.dp),
             color = GlassPanel,

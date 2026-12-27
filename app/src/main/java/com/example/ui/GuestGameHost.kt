@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,7 +69,9 @@ fun GuestGameHostScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
 
     val profile by localStore.profile.collectAsStateWithLifecycle()
     val lastDailyClaim by localStore.lastDailyClaimDay.collectAsStateWithLifecycle()
@@ -525,7 +528,9 @@ fun GuestGameHostScreen(
                     shape = RoundedCornerShape(14.dp),
                     color = HudDarkGlass,
                     border = BorderStroke(1.5.dp, HudStrokeBlue),
-                    modifier = Modifier.width(380.dp)
+                    modifier = Modifier
+                        .widthIn(max = 380.dp)
+                        .fillMaxWidth(0.90f)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(

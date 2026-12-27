@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -89,6 +91,7 @@ fun RankedScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
+        val rm = LocalResponsiveMetrics.current
         Column(modifier = Modifier.fillMaxSize()) {
             // Top bar
             Row(
@@ -96,7 +99,10 @@ fun RankedScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         color = Color(0xCC0D1B32),
                         shape = RoundedCornerShape(8.dp),
@@ -115,16 +121,20 @@ fun RankedScreen(
                         Text(
                             text = "RANQUEADA • TEMPORADA 1",
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = 20.sp,
+                                fontSize = rm.sp(19f),
                                 fontWeight = FontWeight.Black,
                                 fontStyle = FontStyle.Italic
                             ),
-                            color = HudStartYellow
+                            color = HudStartYellow,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Suba de patente vencendo partidas e eliminando oponentes",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -161,6 +171,7 @@ fun RankedScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(tierColor.copy(alpha = 0.18f), Color.Transparent),
@@ -168,7 +179,7 @@ fun RankedScreen(
                                     radius = 420f
                                 )
                             )
-                            .padding(14.dp),
+                            .padding(if (rm.isCompactHeight) 10.dp else 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -187,7 +198,7 @@ fun RankedScreen(
                                 secondary = tierSecondary,
                                 division = status.divisionLabel,
                                 tierIndex = RankedCatalog.tiers.indexOf(status.tier),
-                                sizeDp = 96.dp
+                                sizeDp = if (rm.isCompactHeight) 74.dp else 96.dp
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(

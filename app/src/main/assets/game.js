@@ -71,8 +71,41 @@ try {
 setGlobalSoftwareGl(isSoftwareGl);
 setWeaponSoftwareGl(isSoftwareGl);
 
-renderer.setPixelRatio(isSoftwareGl ? 0.75 : Math.min(window.devicePixelRatio || 1, 1.2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+function getViewportSize() {
+  const vv = window.visualViewport;
+  const w = Math.max(1, Math.round((vv && vv.width) ? vv.width : (window.innerWidth || 1280)));
+  const h = Math.max(1, Math.round((vv && vv.height) ? vv.height : (window.innerHeight || 720)));
+  return { w, h, aspect: w / h };
+}
+
+function getTargetPixelRatio(w, h) {
+  if (isSoftwareGl) return 0.75;
+  const dpr = window.devicePixelRatio || 1;
+  return Math.min(dpr, Math.max(w, h) >= 2200 ? 1.5 : 1.25);
+}
+
+function adjustFovForAspect(baseFov, aspect) {
+  // Three.js PerspectiveCamera uses vertical FOV; widen gently only when narrower than 16:9
+  const refAspect = 16 / 9;
+  if (!Number.isFinite(aspect) || aspect >= refAspect - 0.01) return baseFov;
+  const clampedAspect = Math.max(1.15, aspect);
+  const halfRad = (baseFov * Math.PI) / 360;
+  const vFov = (2 * Math.atan(Math.tan(halfRad) * (refAspect / clampedAspect)) * 180) / Math.PI;
+  return Math.min(78, Math.max(baseFov, vFov));
+}
+
+function lerpCameraFov(baseFov, alpha) {
+  const target = adjustFovForAspect(baseFov, camera.aspect);
+  const next = THREE.MathUtils.lerp(camera.fov, target, alpha);
+  if (Math.abs(next - camera.fov) > 0.02) {
+    camera.fov = next;
+    camera.updateProjectionMatrix();
+  }
+}
+
+const initVp = getViewportSize();
+renderer.setPixelRatio(getTargetPixelRatio(initVp.w, initVp.h));
+renderer.setSize(initVp.w, initVp.h, false);
 renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = isSoftwareGl ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
@@ -90,7 +123,7 @@ canvas.addEventListener("webglcontextrestored", () => {
   errBanner.style.display = "none";
 });
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 1200);
+const camera = new THREE.PerspectiveCamera(adjustFovForAspect(58, initVp.aspect), initVp.aspect, 0.2, 1200);
 
 // Shared state
 let mode = "LOBBY"; // "LOBBY" | "MATCH"
@@ -304,14 +337,22 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerup", (e) => touchState.delete(e.pointerId));
 canvas.addEventListener("pointercancel", (e) => touchState.delete(e.pointerId));
 
-window.addEventListener("resize", () => {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  camera.aspect = window.innerWidth / window.innerHeight;
+function handleResize() {
+  const { w, h, aspect } = getViewportSize();
+  renderer.setPixelRatio(getTargetPixelRatio(w, h));
+  renderer.setSize(w, h, false);
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
   if (lobbyWorld && typeof lobbyWorld.updateBgAspect === "function") {
     lobbyWorld.updateBgAspect();
   }
-});
+}
+
+window.addEventListener("resize", handleResize);
+window.addEventListener("orientationchange", () => setTimeout(handleResize, 60));
+if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+  window.visualViewport.addEventListener("resize", handleResize);
+}
 
 function callAndroid(method, ...args) {
   if (window.AndroidBridge && typeof window.AndroidBridge[method] === "function") {
@@ -1951,43 +1992,40 @@ function animate(now) {
       lobbyWorld.itemShowcase.visible = showItemOnly;
     }
 
-    // Shift 3D model center-left during Shop so right product grid never obscures the preview
-    const focusX = isShop ? 0.85 : (isVault ? 0.45 : 0.0);
+    // Shift 3D model center-left during Shop/Vault so right product grid never obscures the preview
+    // Scale slightly on ultrawide 20:9/21:9 screens so hero remains squarely centered in the open gap
+    const ultraWideShift = camera.aspect > 1.95 ? Math.min(1.18, camera.aspect / 1.85) : 1.0;
+    const focusX = (isShop ? 0.85 : (isVault ? 0.45 : 0.0)) * ultraWideShift;
 
     if (showWeaponOnly) {
       lobbyWorld.weaponShowcase.rotation.y = lobbyYaw * 1.15;
       lobbyWorld.weaponShowcase.position.set(isShop ? -0.14 : (isVault ? -0.06 : 0), 1.42 + Math.sin(t * 2.0) * 0.045, 0);
-      camera.fov = THREE.MathUtils.lerp(camera.fov, isShop ? 48 : (isVault ? 46 : 50), 0.12);
-      camera.updateProjectionMatrix();
-      camera.position.lerp(new THREE.Vector3(isShop ? 0.68 : (isVault ? 0.36 : 0.0), 1.50, isShop ? 3.55 : (isVault ? 3.45 : 3.65)), 0.12);
-      camera.lookAt(isShop ? 0.58 : (isVault ? 0.30 : 0), 1.40, 0);
+      lerpCameraFov(isShop ? 48 : (isVault ? 46 : 50), 0.12);
+      camera.position.lerp(new THREE.Vector3((isShop ? 0.68 : (isVault ? 0.36 : 0.0)) * ultraWideShift, 1.50, isShop ? 3.55 : (isVault ? 3.45 : 3.65)), 0.12);
+      camera.lookAt((isShop ? 0.58 : (isVault ? 0.30 : 0)) * ultraWideShift, 1.40, 0);
     } else if (showItemOnly && lobbyWorld.itemShowcase) {
       lobbyWorld.itemShowcase.rotation.y = lobbyYaw * 1.25;
       if (isGlooPreview) {
         // Pull camera back & lift gloo wall into the clean upper-middle viewport gap so zero UI covers it
         lobbyWorld.itemShowcase.position.x = isShop ? -0.22 : -0.06;
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 45, 0.12);
-        camera.updateProjectionMatrix();
-        camera.position.lerp(new THREE.Vector3(isShop ? 0.42 : 0.34, 1.42, isShop ? 5.15 : 4.85), 0.12);
-        camera.lookAt(isShop ? 0.38 : 0.28, 0.94, 0);
+        lerpCameraFov(45, 0.12);
+        camera.position.lerp(new THREE.Vector3((isShop ? 0.42 : 0.34) * ultraWideShift, 1.42, isShop ? 5.15 : 4.85), 0.12);
+        camera.lookAt((isShop ? 0.38 : 0.28) * ultraWideShift, 0.94, 0);
       } else if (isCarPreview) {
         lobbyWorld.itemShowcase.position.x = isShop ? -0.18 : -0.04;
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 43, 0.12);
-        camera.updateProjectionMatrix();
-        camera.position.lerp(new THREE.Vector3(isShop ? 0.62 : 0.34, 1.32, isShop ? 4.45 : 4.10), 0.12);
-        camera.lookAt(isShop ? 0.44 : 0.22, 0.65, 0);
+        lerpCameraFov(43, 0.12);
+        camera.position.lerp(new THREE.Vector3((isShop ? 0.62 : 0.34) * ultraWideShift, 1.32, isShop ? 4.45 : 4.10), 0.12);
+        camera.lookAt((isShop ? 0.44 : 0.22) * ultraWideShift, 0.65, 0);
       } else if (isPetPreview) {
         lobbyWorld.itemShowcase.position.x = isShop ? -0.14 : -0.04;
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 42, 0.12);
-        camera.updateProjectionMatrix();
-        camera.position.lerp(new THREE.Vector3(isShop ? 0.48 : 0.26, 1.18, isShop ? 3.45 : 3.20), 0.12);
-        camera.lookAt(isShop ? 0.34 : 0.16, 0.78, 0);
+        lerpCameraFov(42, 0.12);
+        camera.position.lerp(new THREE.Vector3((isShop ? 0.48 : 0.26) * ultraWideShift, 1.18, isShop ? 3.45 : 3.20), 0.12);
+        camera.lookAt((isShop ? 0.34 : 0.16) * ultraWideShift, 0.78, 0);
       } else {
         lobbyWorld.itemShowcase.position.x = isShop ? -0.08 : -0.02;
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 48, 0.12);
-        camera.updateProjectionMatrix();
-        camera.position.lerp(new THREE.Vector3(0.68, 1.28, 3.85), 0.12);
-        camera.lookAt(0.55, 0.92, 0);
+        lerpCameraFov(48, 0.12);
+        camera.position.lerp(new THREE.Vector3(0.68 * ultraWideShift, 1.28, 3.85), 0.12);
+        camera.lookAt(0.55 * ultraWideShift, 0.92, 0);
       }
     } else {
       lobbyRig.root.position.set(0, 0.0, 0);
@@ -1996,22 +2034,21 @@ function animate(now) {
       lobbyRig.poseLobby(t);
       const isClose = lobbySubMode === "CHARACTERS";
       const isChuteVault = isVault && vaultPreviewType === "PARACHUTE";
-      camera.fov = THREE.MathUtils.lerp(camera.fov, isChuteVault ? 50 : (isShop ? 42 : 40), 0.1);
-      camera.updateProjectionMatrix();
+      lerpCameraFov(isChuteVault ? 50 : (isShop ? 42 : 40), 0.1);
       let targetCam;
       let targetLookX;
       let targetLookY;
       if (isChuteVault) {
-        targetCam = new THREE.Vector3(0.45, 2.55, 7.10);
-        targetLookX = 0.25;
+        targetCam = new THREE.Vector3(0.45 * ultraWideShift, 2.55, 7.10);
+        targetLookX = 0.25 * ultraWideShift;
         targetLookY = 2.35;
       } else if (isShop) {
         targetCam = new THREE.Vector3(focusX, 1.26, 3.55);
-        targetLookX = 0.66;
+        targetLookX = 0.66 * ultraWideShift;
         targetLookY = 0.94;
       } else if (isVault) {
-        targetCam = new THREE.Vector3(0.32, 1.26, 3.35);
-        targetLookX = 0.24;
+        targetCam = new THREE.Vector3(0.32 * ultraWideShift, 1.26, 3.35);
+        targetLookX = 0.24 * ultraWideShift;
         targetLookY = 0.94;
       } else if (isClose) {
         targetCam = new THREE.Vector3(0.42, 1.22, 2.88);
@@ -2258,8 +2295,7 @@ function animate(now) {
     );
 
     const dropFov = isChute ? (diving ? 60 : 56) : (diving ? 72 : 65);
-    camera.fov = THREE.MathUtils.lerp(camera.fov, dropFov, 0.1);
-    camera.updateProjectionMatrix();
+    lerpCameraFov(dropFov, 0.1);
     const camBack = isChute ? 11.4 : 9.4;
     const camUp = isChute ? 4.8 : 7.8;
     const lookY = isChute ? 2.9 : 0.9;
@@ -2485,8 +2521,7 @@ function animate(now) {
     const isSniper = selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube";
     const isDmr = selectedWeaponId === "dmr_solaris" || selectedWeaponId === "dmr_woodpecker";
     const targetFov = player.aiming ? (isSniper ? 22 : (isDmr ? 30 : 38)) : (running ? 65 : 58);
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.16);
-    camera.updateProjectionMatrix();
+    lerpCameraFov(targetFov, 0.16);
 
     const shakeX = (Math.random() - 0.5) * player.camShake;
     const shakeY = (Math.random() - 0.5) * player.camShake;

@@ -107,6 +107,7 @@ fun HudEditorScreen(
             drawLine(Color(0x3322D3EE), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.5f)
         }
 
+        val rm = LocalResponsiveMetrics.current
         // Draggable controls layer
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxWpx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
@@ -115,7 +116,7 @@ fun HudEditorScreen(
             HudLayoutConfig.orderedIds.forEach { id ->
                 val slot = draft.slot(id)
                 val baseDp = when (id) {
-                    HudLayoutConfig.ID_JOYSTICK -> 124.dp
+                    HudLayoutConfig.ID_JOYSTICK -> 132.dp
                     HudLayoutConfig.ID_FIRE -> 88.dp
                     HudLayoutConfig.ID_AIM, HudLayoutConfig.ID_JUMP, HudLayoutConfig.ID_CROUCH -> 56.dp
                     HudLayoutConfig.ID_PRONE -> 54.dp
@@ -123,17 +124,14 @@ fun HudEditorScreen(
                     HudLayoutConfig.ID_RELOAD -> 48.dp
                     else -> 50.dp
                 }
-                val visualDp = (baseDp * slot.scale).coerceAtLeast(48.dp)
-                val halfPx = with(density) { visualDp.toPx() } / 2f
+                val visualDp = (baseDp * rm.controlScale * slot.scale).coerceAtLeast(48.dp)
+                val sizePx = with(density) { visualDp.toPx() }
                 val isSelected = id == selectedId
 
                 Box(
                     modifier = Modifier
                         .offset {
-                            IntOffset(
-                                x = (slot.xFrac * maxWpx - halfPx).roundToInt(),
-                                y = (slot.yFrac * maxHpx - halfPx).roundToInt()
-                            )
+                            computeClampedHudOffset(slot.xFrac, slot.yFrac, sizePx, maxWpx, maxHpx)
                         }
                         .size(visualDp)
                         .alpha(slot.alpha)
@@ -203,17 +201,21 @@ fun HudEditorScreen(
                         IconButton(onClick = onBack, modifier = Modifier.testTag("hud_editor_back")) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Cancelar", tint = TextPrimary)
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp)) {
                             Text(
                                 text = "PERSONALIZAR HUD • ${selectedSlot.label.uppercase()}",
                                 color = HudStartYellow,
                                 fontWeight = FontWeight.Black,
-                                fontSize = 13.sp
+                                fontSize = rm.sp(12.5f),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Arraste os botões para onde preferir",
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 9.5.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -246,7 +248,14 @@ fun HudEditorScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text("TAM. ${(selectedSlot.scale * 100).roundToInt()}%", color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(62.dp))
+                        Text(
+                            "TAM. ${(selectedSlot.scale * 100).roundToInt()}%",
+                            color = TextPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.width(if (rm.isCompactWidth) 54.dp else 62.dp)
+                        )
                         Slider(
                             value = selectedSlot.scale,
                             onValueChange = { draft = draft.withUpdated(selectedId, scale = it) },
@@ -256,7 +265,14 @@ fun HudEditorScreen(
                         )
                     }
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text("OPAC. ${(selectedSlot.alpha * 100).roundToInt()}%", color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(66.dp))
+                        Text(
+                            "OPAC. ${(selectedSlot.alpha * 100).roundToInt()}%",
+                            color = TextPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.width(if (rm.isCompactWidth) 58.dp else 66.dp)
+                        )
                         Slider(
                             value = selectedSlot.alpha,
                             onValueChange = { draft = draft.withUpdated(selectedId, alpha = it) },

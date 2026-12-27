@@ -11,7 +11,9 @@
       background: #070a11; touch-action: none; font-family: system-ui, sans-serif;
     }
     #gameCanvas {
-      width: 100vw; height: 100vh; display: block;
+      width: 100vw; height: 100vh;
+      width: 100dvw; height: 100dvh;
+      display: block;
     }
     #vignette {
       position: fixed; inset: 0; pointer-events: none;
@@ -23,7 +25,8 @@
       opacity: 0; transition: opacity 0.1s ease-out;
     }
     #hitMarker {
-      position: fixed; left: 50%; top: 50%; width: 34px; height: 34px;
+      position: fixed; left: 50%; top: 50%;
+      width: clamp(26px, 8.2vmin, 42px); height: clamp(26px, 8.2vmin, 42px);
       transform: translate(-50%, -50%) scale(0.85); pointer-events: none; opacity: 0;
       transition: opacity 0.08s ease-out, transform 0.11s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -32,21 +35,21 @@
     }
     #hitMarker::before, #hitMarker::after {
       content: ""; position: absolute; left: 50%; top: 50%;
-      width: 28px; height: 3px; background: #facc15;
+      width: clamp(22px, 6.8vmin, 34px); height: clamp(2.4px, 0.7vmin, 3.6px); background: #facc15;
       box-shadow: 0 0 11px rgba(250,204,21,0.98);
       transform-origin: center; border-radius: 2px;
     }
     #hitMarker::before { transform: translate(-50%, -50%) rotate(45deg); }
     #hitMarker::after  { transform: translate(-50%, -50%) rotate(-45deg); }
     #hitMarker.crit::before, #hitMarker.crit::after {
-      width: 34px; height: 3.5px; background: #ef4444; box-shadow: 0 0 16px #ef4444;
+      width: clamp(26px, 8.2vmin, 40px); height: clamp(3px, 0.85vmin, 4.2px); background: #ef4444; box-shadow: 0 0 16px #ef4444;
     }
     #labelsLayer {
       position: fixed; inset: 0; pointer-events: none; overflow: hidden;
     }
     .tag {
       position: absolute; transform: translate(-50%, -100%);
-      color: #f8fafc; font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+      color: #f8fafc; font-size: clamp(9px, 2.3vmin, 12px); font-weight: 800; letter-spacing: 0.3px;
       background: rgba(7,10,17,0.78); border: 1px solid rgba(34,211,238,0.62);
       border-radius: 5px; padding: 2px 6px; white-space: nowrap;
       text-shadow: 0 1px 3px #000;
@@ -54,20 +57,20 @@
     }
     .tag.bot { border-color: rgba(249,115,22,0.82); }
     .tag .hpbar {
-      width: 46px; height: 3px; background: rgba(255,255,255,0.22);
+      width: clamp(38px, 10vmin, 56px); height: 3px; background: rgba(255,255,255,0.22);
       margin-top: 2px; border-radius: 2px; overflow: hidden;
     }
     .tag .hpfill { height: 100%; background: linear-gradient(90deg, #10b981, #34d399); }
     .tag.bot .hpfill { background: linear-gradient(90deg, #f97316, #facc15); }
     .dmgPop {
       position: fixed; transform: translate(-50%, -50%);
-      font-size: 15px; font-weight: 900; color: #fef08a; letter-spacing: 0.4px;
+      font-size: clamp(13px, 3.6vmin, 19px); font-weight: 900; color: #fef08a; letter-spacing: 0.4px;
       text-shadow: 0 2px 5px rgba(0,0,0,0.95), 0 0 8px rgba(250,204,21,0.45);
       pointer-events: none; z-index: 40;
       animation: popUp 0.68s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
     }
     .dmgPop.crit {
-      font-size: 20px; color: #ef4444;
+      font-size: clamp(17px, 4.8vmin, 25px); color: #ef4444;
       text-shadow: 0 0 14px rgba(239,68,68,0.95), 0 2px 5px #000;
     }
     @keyframes popUp {
@@ -76,8 +79,9 @@
       100% { opacity: 0; transform: translate(-50%, -220%) scale(0.84); }
     }
     #errBanner {
-      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
-      background: rgba(239,68,68,0.92); color: #fff; font-size: 11px;
+      position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      max-width: min(92vw, 560px); text-align: center;
+      background: rgba(239,68,68,0.92); color: #fff; font-size: clamp(10px, 2.5vmin, 13px);
       padding: 4px 10px; border-radius: 4px; display: none; z-index: 99;
     }
   </style>

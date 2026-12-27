@@ -237,6 +237,7 @@ fun VaultScreen(
         categoryItems.count { VaultCatalog.isOwned(it, profile) }
     }
 
+    val rm = LocalResponsiveMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -301,12 +302,15 @@ fun VaultScreen(
                                 fontWeight = FontWeight.Black,
                                 fontSize = 14.sp
                             )
-                            Text(
-                                "• INVENTÁRIO",
-                                color = Color(0xFF94A3B8),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            )
+                            if (!rm.isCompactWidth) {
+                                Text(
+                                    "• INVENTÁRIO",
+                                    color = Color(0xFF94A3B8),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -360,7 +364,7 @@ fun VaultScreen(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, VaultCyan.copy(alpha = 0.25f)),
                     modifier = Modifier
-                        .width(128.dp)
+                        .width(rm.shopRailWidth)
                         .fillMaxHeight()
                 ) {
                     LazyColumn(
@@ -828,7 +832,7 @@ fun VaultScreen(
 
                     Spacer(Modifier.height(7.dp))
 
-                    val cols = if (activeCategory == VaultCategory.GELOS) 2 else 3
+                    val cols = if (activeCategory == VaultCategory.GELOS) 2 else rm.vaultGridColumns
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(cols),
                         modifier = Modifier.weight(1f),
@@ -904,13 +908,17 @@ private fun VaultItemCard(
         else -> Color(0xFF334155)
     }
 
+    val rm = LocalResponsiveMetrics.current
     Surface(
         color = VaultCardBg,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderCol),
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (glooArt != null || packArt != null || item.category == VaultCategory.GELOS) 114.dp else 104.dp)
+            .height(
+                if (glooArt != null || packArt != null || item.category == VaultCategory.GELOS) rm.vaultCardHeight
+                else (rm.vaultCardHeight - 8.dp).coerceAtLeast(86.dp)
+            )
             .clickable { onClick() }
             .testTag("vault_item_${item.id}")
     ) {

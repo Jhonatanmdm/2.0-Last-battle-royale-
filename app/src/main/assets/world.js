@@ -83,11 +83,15 @@ export function buildLobbyScene(isSoftwareGl = false) {
     const iw = lobbyBgTex.image.width || 16;
     const ih = lobbyBgTex.image.height || 9;
     const imgAspect = iw / Math.max(ih, 1);
-    const viewAspect = (window.innerWidth || 16) / Math.max(window.innerHeight || 9, 1);
+    const vv = window.visualViewport;
+    const vw = (vv && vv.width) ? vv.width : (window.innerWidth || 16);
+    const vh = (vv && vv.height) ? vv.height : (window.innerHeight || 9);
+    const viewAspect = vw / Math.max(vh, 1);
     if (viewAspect > imgAspect) {
       const s = imgAspect / viewAspect;
       lobbyBgTex.repeat.set(1, s);
-      lobbyBgTex.offset.set(0, (1 - s) * 0.5);
+      // Keep runway tarmac, fighter jet, and control tower framed on 18:9 - 21:9 phones
+      lobbyBgTex.offset.set(0, (1 - s) * 0.44);
     } else {
       const s = viewAspect / imgAspect;
       lobbyBgTex.repeat.set(s, 1);

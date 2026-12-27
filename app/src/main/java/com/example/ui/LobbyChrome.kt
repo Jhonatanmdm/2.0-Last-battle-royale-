@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,6 +156,7 @@ fun LobbyChromeOverlay(
     onSignOut: () -> Unit,
     onStartPlay: () -> Unit
 ) {
+    val rm = LocalResponsiveMetrics.current
     val dailyCountdown = rememberUtcDailyCountdown()
     var showEmoteBar by remember { mutableStateOf(false) }
 
@@ -224,8 +226,8 @@ fun LobbyChromeOverlay(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Column(modifier = Modifier.width(108.dp)) {
+                    Spacer(Modifier.width(if (rm.isCompactWidth) 6.dp else 8.dp))
+                    Column(modifier = Modifier.width(rm.lobbyProfileNameWidth)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -268,61 +270,61 @@ fun LobbyChromeOverlay(
                 }
             }
 
-            // Center: Two separate crisp currency pills (Gold Coins & Blue Diamonds)
+            // Center: Two separate crisp currency pills (whole pill clickable >= 48.dp to prevent narrow-screen overflow)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 5.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = NavyPanel,
                     border = BorderStroke(1.2.dp, LobbyGold.copy(alpha = 0.72f)),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clickable { onNavigate(AppScreen.SHOP) }
+                        .testTag("top_add_coins_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 10.dp),
+                        modifier = Modifier.padding(horizontal = if (rm.isCompactWidth) 7.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Filled.MonetizationOn, "Ouro", tint = LobbyGold, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(5.dp))
+                        Icon(Icons.Filled.MonetizationOn, "Ouro", tint = LobbyGold, modifier = Modifier.size(if (rm.isCompactWidth) 16.dp else 18.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             profile.coins.toString(),
                             color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Black
+                            fontSize = rm.sp(12.5f),
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1
                         )
-                        IconButton(
-                            onClick = { onNavigate(AppScreen.SHOP) },
-                            modifier = Modifier.testTag("top_add_coins_button")
-                        ) {
-                            Icon(Icons.Filled.Add, "Comprar moedas", tint = LobbyGold, modifier = Modifier.size(18.dp))
-                        }
+                        Spacer(Modifier.width(if (rm.isCompactWidth) 4.dp else 6.dp))
+                        Icon(Icons.Filled.Add, "Comprar moedas", tint = LobbyGold, modifier = Modifier.size(16.dp))
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = NavyPanel,
                     border = BorderStroke(1.2.dp, IceBlue.copy(alpha = 0.72f)),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clickable { onNavigate(AppScreen.SHOP) }
+                        .testTag("top_add_currency_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 10.dp),
+                        modifier = Modifier.padding(horizontal = if (rm.isCompactWidth) 7.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Filled.Diamond, "Diamantes", tint = CyberCyan, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
+                        Icon(Icons.Filled.Diamond, "Diamantes", tint = CyberCyan, modifier = Modifier.size(if (rm.isCompactWidth) 15.dp else 17.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             profile.gems.toString(),
                             color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Black
+                            fontSize = rm.sp(12.5f),
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1
                         )
-                        IconButton(
-                            onClick = { onNavigate(AppScreen.SHOP) },
-                            modifier = Modifier.testTag("top_add_currency_button")
-                        ) {
-                            Icon(Icons.Filled.Add, "Abrir loja", tint = IceBlue, modifier = Modifier.size(18.dp))
-                        }
+                        Spacer(Modifier.width(if (rm.isCompactWidth) 4.dp else 6.dp))
+                        Icon(Icons.Filled.Add, "Abrir loja", tint = IceBlue, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -391,10 +393,10 @@ fun LobbyChromeOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(top = 56.dp, bottom = 78.dp)
-                .width(164.dp)
+                .padding(top = rm.lobbyTopBarClearance, bottom = rm.lobbyBottomClearance)
+                .width(rm.lobbyLeftWidth)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(if (rm.isCompactHeight) 4.dp else 5.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -402,7 +404,7 @@ fun LobbyChromeOverlay(
                 border = BorderStroke(1.3.dp, IceBlue.copy(alpha = 0.65f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
+                    .height(if (rm.isCompactHeight) 48.dp else 58.dp)
                     .clickable { onNavigate(AppScreen.EVENTS) }
                     .testTag("event_banner_card")
             ) {
@@ -495,10 +497,11 @@ fun LobbyChromeOverlay(
             Column(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 56.dp)
-                    .width(172.dp),
+                    .padding(top = rm.lobbyTopBarClearance, bottom = if (rm.isCompactHeight) 104.dp else 112.dp)
+                    .width(rm.lobbyRightWidth)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(if (rm.isCompactHeight) 4.dp else 6.dp)
             ) {
                 // Card 1: PASSE DE ELITE (gold trim)
                 Surface(
@@ -507,7 +510,7 @@ fun LobbyChromeOverlay(
                     border = BorderStroke(1.4.dp, LobbyGold.copy(alpha = 0.9f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(rm.lobbyRightHeroHeight)
                         .clickable { onNavigate(AppScreen.ELITE_PASS) }
                         .testTag("lobby_elite_pass_banner")
                 ) {
@@ -566,7 +569,7 @@ fun LobbyChromeOverlay(
                     border = BorderStroke(1.3.dp, IceBlue.copy(alpha = 0.85f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(rm.lobbyRightCardHeight)
                         .clickable { onNavigate(AppScreen.MISSIONS) }
                         .testTag("daily_challenge_card")
                 ) {
@@ -613,7 +616,7 @@ fun LobbyChromeOverlay(
                     border = BorderStroke(1.2.dp, IceBlue.copy(alpha = 0.72f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(rm.lobbyRightCardHeight)
                         .clickable { onNavigate(AppScreen.EVENTS) }
                         .testTag("right_event_card")
                 ) {
@@ -701,8 +704,8 @@ fun LobbyChromeOverlay(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .width(238.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .width(rm.lobbyStartWidth),
+                verticalArrangement = Arrangement.spacedBy(if (rm.isCompactHeight) 4.dp else 6.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -802,7 +805,9 @@ fun LobbyChromeOverlay(
 
         // 4. BOTTOM-LEFT: Emote Quick Bar (when toggled) + Chat Ticker + Dock + EMOTES Button
         Column(
-            modifier = Modifier.align(Alignment.BottomStart),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .widthIn(max = (rm.widthDp - rm.lobbyStartWidth.value - 26f).coerceAtLeast(220f).dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (showEmoteBar && currentScreen == AppScreen.LOBBY) {
@@ -823,7 +828,9 @@ fun LobbyChromeOverlay(
                         )
                     } else {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 6.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -899,6 +906,7 @@ fun LobbyChromeOverlay(
                     Row(
                         modifier = Modifier
                             .height(48.dp)
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -963,11 +971,12 @@ private fun TacticalMenuRow(
         selected -> Brush.horizontalGradient(listOf(Color(0xEE142A54), NavyPanel))
         else -> Brush.horizontalGradient(listOf(NavyPanel, Color(0xB8081124)))
     }
+    val rm = LocalResponsiveMetrics.current
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .fillMaxWidth()
-            .height(37.dp)
+            .height(rm.lobbyMenuRowHeight)
             .clip(RoundedCornerShape(7.dp))
             .background(bgBrush)
             .border(
@@ -1166,13 +1175,15 @@ private fun SlantedStartButton(
                 strokeWidth = 2.8f
             )
         }
+        val rm = LocalResponsiveMetrics.current
         Text(
             text = label,
             color = ObsidianDeep,
-            fontSize = 20.sp,
+            fontSize = rm.sp(19f),
             fontWeight = FontWeight.Black,
             fontStyle = FontStyle.Italic,
-            letterSpacing = 1.2.sp,
+            letterSpacing = 1.1.sp,
+            maxLines = 1,
             modifier = Modifier.padding(start = 14.dp)
         )
     }

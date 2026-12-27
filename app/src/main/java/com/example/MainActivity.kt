@@ -3,8 +3,10 @@ package com.example
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -75,14 +77,13 @@ import com.example.ui.ShopScreen
 import com.example.ui.ThreeGameWebView
 import com.example.ui.WaitingRoomOverlay
 import com.example.ui.rememberUtcDailyCountdown
+import com.example.ui.safeFirebaseAuth
 import com.example.ui.signOutUser
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.LastBattleRoyaleTheme
 import com.example.ui.theme.TextPrimary
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 
@@ -90,14 +91,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         hideSystemBars()
 
         setContent {
             LastBattleRoyaleTheme {
-                AppRoot()
+                com.example.ui.ProvideResponsiveMetrics {
+                    AppRoot()
+                }
             }
         }
+        window.decorView.post { hideSystemBars() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        hideSystemBars()
     }
 
     override fun onResume() {
@@ -110,19 +122,47 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideSystemBars()
     }
 
+    @Suppress("DEPRECATION")
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        try {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                        } else {
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        }
+                }
             }
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                val flags = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+                window.decorView.systemUiVisibility = flags
+                window.decorView.setOnSystemUiVisibilityChangeListener { visibility ->
+                    if ((visibility and View.SYSTEM_UI_FLAG_FULLSCREEN) == 0 ||
+                        (visibility and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0
+                    ) {
+                        window.decorView.postDelayed({
+                            window.decorView.systemUiVisibility = flags
+                        }, 1800L)
+                    }
+                }
+            }
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } catch (_: Throwable) {
+            // Avoid failing startup on unusual OEM ROM window configurations
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 
@@ -130,17 +170,22 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot() {
     val context = LocalContext.current
     val localStore = remember { LocalGuestStore(context) }
+    val auth = remember(context) { safeFirebaseAuth(context) }
 
     var splashFinished by remember { mutableStateOf(false) }
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var currentUser by remember(auth) { mutableStateOf(auth?.currentUser) }
     var playAsGuest by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(auth) {
+        if (auth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                currentUser = firebaseAuth.currentUser
+            }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     if (!splashFinished) {
@@ -157,14 +202,14 @@ private fun AppRoot() {
         GuestGameHostScreen(
             localStore = localStore,
             onGoogleLinked = {
-                currentUser = Firebase.auth.currentUser
+                currentUser = auth?.currentUser
                 playAsGuest = false
             }
         )
     } else {
         AuthScreen(
             onAuthSuccess = {
-                currentUser = Firebase.auth.currentUser
+                currentUser = auth?.currentUser
                 playAsGuest = false
             },
             onContinueWithoutGoogle = {
@@ -181,7 +226,9 @@ private fun GameHostScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
 
     val vm: GameViewModel = viewModel(
         key = currentUserId,

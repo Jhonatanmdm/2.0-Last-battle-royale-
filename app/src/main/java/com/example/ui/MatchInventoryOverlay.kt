@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,12 +55,14 @@ fun MatchInventoryOverlay(
             .clickable { onClose() },
         contentAlignment = Alignment.Center
     ) {
+        val rm = LocalResponsiveMetrics.current
         Surface(
             color = Color(0xEC0A162E),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.5.dp, Color(0xFF22D3EE).copy(alpha = 0.65f)),
             modifier = Modifier
-                .fillMaxWidth(0.76f)
+                .widthIn(max = 680.dp)
+                .fillMaxWidth(if (rm.isCompactWidth) 0.92f else 0.78f)
                 .clickable(enabled = false) {}
                 .padding(4.dp)
         ) {
@@ -177,7 +181,7 @@ fun MatchInventoryOverlay(
                             }
                         } else {
                             LazyColumn(
-                                modifier = Modifier.height(145.dp),
+                                modifier = Modifier.heightIn(max = (rm.heightDp * 0.38f).coerceIn(96f, 165f).dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 items(hud.nearbyLoot, key = { it.id }) { loot ->

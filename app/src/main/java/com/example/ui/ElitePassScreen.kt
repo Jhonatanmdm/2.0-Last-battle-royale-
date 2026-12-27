@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -152,8 +154,9 @@ fun ElitePassScreen(
     val progressFrac = (badges.toFloat() / maxBadges.toFloat()).coerceIn(0f, 1f)
     val hScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val rm = LocalResponsiveMetrics.current
     val density = LocalDensity.current
-    val columnStepPx = with(density) { (134.dp + 8.dp).toPx() }
+    val columnStepPx = with(density) { (rm.eliteTierWidth + 8.dp).toPx() }
 
     Box(
         modifier = Modifier
@@ -225,7 +228,9 @@ fun ElitePassScreen(
                         Text(
                             text = "${ElitePassCatalog.SEASON_TITLE}  •  12 Níveis de Recompensas e Skins Exclusivas",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                            color = CyberCyan
+                            color = CyberCyan,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -313,8 +318,14 @@ fun ElitePassScreen(
                         color = HudStartYellow,
                         trackColor = Color(0xFF1E293B)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("DESTAQUES:", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier
+                            .weight(1.3f, fill = false)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("DESTAQUES:", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         listOf(2, 6, 8, 9, 10, 12).forEach { lvl ->
                             val active = selectedLevel == lvl
                             Surface(
@@ -367,13 +378,13 @@ fun ElitePassScreen(
                             onClaimTier(selectedTier, selectedIsElite)
                         }
                     },
-                    modifier = Modifier.width(236.dp).fillMaxSize()
+                    modifier = Modifier.width(rm.eliteHeroWidth).fillMaxSize()
                 )
 
                 // RIGHT: Sticky Track Labels + Scrollable 12-Tier Dual Reward Track
                 Row(modifier = Modifier.weight(1f).fillMaxSize()) {
                     Column(
-                        modifier = Modifier.width(64.dp).padding(end = 6.dp),
+                        modifier = Modifier.width(rm.eliteTrackLabelWidth).padding(end = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Spacer(Modifier.height(22.dp))
@@ -421,7 +432,7 @@ fun ElitePassScreen(
                             val eliteClaimed = tier.eliteClaimKey in profile.ownedSkinIds
 
                             Column(
-                                modifier = Modifier.width(134.dp),
+                                modifier = Modifier.width(rm.eliteTierWidth),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
@@ -494,10 +505,15 @@ fun ElitePassScreen(
                     shape = RoundedCornerShape(16.dp),
                     color = Color(0xFA0B162C),
                     border = BorderStroke(1.8.dp, Brush.horizontalGradient(listOf(HudStartYellow, MoltenOrange))),
-                    modifier = Modifier.width(420.dp).clickable(enabled = false) {}
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth(0.92f)
+                        .clickable(enabled = false) {}
                 ) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

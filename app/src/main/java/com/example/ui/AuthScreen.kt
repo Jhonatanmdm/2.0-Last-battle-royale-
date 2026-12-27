@@ -59,6 +59,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.ClearCredentialStateRequest
@@ -83,6 +85,8 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -108,17 +112,25 @@ private fun resolveWebClientId(context: Context): String? {
     }
 }
 
+fun safeFirebaseAuth(context: Context): FirebaseAuth? = try {
+    if (FirebaseApp.getApps(context).isNotEmpty()) Firebase.auth else null
+} catch (_: Throwable) {
+    null
+}
+
 fun attemptAutoSignIn(
     context: Context,
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
     scope: CoroutineScope,
     onAuthSuccess: () -> Unit,
     onFinished: () -> Unit
 ) {
-    if (Firebase.auth.currentUser != null) {
+    val auth = safeFirebaseAuth(context) ?: run { onFinished(); return }
+    if (auth.currentUser != null) {
         onAuthSuccess()
         return
     }
+    val cm = credentialManager ?: run { onFinished(); return }
     val activity = context.findActivity() ?: run { onFinished(); return }
     val clientId = resolveWebClientId(context) ?: run { onFinished(); return }
     val googleIdOption = GetGoogleIdOption.Builder()
@@ -129,10 +141,10 @@ fun attemptAutoSignIn(
     val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity, request).credential
+            val cred = cm.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
                 onFinished()
@@ -147,12 +159,18 @@ fun attemptAutoSignIn(
 
 fun onGoogleSignInClicked(
     context: Context,
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
     scope: CoroutineScope,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     onAuthCancelled: () -> Unit
 ) {
+    val auth = safeFirebaseAuth(context) ?: run {
+        onAuthError("Login Google indisponível neste build (Firebase não configurado). Use Jogar sem Google."); return
+    }
+    val cm = credentialManager ?: run {
+        onAuthError("Serviço de login Google indisponível neste aparelho. Use Jogar sem Google."); return
+    }
     val activity = context.findActivity() ?: run {
         onAuthError("Contexto de Activity indisponível para login Google."); return
     }
@@ -163,10 +181,10 @@ fun onGoogleSignInClicked(
     val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity, request).credential
+            val cred = cm.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
                 onAuthError("Tipo de credencial inesperado.")
@@ -184,18 +202,21 @@ fun onGoogleSignInClicked(
 }
 
 fun signOutUser(
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
     scope: CoroutineScope,
     onComplete: () -> Unit = {}
 ) {
     scope.launch {
         withContext(NonCancellable) {
             try {
-                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                credentialManager?.clearCredentialState(ClearCredentialStateRequest())
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                try {
+                    Firebase.auth.signOut()
+                } catch (_: Throwable) {
+                }
                 onComplete()
             }
         }
@@ -207,9 +228,12 @@ fun AuthScreen(
     onAuthSuccess: () -> Unit,
     onContinueWithoutGoogle: () -> Unit = {}
 ) {
+    val rm = LocalResponsiveMetrics.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -309,7 +333,7 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = if (rm.isCompactWidth) 14.dp else 24.dp, vertical = if (rm.isCompactHeight) 10.dp else 14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Top bar: Season badge (left) & Online server status pill (right)
@@ -359,7 +383,7 @@ fun AuthScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 8.dp else 12.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -370,41 +394,46 @@ fun AuthScreen(
                             painter = painterResource(id = R.drawable.ic_lbr_logo),
                             contentDescription = "Logotipo oficial Last Stand Battle Royale",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(56.dp)
+                            modifier = Modifier.size(rm.entryLogoSize)
                         )
                     }
                     Column(horizontalAlignment = Alignment.Start) {
                         Text(
                             text = "LAST STAND BATTLE ROYALE",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 29.sp,
+                                fontSize = rm.entryTitleSp,
                                 fontWeight = FontWeight.Black,
                                 fontStyle = FontStyle.Italic,
-                                letterSpacing = 1.6.sp,
+                                letterSpacing = if (rm.isCompactWidth) 1.0.sp else 1.6.sp,
                                 brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE590), SunsetGold))
                             )
                         )
                         Text(
                             text = "Salte na Ilha Solaris, equipe suas armas e sobreviva até o final.",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 12.sp,
+                                fontSize = rm.sp(11.5f),
                                 letterSpacing = 0.4.sp
                             ),
                             color = TextSecondary
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.widthIn(max = 500.dp).fillMaxWidth(0.94f),
+                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Primary slanted golden-yellow Google Sign-In button
                     Box(
                         modifier = Modifier
-                            .width(260.dp)
-                            .height(52.dp)
+                            .weight(1.2f)
+                            .height(50.dp)
                             .clickable(enabled = !isLoading) {
                                 errorMessage = null
                                 isLoading = true
@@ -504,7 +533,7 @@ fun AuthScreen(
                         color = HudDarkGlass,
                         border = BorderStroke(1.5.dp, ElectricBlue),
                         modifier = Modifier
-                            .width(214.dp)
+                            .weight(1.0f)
                             .height(50.dp)
                             .clickable(enabled = !isLoading, onClick = onContinueWithoutGoogle)
                             .testTag("continue_without_google_button")
