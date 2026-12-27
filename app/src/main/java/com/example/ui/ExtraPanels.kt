@@ -75,7 +75,7 @@ private fun AccentDrawerFrame(
     subtitle: String,
     onClose: () -> Unit,
     widthDp: Int = 365,
-    bgResId: Int = R.drawable.img_lobby_bg,
+    bgResId: Int = R.drawable.img_entry_keyart,
     content: @Composable () -> Unit
 ) {
     Box(

@@ -142,6 +142,7 @@ class GameEngineController {
     fun previewVaultItem(json: String) = eval("window.LBR && window.LBR.previewVaultItem(${JSONObject.quote(json)});")
     fun applyVaultLoadout(json: String) = eval("window.LBR && window.LBR.applyVaultLoadout(${JSONObject.quote(json)});")
     fun playEmote(emoteId: String) = eval("window.LBR && window.LBR.playEmote(${JSONObject.quote(emoteId)});")
+    fun playMatchEmote(emoteId: String) = eval("window.LBR && window.LBR.playMatchEmote(${JSONObject.quote(emoteId)});")
     fun setFashionStyle(json: String) = eval("window.LBR && window.LBR.setFashionStyle(${JSONObject.quote(json)});")
     fun setGlooSkin(skinId: String) = eval("window.LBR && window.LBR.setGlooSkin(${JSONObject.quote(skinId)});")
     fun setCarSkin(skinId: String) = eval("window.LBR && window.LBR.setCarSkin(${JSONObject.quote(skinId)});")
@@ -526,7 +527,7 @@ fun ThreeGameWebView(
                 exit = fadeOut(animationSpec = tween(durationMillis = 450))
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_lobby_bg),
+                    painter = painterResource(id = R.drawable.img_entry_keyart),
                     contentDescription = "Carregando cenário 3D",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

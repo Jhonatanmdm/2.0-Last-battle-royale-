@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,9 +37,11 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Group
@@ -47,6 +50,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SportsEsports
@@ -64,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,9 +92,10 @@ import com.example.data.ElitePassCatalog
 import com.example.data.GameModeOption
 import com.example.data.RankedCatalog
 import com.example.data.UserProfile
+import com.example.data.VaultCatalog
+import com.example.data.VaultLoadout
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyberCyan
-import com.example.ui.theme.EmeraldReady
 import com.example.ui.theme.HudStartAmber
 import com.example.ui.theme.HudStartYellow
 import com.example.ui.theme.MoltenOrange
@@ -101,10 +107,13 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.TimeZone
 
-private val TacticalPanel = Color(0xD412161C)
-private val TacticalBorder = Color(0x2EFFFFFF)
-private val TacticalAccent = Color(0xFF9FB2C6)
-private val TacticalGold = Color(0xFFD9A938)
+// Deep midnight-navy & electric-gold palette matching the Last Stand Battle Royale mockup
+private val NavyPanel = Color(0xDB0B152B)
+private val NavyPanelDeep = Color(0xEA081124)
+private val NavyBorder = Color(0x5538BDF8)
+private val IceBlue = Color(0xFF38BDF8)
+private val LobbyGold = Color(0xFFFACC15)
+private val LobbyAmber = Color(0xFFF59E0B)
 
 @Composable
 fun rememberUtcDailyCountdown(): String {
@@ -138,6 +147,8 @@ fun LobbyChromeOverlay(
     onlinePlayersCount: Int,
     muted: Boolean,
     isGuest: Boolean = false,
+    equippedEmotes: List<String> = VaultLoadout.DEFAULT_EQUIPPED_EMOTES,
+    onPlayEmote: (String) -> Unit = {},
     onLinkGoogle: () -> Unit = {},
     onNavigate: (AppScreen) -> Unit,
     onToggleMute: () -> Unit,
@@ -145,6 +156,8 @@ fun LobbyChromeOverlay(
     onStartPlay: () -> Unit
 ) {
     val dailyCountdown = rememberUtcDailyCountdown()
+    var showEmoteBar by remember { mutableStateOf(false) }
+
     val rankedStatus = remember(profile.matchesPlayed, profile.wins, profile.eliminations) {
         RankedCatalog.statusFor(profile)
     }
@@ -163,20 +176,19 @@ fun LobbyChromeOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // Subtle side vignettes preserve crisp HUD contrast while leaving the center 3D hero bright & open
             .background(
                 Brush.horizontalGradient(
-                    0f to Color(0x7A0C1016),
-                    0.22f to Color(0x140C1016),
+                    0f to Color(0x88060D1E),
+                    0.23f to Color(0x12060D1E),
                     0.50f to Color.Transparent,
-                    0.78f to Color(0x140C1016),
-                    1f to Color(0x820C1016)
+                    0.77f to Color(0x12060D1E),
+                    1f to Color(0x88060D1E)
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        // 1. TOP BAR: Clean aligned Profile | Currency | Utility cluster
+        // 1. TOP BAR: Profile | Separate Gold & Diamond Pills | Utility Cluster
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -184,125 +196,187 @@ fun LobbyChromeOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Player Profile
+            // Left: Player Profile + XP bar + Edit icon
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = TacticalPanel,
-                border = BorderStroke(1.2.dp, TacticalGold.copy(alpha = 0.72f)),
+                color = NavyPanel,
+                border = BorderStroke(1.3.dp, LobbyGold.copy(alpha = 0.72f)),
                 modifier = Modifier
-                    .height(44.dp)
+                    .height(48.dp)
                     .clickable { onNavigate(AppScreen.INVENTORY) }
                     .testTag("profile_header_card")
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 4.dp, end = 10.dp),
+                    modifier = Modifier.padding(start = 5.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0xFF1E3A5F), Color(0xFF0A1428))))
-                            .border(1.dp, TacticalGold.copy(alpha = 0.7f), RoundedCornerShape(6.dp)),
+                            .border(1.2.dp, LobbyGold.copy(alpha = 0.85f), RoundedCornerShape(6.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_lbr_logo),
-                            contentDescription = "Avatar do jogador",
+                            contentDescription = "Perfil do jogador",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Column(modifier = Modifier.width(106.dp)) {
-                        Text(
-                            text = profile.displayName,
-                            color = TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Column(modifier = Modifier.width(108.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = profile.displayName,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = null,
+                                tint = Color(0xFFCBD5E1),
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("NV. ${profile.level}", color = TacticalGold, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                            Text("${(profile.xp % 1000L)}/1000", color = TextSecondary, fontSize = 8.sp)
+                            Text("NV. ${profile.level}", color = LobbyGold, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            Text("${(profile.xp % 1000L)}/1000", color = Color(0xFFCBD5E1), fontSize = 8.sp)
                         }
                         Spacer(Modifier.height(2.dp))
                         LinearProgressIndicator(
                             progress = { ((profile.xp % 1000L) / 1000f).coerceIn(0.10f, 1f) },
-                            color = TacticalGold,
-                            trackColor = Color(0x38FFFFFF),
-                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
+                            color = LobbyGold,
+                            trackColor = Color(0x4438BDF8),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
                         )
                     }
                 }
             }
 
-            // Center: Clean Currency Pill
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = TacticalPanel,
-                border = BorderStroke(1.dp, TacticalBorder),
-                modifier = Modifier.height(44.dp)
+            // Center: Two separate crisp currency pills (Gold Coins & Blue Diamonds)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(start = 10.dp, end = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = NavyPanel,
+                    border = BorderStroke(1.2.dp, LobbyGold.copy(alpha = 0.72f)),
+                    modifier = Modifier.height(48.dp)
                 ) {
-                    Icon(Icons.Filled.MonetizationOn, "Ouro", tint = TacticalGold, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(profile.coins.toString(), color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.width(10.dp))
-                    Box(modifier = Modifier.width(1.dp).height(18.dp).background(Color(0x2EFFFFFF)))
-                    Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Filled.Diamond, "Diamantes", tint = CyberCyan, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(profile.gems.toString(), color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Black)
-                    IconButton(
-                        onClick = { onNavigate(AppScreen.SHOP) },
-                        modifier = Modifier.testTag("top_add_currency_button")
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Filled.Add, "Abrir loja", tint = TacticalGold, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.MonetizationOn, "Ouro", tint = LobbyGold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            profile.coins.toString(),
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        IconButton(
+                            onClick = { onNavigate(AppScreen.SHOP) },
+                            modifier = Modifier.testTag("top_add_coins_button")
+                        ) {
+                            Icon(Icons.Filled.Add, "Comprar moedas", tint = LobbyGold, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = NavyPanel,
+                    border = BorderStroke(1.2.dp, IceBlue.copy(alpha = 0.72f)),
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Diamond, "Diamantes", tint = CyberCyan, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            profile.gems.toString(),
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        IconButton(
+                            onClick = { onNavigate(AppScreen.SHOP) },
+                            modifier = Modifier.testTag("top_add_currency_button")
+                        ) {
+                            Icon(Icons.Filled.Add, "Abrir loja", tint = IceBlue, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
 
-            // Right: Clean Utility Cluster
+            // Right: Sleek Navy Utility Bar (Friends, Mail w/ badge, Settings, Rank/Stats, Cloud/Mute)
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = TacticalPanel,
-                border = BorderStroke(1.dp, TacticalBorder),
-                modifier = Modifier.height(44.dp)
+                color = NavyPanel,
+                border = BorderStroke(1.1.dp, NavyBorder),
+                modifier = Modifier.height(48.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { onNavigate(AppScreen.MAIL) }, modifier = Modifier.testTag("top_mail_button")) {
-                        Icon(Icons.Filled.Mail, "Correio", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                    IconButton(onClick = { onNavigate(AppScreen.FRIENDS) }, modifier = Modifier.testTag("top_friends_button")) {
+                        Icon(Icons.Filled.Group, "Amigos", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Box {
+                        IconButton(onClick = { onNavigate(AppScreen.MAIL) }, modifier = Modifier.testTag("top_mail_button")) {
+                            Icon(Icons.Filled.Mail, "Correio", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(CrimsonAlert)
+                                .border(1.dp, Color.White, CircleShape)
+                        )
                     }
                     IconButton(onClick = { onNavigate(AppScreen.SETTINGS) }, modifier = Modifier.testTag("settings_button")) {
                         Icon(
                             Icons.Filled.Settings,
                             "Configurações",
-                            tint = if (currentScreen == AppScreen.SETTINGS) TacticalGold else TextPrimary,
+                            tint = if (currentScreen == AppScreen.SETTINGS) LobbyGold else Color.White,
                             modifier = Modifier.size(18.dp)
                         )
+                    }
+                    IconButton(onClick = { onNavigate(AppScreen.RANKED) }, modifier = Modifier.testTag("top_stats_button")) {
+                        Icon(Icons.Filled.BarChart, "Estatísticas", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onToggleMute, modifier = Modifier.testTag("mute_button")) {
                         Icon(
                             if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
                             if (muted) "Ativar som" else "Silenciar",
-                            tint = if (muted) MoltenOrange else TacticalAccent,
+                            tint = if (muted) MoltenOrange else IceBlue,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                     if (isGuest) {
                         IconButton(onClick = onLinkGoogle, modifier = Modifier.testTag("link_google_top_button")) {
-                            Icon(Icons.Filled.CloudUpload, "Entrar com Google", tint = TacticalGold, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.CloudUpload, "Entrar com Google", tint = LobbyGold, modifier = Modifier.size(18.dp))
                         }
                     } else {
                         IconButton(onClick = onSignOut, modifier = Modifier.testTag("signout_button")) {
@@ -313,94 +387,127 @@ fun LobbyChromeOverlay(
             }
         }
 
-        // 2. LEFT COLUMN: Spotlight Banner + 5 Clean Menu Buttons (no duplicates!)
+        // 2. LEFT COLUMN: Wide clean LAST STAND banner (NO square logo!) + Gold LOJA + Menu
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(top = 52.dp, bottom = 74.dp)
-                .width(154.dp)
+                .padding(top = 56.dp, bottom = 78.dp)
+                .width(164.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = TacticalPanel,
-                border = BorderStroke(1.3.dp, TacticalGold.copy(alpha = 0.78f)),
+                color = NavyPanelDeep,
+                border = BorderStroke(1.3.dp, IceBlue.copy(alpha = 0.65f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
-                    .clickable { onNavigate(AppScreen.SHOP) }
+                    .height(58.dp)
+                    .clickable { onNavigate(AppScreen.EVENTS) }
                     .testTag("event_banner_card")
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
                         painter = painterResource(id = R.drawable.img_entry_keyart),
-                        contentDescription = "Destaque da Loja",
+                        contentDescription = "Last Stand Battle Royale",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Brush.horizontalGradient(listOf(Color(0xD812161C), Color(0x4412161C))))
+                            .background(Brush.horizontalGradient(listOf(Color(0xEE081124), Color(0x55081124))))
                     )
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = 9.dp)
+                            .padding(start = 10.dp)
                     ) {
                         Text(
-                            text = "LOJA TÁTICA",
+                            text = "LAST STAND",
                             color = Color.White,
-                            fontSize = 12.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
-                            fontStyle = FontStyle.Italic
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = 0.6.sp
                         )
                         Text(
-                            text = "CONFIRA AGORA",
-                            color = TacticalGold,
+                            text = "BATTLE ROYALE",
+                            color = LobbyGold,
                             fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.1.sp
                         )
                     }
                 }
             }
 
-            TacticalMenuRow("LOJA", Icons.Filled.ShoppingCart, currentScreen == AppScreen.SHOP, highlightGold = true, tag = "nav_shop") {
+            TacticalMenuRow(
+                label = "LOJA",
+                icon = Icons.Filled.ShoppingCart,
+                selected = currentScreen == AppScreen.SHOP,
+                highlightGold = true,
+                showChevron = true,
+                tag = "nav_shop"
+            ) {
                 onNavigate(if (currentScreen == AppScreen.SHOP) AppScreen.LOBBY else AppScreen.SHOP)
             }
-            TacticalMenuRow("MISSÕES", Icons.Filled.Assignment, currentScreen == AppScreen.MISSIONS, tag = "nav_missions") {
+            TacticalMenuRow(
+                label = "MISSÕES",
+                icon = Icons.Filled.Assignment,
+                selected = currentScreen == AppScreen.MISSIONS,
+                badgeDot = true,
+                tag = "nav_missions"
+            ) {
                 onNavigate(if (currentScreen == AppScreen.MISSIONS) AppScreen.LOBBY else AppScreen.MISSIONS)
             }
-            TacticalMenuRow("EVENTOS", Icons.Filled.CalendarMonth, currentScreen == AppScreen.EVENTS, badgeDot = true, tag = "nav_events") {
+            TacticalMenuRow(
+                label = "EVENTOS",
+                icon = Icons.Filled.CalendarMonth,
+                selected = currentScreen == AppScreen.EVENTS,
+                badgeDot = true,
+                tag = "nav_events"
+            ) {
                 onNavigate(if (currentScreen == AppScreen.EVENTS) AppScreen.LOBBY else AppScreen.EVENTS)
             }
-            TacticalMenuRow("RANK", Icons.Filled.EmojiEvents, currentScreen == AppScreen.RANKED, highlightGold = true, tag = "nav_ranked") {
+            TacticalMenuRow(
+                label = "RANK",
+                icon = Icons.Filled.EmojiEvents,
+                selected = currentScreen == AppScreen.RANKED,
+                highlightGold = false,
+                iconTintOverride = LobbyGold,
+                tag = "nav_ranked"
+            ) {
                 onNavigate(if (currentScreen == AppScreen.RANKED) AppScreen.LOBBY else AppScreen.RANKED)
             }
-            TacticalMenuRow("AMIGOS", Icons.Filled.Group, currentScreen == AppScreen.FRIENDS, tag = "nav_friends") {
+            TacticalMenuRow(
+                label = "AMIGOS",
+                icon = Icons.Filled.Group,
+                selected = currentScreen == AppScreen.FRIENDS,
+                tag = "nav_friends"
+            ) {
                 onNavigate(if (currentScreen == AppScreen.FRIENDS) AppScreen.LOBBY else AppScreen.FRIENDS)
             }
         }
 
-        // 3. RIGHT COLUMN: 3 Uniform Cards + Server Chip (well clear of bottom-right CTA)
+        // 3. RIGHT COLUMN: PASSE DE ELITE | RECOMPENSAS | NOVO EVENTO + Status Chip
         if (currentScreen == AppScreen.LOBBY) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 52.dp)
-                    .width(164.dp),
+                    .padding(top = 56.dp)
+                    .width(172.dp),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Card 1: PASSE DE ELITE
+                // Card 1: PASSE DE ELITE (gold trim)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = TacticalPanel,
-                    border = BorderStroke(1.3.dp, TacticalGold.copy(alpha = 0.85f)),
+                    color = NavyPanel,
+                    border = BorderStroke(1.4.dp, LobbyGold.copy(alpha = 0.9f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                         .clickable { onNavigate(AppScreen.ELITE_PASS) }
                         .testTag("lobby_elite_pass_banner")
                 ) {
@@ -414,47 +521,49 @@ fun LobbyChromeOverlay(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Brush.horizontalGradient(listOf(Color(0xEB12161C), Color(0x6612161C))))
+                                .background(Brush.horizontalGradient(listOf(Color(0xF00B152B), Color(0x660B152B))))
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Filled.WorkspacePremium, null, tint = TacticalGold, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Filled.WorkspacePremium, null, tint = LobbyGold, modifier = Modifier.size(14.dp))
                                 Text(
                                     text = if (eliteUnlocked) "ELITE ATIVO" else "PASSE DE ELITE",
-                                    color = TacticalGold,
+                                    color = LobbyGold,
                                     fontWeight = FontWeight.Black,
                                     fontStyle = FontStyle.Italic,
-                                    fontSize = 10.sp
+                                    fontSize = 10.5.sp
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "CONQUISTE RECOMPENSAS",
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 7.2.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(3.dp))
                             LinearProgressIndicator(
                                 progress = { passFrac },
-                                color = TacticalGold,
+                                color = LobbyGold,
                                 trackColor = Color(0x44FFFFFF),
-                                modifier = Modifier.fillMaxWidth(0.76f).height(3.dp).clip(RoundedCornerShape(2.dp))
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "$passBadges/$passMax EMBLEMAS",
-                                color = Color(0xFFE2E8F0),
-                                fontSize = 7.8.sp,
-                                fontWeight = FontWeight.Bold
+                                modifier = Modifier
+                                    .fillMaxWidth(0.78f)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
                             )
                         }
                     }
                 }
 
-                // Card 2: RECOMPENSAS GRÁTIS
+                // Card 2: RECOMPENSAS (electric ice-blue trim)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = TacticalPanel,
-                    border = BorderStroke(1.1.dp, TacticalBorder),
+                    color = NavyPanel,
+                    border = BorderStroke(1.3.dp, IceBlue.copy(alpha = 0.85f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -462,57 +571,91 @@ fun LobbyChromeOverlay(
                         .testTag("daily_challenge_card")
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_daily_crate),
                             contentDescription = "Recompensas grátis",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(5.dp))
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(1.dp, IceBlue.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
                         )
                         Column {
-                            Text("RECOMPENSAS", color = TextPrimary, fontWeight = FontWeight.Black, fontSize = 9.5.sp, maxLines = 1)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Icon(Icons.Filled.Schedule, null, tint = TacticalGold, modifier = Modifier.size(10.dp))
-                                Text(dailyCountdown, color = TacticalGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "RECOMPENSAS",
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontStyle = FontStyle.Italic,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Filled.Schedule, null, tint = LobbyGold, modifier = Modifier.size(11.dp))
+                                Text(dailyCountdown, color = LobbyGold, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
                 }
 
-                // Card 3: NOVO EVENTO
+                // Card 3: NOVO EVENTO / ILHA SOLARIS (ice-blue trim)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = TacticalPanel,
-                    border = BorderStroke(1.1.dp, CrimsonAlert.copy(alpha = 0.7f)),
+                    color = NavyPanel,
+                    border = BorderStroke(1.2.dp, IceBlue.copy(alpha = 0.72f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(48.dp)
                         .clickable { onNavigate(AppScreen.EVENTS) }
                         .testTag("right_event_card")
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Image(
                             painter = painterResource(id = R.drawable.img_event_summer),
-                            contentDescription = "Novo evento",
+                            contentDescription = "Novo evento Ilha Solaris",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Brush.horizontalGradient(listOf(Color(0xD812161C), Color(0x4412161C))))
+                                .background(Brush.horizontalGradient(listOf(Color(0xE80B152B), Color(0x440B152B))))
                         )
                         Row(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("NOVO EVENTO", color = Color.White, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, fontSize = 10.sp)
-                                Text("ILHA SOLARIS", color = TacticalGold, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+                                Text(
+                                    "NOVO EVENTO",
+                                    color = Color(0xFFBAE6FD),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 7.5.sp
+                                )
+                                Text(
+                                    "ILHA SOLARIS",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                    fontSize = 10.5.sp
+                                )
+                                Text(
+                                    "DESCUBRA AGORA",
+                                    color = LobbyGold,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 7.2.sp
+                                )
                             }
                             Box(
                                 modifier = Modifier
@@ -520,7 +663,7 @@ fun LobbyChromeOverlay(
                                     .background(CrimsonAlert)
                                     .padding(horizontal = 4.dp, vertical = 1.dp)
                             ) {
-                                Text("AO VIVO", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                Text("AO VIVO", color = Color.White, fontSize = 6.8.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -529,8 +672,8 @@ fun LobbyChromeOverlay(
                 // Compact live status / guest save pill
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (isGuest) Color(0xD92A1E05) else Color(0xCC12161C),
-                    border = BorderStroke(0.9.dp, if (isGuest) TacticalGold else TacticalAccent.copy(alpha = 0.65f)),
+                    color = if (isGuest) Color(0xDC221806) else NavyPanel,
+                    border = BorderStroke(0.9.dp, if (isGuest) LobbyGold else IceBlue.copy(alpha = 0.65f)),
                     modifier = if (isGuest) Modifier.clickable(onClick = onLinkGoogle).testTag("guest_save_chip") else Modifier
                 ) {
                     Row(
@@ -540,13 +683,13 @@ fun LobbyChromeOverlay(
                         Icon(
                             if (isGuest) Icons.Filled.CloudUpload else Icons.Filled.Wifi,
                             null,
-                            tint = if (isGuest) TacticalGold else TacticalAccent,
+                            tint = if (isGuest) LobbyGold else IceBlue,
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = if (isGuest) "Convidado • Salvar" else "$openRoomsCount salas • $onlinePlayersCount online",
-                            color = if (isGuest) TacticalGold else TextPrimary,
+                            color = if (isGuest) LobbyGold else TextPrimary,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -554,17 +697,17 @@ fun LobbyChromeOverlay(
                 }
             }
 
-            // Bottom-Right: Aligned Mode + Rank Card & Iconic Gold DECOLAR CTA
+            // Bottom-Right: Mode + Rank Card & Iconic Gold DECOLAR >> CTA
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .width(228.dp),
+                    .width(238.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = TacticalPanel,
-                    border = BorderStroke(1.2.dp, rankedColor.copy(alpha = 0.85f)),
+                    color = NavyPanel,
+                    border = BorderStroke(1.2.dp, IceBlue.copy(alpha = 0.72f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -575,7 +718,7 @@ fun LobbyChromeOverlay(
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(modifier = Modifier.width(62.dp).fillMaxHeight()) {
+                        Box(modifier = Modifier.width(64.dp).fillMaxHeight()) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_map_solaris),
                                 contentDescription = "Mapa Ilha Solaris",
@@ -585,24 +728,26 @@ fun LobbyChromeOverlay(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xCC12161C))))
+                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xCC0B152B))))
                             )
                         }
                         Column(
-                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp)
                         ) {
                             Text(
                                 text = if (selectedMode.trainingOnly) "BR COM BOTS" else "BR RANQUEADO",
                                 color = Color.White,
                                 fontWeight = FontWeight.Black,
                                 fontStyle = FontStyle.Italic,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 maxLines = 1
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.LocationOn, null, tint = TacticalGold, modifier = Modifier.size(10.dp))
+                                Icon(Icons.Filled.LocationOn, null, tint = LobbyGold, modifier = Modifier.size(10.dp))
                                 Spacer(Modifier.width(2.dp))
-                                Text(selectedMode.mapName, color = TextSecondary, fontSize = 9.sp, maxLines = 1)
+                                Text(selectedMode.mapName, color = Color(0xFFBAE6FD), fontSize = 9.sp, maxLines = 1)
                             }
                         }
                         Box(
@@ -629,8 +774,8 @@ fun LobbyChromeOverlay(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = TacticalPanel,
-                        border = BorderStroke(1.2.dp, TacticalGold.copy(alpha = 0.75f)),
+                        color = NavyPanel,
+                        border = BorderStroke(1.2.dp, IceBlue.copy(alpha = 0.78f)),
                         modifier = Modifier
                             .size(48.dp)
                             .clickable { onNavigate(AppScreen.SHOP) }
@@ -640,11 +785,14 @@ fun LobbyChromeOverlay(
                             painter = painterResource(id = R.drawable.img_daily_crate),
                             contentDescription = "Abrir Loja",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(5.dp))
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(3.dp)
+                                .clip(RoundedCornerShape(5.dp))
                         )
                     }
                     SlantedStartButton(
-                        label = "DECOLAR",
+                        label = "DECOLAR »",
                         modifier = Modifier.weight(1f),
                         onClick = onStartPlay
                     )
@@ -652,15 +800,73 @@ fun LobbyChromeOverlay(
             }
         }
 
-        // 4. BOTTOM-LEFT: Clean Chat Ticker + Navigation Dock (no logo inside!)
+        // 4. BOTTOM-LEFT: Emote Quick Bar (when toggled) + Chat Ticker + Dock + EMOTES Button
         Column(
             modifier = Modifier.align(Alignment.BottomStart),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            if (showEmoteBar && currentScreen == AppScreen.LOBBY) {
+                val emotesToShow = equippedEmotes.mapNotNull { VaultCatalog.byId(it) }.take(5)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = NavyPanelDeep,
+                    border = BorderStroke(1.3.dp, LobbyGold.copy(alpha = 0.85f)),
+                    modifier = Modifier.testTag("lobby_emote_bar")
+                ) {
+                    if (emotesToShow.isEmpty()) {
+                        Text(
+                            "Equipe até 5 emotes no Cofre",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            emotesToShow.forEachIndexed { idx, emote ->
+                                val accent = parseHexColor(emote.swatchHex, LobbyGold)
+                                Surface(
+                                    color = Color(0xCC112040),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, accent.copy(alpha = 0.85f)),
+                                    modifier = Modifier
+                                        .widthIn(min = 58.dp)
+                                        .height(48.dp)
+                                        .clickable {
+                                            onPlayEmote(emote.emoteId ?: emote.id)
+                                            showEmoteBar = false
+                                        }
+                                        .testTag("lobby_emote_slot_${idx + 1}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text("${idx + 1}", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                        Text(
+                                            emote.name.substringBefore(" "),
+                                            color = Color.White,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = Color(0xCC12161C),
-                border = BorderStroke(0.8.dp, Color(0x30FFFFFF)),
+                color = NavyPanel,
+                border = BorderStroke(0.9.dp, IceBlue.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .clickable { onNavigate(AppScreen.FRIENDS) }
                     .testTag("bottom_chat_button")
@@ -670,7 +876,7 @@ fun LobbyChromeOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Chat, "Chat mundial", tint = TacticalAccent, modifier = Modifier.size(12.dp))
+                    Icon(Icons.AutoMirrored.Filled.Chat, "Chat mundial", tint = IceBlue, modifier = Modifier.size(12.dp))
                     Text(
                         text = "[Mundo] ${profile.displayName}: Bora jogar Last Stand?",
                         color = Color(0xFFE2E8F0),
@@ -681,29 +887,58 @@ fun LobbyChromeOverlay(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = TacticalPanel,
-                border = BorderStroke(1.dp, TacticalBorder)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.height(48.dp).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = NavyPanel,
+                    border = BorderStroke(1.1.dp, NavyBorder)
                 ) {
-                    BottomDockAction("COFRE", Icons.Filled.Inventory2, currentScreen == AppScreen.INVENTORY, "dock_vault") {
-                        onNavigate(AppScreen.INVENTORY)
+                    Row(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BottomDockAction("COFRE", Icons.Filled.Inventory2, currentScreen == AppScreen.INVENTORY, "dock_vault") {
+                            onNavigate(AppScreen.INVENTORY)
+                        }
+                        DockDivider()
+                        BottomDockAction("ARMAS", Icons.Filled.SportsEsports, currentScreen == AppScreen.ARSENAL, "dock_weapons") {
+                            onNavigate(AppScreen.ARSENAL)
+                        }
+                        DockDivider()
+                        BottomDockAction("PERSONAGEM", Icons.Filled.Face, currentScreen == AppScreen.CHARACTERS, "dock_characters") {
+                            onNavigate(AppScreen.CHARACTERS)
+                        }
+                        DockDivider()
+                        BottomDockAction("PASSE", Icons.Filled.WorkspacePremium, currentScreen == AppScreen.ELITE_PASS, "dock_elite_pass", accentGold = true) {
+                            onNavigate(AppScreen.ELITE_PASS)
+                        }
                     }
-                    DockDivider()
-                    BottomDockAction("ARMAS", Icons.Filled.SportsEsports, currentScreen == AppScreen.ARSENAL, "dock_weapons") {
-                        onNavigate(AppScreen.ARSENAL)
-                    }
-                    DockDivider()
-                    BottomDockAction("PERSONAGEM", Icons.Filled.Face, currentScreen == AppScreen.CHARACTERS, "dock_characters") {
-                        onNavigate(AppScreen.CHARACTERS)
-                    }
-                    DockDivider()
-                    BottomDockAction("PASSE", Icons.Filled.WorkspacePremium, currentScreen == AppScreen.ELITE_PASS, "dock_elite_pass", accentGold = true) {
-                        onNavigate(AppScreen.ELITE_PASS)
+                }
+
+                // Quick universal Emotes button right in the Lobby
+                if (currentScreen == AppScreen.LOBBY) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (showEmoteBar) LobbyGold else NavyPanel,
+                        border = BorderStroke(1.2.dp, if (showEmoteBar) Color.White else LobbyGold.copy(alpha = 0.8f)),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable { showEmoteBar = !showEmoteBar }
+                            .testTag("lobby_emotes_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.SentimentSatisfiedAlt,
+                                contentDescription = "Emotes",
+                                tint = if (showEmoteBar) ObsidianDeep else LobbyGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -717,28 +952,30 @@ private fun TacticalMenuRow(
     icon: ImageVector,
     selected: Boolean,
     highlightGold: Boolean = false,
+    showChevron: Boolean = false,
     badgeDot: Boolean = false,
+    iconTintOverride: Color? = null,
     tag: String,
     onClick: () -> Unit
 ) {
     val bgBrush = when {
-        selected -> Brush.horizontalGradient(listOf(Color(0xE8232B35), TacticalPanel))
-        highlightGold -> Brush.horizontalGradient(listOf(Color(0xEB261C06), TacticalPanel))
-        else -> Brush.horizontalGradient(listOf(TacticalPanel, Color(0xA612161C)))
+        highlightGold -> Brush.horizontalGradient(listOf(Color(0xF03A2704), Color(0xD8151A26)))
+        selected -> Brush.horizontalGradient(listOf(Color(0xEE142A54), NavyPanel))
+        else -> Brush.horizontalGradient(listOf(NavyPanel, Color(0xB8081124)))
     }
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .fillMaxWidth()
-            .height(36.dp)
+            .height(37.dp)
             .clip(RoundedCornerShape(7.dp))
             .background(bgBrush)
             .border(
-                width = if (selected || highlightGold) 1.dp else 0.7.dp,
+                width = if (selected || highlightGold) 1.3.dp else 0.9.dp,
                 color = when {
-                    selected -> TacticalAccent.copy(alpha = 0.85f)
-                    highlightGold -> TacticalGold.copy(alpha = 0.65f)
-                    else -> Color(0x2BFFFFFF)
+                    highlightGold -> LobbyGold.copy(alpha = 0.92f)
+                    selected -> IceBlue.copy(alpha = 0.9f)
+                    else -> Color(0x3838BDF8)
                 },
                 shape = RoundedCornerShape(7.dp)
             )
@@ -749,38 +986,55 @@ private fun TacticalMenuRow(
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .width(3.5.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
-                    .background(if (selected) TacticalAccent else TacticalGold)
+                    .background(if (highlightGold) LobbyGold else IceBlue)
             )
         }
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (selected) TacticalAccent else if (highlightGold) TacticalGold else Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = label,
-                color = if (selected) TacticalAccent else if (highlightGold) TacticalGold else Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black,
-                fontStyle = FontStyle.Italic,
-                letterSpacing = 0.4.sp,
-                maxLines = 1
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = iconTintOverride ?: when {
+                        highlightGold -> LobbyGold
+                        selected -> IceBlue
+                        else -> Color.White
+                    },
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    text = label,
+                    color = if (highlightGold) LobbyGold else if (selected) IceBlue else Color.White,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1
+                )
+            }
+            if (showChevron) {
+                Text(
+                    text = "»",
+                    color = LobbyGold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
         }
         if (badgeDot) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 5.dp, end = 6.dp)
-                    .size(7.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
                     .background(CrimsonAlert)
                     .border(1.dp, Color.White, CircleShape)
@@ -798,7 +1052,7 @@ private fun BottomDockAction(
     accentGold: Boolean = false,
     onClick: () -> Unit
 ) {
-    val activeCol = if (selected) TacticalAccent else if (accentGold) TacticalGold else Color.White
+    val activeCol = if (selected) IceBlue else if (accentGold) LobbyGold else Color.White
     Box(
         modifier = Modifier
             .fillMaxHeight()
@@ -822,10 +1076,10 @@ private fun BottomDockAction(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .width(30.dp)
+                    .width(34.dp)
                     .height(2.5.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(if (selected) TacticalAccent else TacticalGold)
+                    .background(if (selected) IceBlue else LobbyGold)
             )
         }
     }
@@ -837,7 +1091,7 @@ private fun DockDivider() {
         modifier = Modifier
             .width(1.dp)
             .height(18.dp)
-            .background(Color(0x33FFFFFF))
+            .background(Color(0x3838BDF8))
     )
 }
 
@@ -867,7 +1121,7 @@ private fun SlantedStartButton(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val slant = 14f
+            val slant = 16f
 
             val bodyPath = Path().apply {
                 moveTo(slant, 0f)
@@ -884,7 +1138,7 @@ private fun SlantedStartButton(
             for (i in 0 until 2) {
                 val xOff = 8f + i * 12f
                 drawLine(
-                    color = Color(0xCC0D111A),
+                    color = Color(0xCC0A1326),
                     start = Offset(xOff + 7f, 0f),
                     end = Offset(xOff - 5f, h),
                     strokeWidth = 5f
@@ -893,10 +1147,10 @@ private fun SlantedStartButton(
 
             val sx = w * shimmerX
             drawLine(
-                color = Color(0x66FFFFFF),
+                color = Color(0x70FFFFFF),
                 start = Offset(sx + 16f, 0f),
                 end = Offset(sx - 16f, h),
-                strokeWidth = 20f
+                strokeWidth = 22f
             )
 
             drawLine(
@@ -915,11 +1169,11 @@ private fun SlantedStartButton(
         Text(
             text = label,
             color = ObsidianDeep,
-            fontSize = 21.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Black,
             fontStyle = FontStyle.Italic,
-            letterSpacing = 1.4.sp,
-            modifier = Modifier.padding(start = 12.dp)
+            letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(start = 14.dp)
         )
     }
 }

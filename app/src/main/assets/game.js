@@ -1,17 +1,29 @@
 import * as THREE from "./three/three.module.min.js";
 import { buildLobbyScene, buildMatchScene, sampleTerrainHeight, getRegionNameAt } from "./world.js";
-import { createOperatorRig, createTransportPlane, loadLootBoxTemplate, loadGlooWallTemplate, createLobbyPetCompanion, setGlobalSoftwareGl } from "./entities.js";
+import { createOperatorRig, createTransportPlane, loadLootBoxTemplate, loadGlooWallTemplate, loadClampedGlbModel, createLobbyPetCompanion, setGlobalSoftwareGl } from "./entities.js";
 import { setWeaponSoftwareGl } from "./weapons.js";
 import { soundEngine } from "./audio.js";
 
 const WEAPON_STATS = {
-  ar_valkyrie: { dmg: 24, rateMs: 112, mag: 30, reloadMs: 1500, spread: 0.017, range: 195 },
-  smg_pulse:   { dmg: 17, rateMs: 76,  mag: 36, reloadMs: 1250, spread: 0.029, range: 140 },
-  dmr_solaris: { dmg: 46, rateMs: 410, mag: 12, reloadMs: 1750, spread: 0.004, range: 230 },
-  sniper_apex: { dmg: 92, rateMs: 920, mag: 5,  reloadMs: 2150, spread: 0.001, range: 290 },
-  sg_titan:    { dmg: 64, rateMs: 650, mag: 8,  reloadMs: 1950, spread: 0.068, range: 48  },
-  pistol_viper:{ dmg: 20, rateMs: 210, mag: 15, reloadMs: 1050, spread: 0.022, range: 95  },
-  melee_fists: { dmg: 42, rateMs: 380, mag: 0,  reloadMs: 0,    spread: 0.01,  range: 3.4 },
+  ar_valkyrie:    { dmg: 24, rateMs: 112, mag: 30, reloadMs: 1500, spread: 0.017, range: 195 },
+  smg_pulse:      { dmg: 17, rateMs: 76,  mag: 36, reloadMs: 1250, spread: 0.029, range: 140 },
+  dmr_solaris:    { dmg: 46, rateMs: 410, mag: 12, reloadMs: 1750, spread: 0.004, range: 230 },
+  sniper_apex:    { dmg: 92, rateMs: 920, mag: 5,  reloadMs: 2150, spread: 0.001, range: 290 },
+  sg_titan:       { dmg: 64, rateMs: 650, mag: 8,  reloadMs: 1950, spread: 0.068, range: 48  },
+  dmr_woodpecker: { dmg: 54, rateMs: 365, mag: 12, reloadMs: 1700, spread: 0.003, range: 235 },
+  sg_m1887:       { dmg: 84, rateMs: 720, mag: 2,  reloadMs: 1650, spread: 0.056, range: 44  },
+  lmg_stoner:     { dmg: 29, rateMs: 125, mag: 60, reloadMs: 2250, spread: 0.023, range: 185 },
+  ar_scifi:       { dmg: 27, rateMs: 98,  mag: 32, reloadMs: 1400, spread: 0.012, range: 205 },
+  ar_qbz95:       { dmg: 26, rateMs: 106, mag: 30, reloadMs: 1480, spread: 0.015, range: 198 },
+  sniper_kar98k:  { dmg: 88, rateMs: 960, mag: 5,  reloadMs: 2100, spread: 0.001, range: 280 },
+  sniper_awm_cube:{ dmg: 94, rateMs: 940, mag: 5,  reloadMs: 2150, spread: 0.001, range: 292 },
+  smg_p90_cat:    { dmg: 18, rateMs: 70,  mag: 50, reloadMs: 1420, spread: 0.026, range: 145 },
+  smg_mac10_cat:  { dmg: 16, rateMs: 62,  mag: 32, reloadMs: 1180, spread: 0.032, range: 120 },
+  ar_tactical:    { dmg: 25, rateMs: 110, mag: 30, reloadMs: 1500, spread: 0.016, range: 196 },
+  ar_custom_mk:   { dmg: 28, rateMs: 102, mag: 30, reloadMs: 1460, spread: 0.014, range: 204 },
+  melee_katana_cobra: { dmg: 68, rateMs: 360, mag: 0, reloadMs: 0, spread: 0.01, range: 4.1 },
+  pistol_viper:   { dmg: 20, rateMs: 210, mag: 15, reloadMs: 1050, spread: 0.022, range: 95  },
+  melee_fists:    { dmg: 42, rateMs: 380, mag: 0,  reloadMs: 0,    spread: 0.01,  range: 3.4 },
 };
 
 const BOT_NAMES = [
@@ -22,7 +34,7 @@ const BOT_NAMES = [
 
 const BOT_ACCENTS = [0xf59e0b, 0x22d3ee, 0xef4444, 0x10b981, 0xa855f7, 0xf97316, 0xec4899];
 const BOT_SKINS = ["skin_default", "skin_solar_amber", "skin_cyber_cyan", "skin_crimson_apex"];
-const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex"];
+const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex", "dmr_woodpecker", "sg_m1887", "lmg_stoner", "ar_scifi", "ar_qbz95", "sniper_kar98k", "sniper_awm_cube", "smg_p90_cat", "smg_mac10_cat", "ar_tactical", "ar_custom_mk"];
 
 const canvas = document.getElementById("gameCanvas");
 const hitFlash = document.getElementById("hitFlash");
@@ -443,18 +455,89 @@ function spawnShockwave(pos, color = 0xf97316) {
   shockwaves.push({ mesh: ring, life: 0.45, maxLife: 0.45 });
 }
 
+let jinxGrenadeTpl = null;
+let jinxGrenadeLoading = false;
+let fragGrenadeTpl = null;
+let fragGrenadeLoading = false;
+let grenadeThrowCount = 0;
+function ensureJinxGrenadeTemplate() {
+  if (!jinxGrenadeTpl && !jinxGrenadeLoading) {
+    jinxGrenadeLoading = true;
+    loadClampedGlbModel("./models/jinx_granade.glb", {
+      maxTexDim: isSoftwareGl ? 128 : 256,
+      castShadow: false,
+      receiveShadow: false,
+      doubleSide: true,
+      cacheKey: "jinx_granade_" + (isSoftwareGl ? 128 : 256),
+    }).then((raw) => {
+      if (!raw || raw.children.length === 0) return;
+      raw.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(raw);
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      b.getSize(sz);
+      b.getCenter(ctr);
+      const sc = 0.42 / Math.max(sz.x, sz.y, sz.z, 0.01);
+      raw.scale.setScalar(sc);
+      raw.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
+      const holder = new THREE.Group();
+      holder.add(raw);
+      jinxGrenadeTpl = holder;
+    });
+  }
+  if (!fragGrenadeTpl && !fragGrenadeLoading) {
+    fragGrenadeLoading = true;
+    loadClampedGlbModel("./models/fragmentation_grenade__game_ready_3d_model.glb", {
+      maxTexDim: isSoftwareGl ? 128 : 256,
+      castShadow: false,
+      receiveShadow: false,
+      doubleSide: true,
+      cacheKey: "frag_grenade_" + (isSoftwareGl ? 128 : 256),
+    }).then((raw) => {
+      if (!raw || raw.children.length === 0) return;
+      raw.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(raw);
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      b.getSize(sz);
+      b.getCenter(ctr);
+      const sc = 0.40 / Math.max(sz.x, sz.y, sz.z, 0.01);
+      raw.scale.setScalar(sc);
+      raw.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
+      const holder = new THREE.Group();
+      holder.add(raw);
+      fragGrenadeTpl = holder;
+    });
+  }
+}
+
 function throwGrenade() {
   if (mode !== "MATCH" || player.phase !== "GROUND" || player.matchEnded || player.grenades <= 0) return;
+  ensureJinxGrenadeTemplate();
   player.grenades--;
   const fwdX = -Math.sin(player.yaw);
   const fwdZ = -Math.cos(player.yaw);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.6, emissive: 0xef4444, emissiveIntensity: 0.4 });
-  const mesh = new THREE.Mesh(sharedGrenadeGeo, mat);
+  let mesh;
+  let pulseMat = null;
+  const pickFrag = (grenadeThrowCount++ % 2 === 1 && fragGrenadeTpl) || (!jinxGrenadeTpl && fragGrenadeTpl);
+  const chosenTpl = pickFrag ? fragGrenadeTpl : jinxGrenadeTpl;
+  if (chosenTpl) {
+    mesh = chosenTpl.clone(true);
+    mesh.userData.isGlbGrenade = true;
+    pulseMat = new THREE.MeshBasicMaterial({ color: pickFrag ? 0xf59e0b : 0xef4444, transparent: true, opacity: 0.78 });
+    const blinkDot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), pulseMat);
+    blinkDot.position.y = 0.24;
+    mesh.add(blinkDot);
+  } else {
+    pulseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.6, emissive: 0xef4444, emissiveIntensity: 0.4 });
+    mesh = new THREE.Mesh(sharedGrenadeGeo, pulseMat);
+  }
   mesh.position.set(player.x + fwdX * 0.8, player.y + 1.55, player.z + fwdZ * 0.8);
   matchWorld.scene.add(mesh);
   const pitchBoost = Math.max(0.1, player.pitch + 0.35);
   grenades.push({
     mesh,
+    pulseMat,
     x: mesh.position.x, y: mesh.position.y, z: mesh.position.z,
     vx: fwdX * 18.5,
     vy: 8.5 + pitchBoost * 8,
@@ -776,7 +859,9 @@ function disposeMatchWorld() {
   while (grenades.length > 0) {
     const g = grenades.pop();
     matchWorld.scene.remove(g.mesh);
-    if (g.mesh.material) {
+    if (g.pulseMat) {
+      try { g.pulseMat.dispose(); } catch (_) {}
+    } else if (g.mesh.material) {
       try { g.mesh.material.dispose(); } catch (_) {}
     }
   }
@@ -907,6 +992,7 @@ function enterMatch(config) {
   player.glooWalls = 4;
   player.medkits = 2;
   ensureGlooTemplate();
+  ensureJinxGrenadeTemplate();
   player.healing = false;
   player.healTimer = 0;
   player.streakCount = 0;
@@ -979,12 +1065,12 @@ function switchWeapon(nextWeaponId) {
   const ownedSlots = [player.weaponSlots.primary, player.weaponSlots.secondary, player.weaponSlots.pistol, "melee_fists"];
   if (!ownedSlots.includes(nextWeaponId)) return;
   // Save current ammo state
-  if (selectedWeaponId !== "melee_fists") {
+  if (selectedWeaponId !== "melee_fists" && selectedWeaponId !== "melee_katana_cobra") {
     weaponAmmoMap[selectedWeaponId] = { ammo: player.ammo, reserve: player.reserve };
   }
   selectedWeaponId = nextWeaponId;
   const saved = weaponAmmoMap[nextWeaponId] || { ammo: WEAPON_STATS[nextWeaponId].mag, reserve: WEAPON_STATS[nextWeaponId].mag * 2 };
-  player.ammo = nextWeaponId === "melee_fists" ? 0 : saved.ammo;
+  player.ammo = (nextWeaponId === "melee_fists" || nextWeaponId === "melee_katana_cobra") ? 0 : saved.ammo;
   player.reserve = saved.reserve;
   player.reloading = false;
   player.reloadTimer = 0;
@@ -1108,7 +1194,7 @@ function fireWeapon() {
   if (mode !== "MATCH" || player.phase !== "GROUND" || player.reloading || player.matchEnded) return;
   const now = performance.now();
   const stats = WEAPON_STATS[selectedWeaponId] || WEAPON_STATS.ar_valkyrie;
-  const isMelee = selectedWeaponId === "melee_fists";
+  const isMelee = selectedWeaponId === "melee_fists" || selectedWeaponId === "melee_katana_cobra";
   if (now - player.lastShotAt < stats.rateMs) return;
   if (!isMelee && player.ammo <= 0) {
     startReload();
@@ -1121,10 +1207,10 @@ function fireWeapon() {
     player.ammo--;
   }
   player.recoil = Math.min(1.0, player.recoil + (isMelee ? 0.35 : 0.65));
-  player.camShake = Math.min(0.14, player.camShake + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sniper_apex" ? 0.09 : (isMelee ? 0.02 : 0.025)));
+  player.camShake = Math.min(0.14, player.camShake + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887" || selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube" ? 0.09 : (isMelee ? 0.02 : 0.025)));
   player.firedSinceSync = true;
   if (!isMelee) {
-    player.pitch = Math.min(0.72, player.pitch + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sniper_apex" ? 0.024 : 0.0075));
+    player.pitch = Math.min(0.72, player.pitch + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887" || selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube" ? 0.024 : 0.0075));
   }
 
   soundEngine.playShot(selectedWeaponId, 1.0);
@@ -1145,7 +1231,7 @@ function fireWeapon() {
   const muzzleWorld = new THREE.Vector3();
   matchRig.muzzle.getWorldPosition(muzzleWorld);
   if (!isMelee) {
-    spawnMuzzleSmoke(muzzleWorld, raycaster.ray.direction, selectedWeaponId === "sg_titan" ? 4 : 2, selectedWeaponId === "sniper_apex" ? 0.42 : 0.32);
+    spawnMuzzleSmoke(muzzleWorld, raycaster.ray.direction, (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887") ? 4 : 2, (selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube") ? 0.42 : 0.32);
   }
 
   const maxRange = stats.range || 195;
@@ -1600,7 +1686,7 @@ function applyLootItem(l) {
     const st = WEAPON_STATS[wId];
     if (wId === "pistol_viper") {
       player.weaponSlots.pistol = wId;
-    } else if (wId === "sg_titan") {
+    } else if (wId === "sg_titan" || wId === "sg_m1887" || wId === "melee_katana_cobra") {
       if (!player.weaponSlots.secondary) player.weaponSlots.secondary = wId;
       else player.weaponSlots.primary = wId;
     } else {
@@ -2396,7 +2482,9 @@ function animate(now) {
     player.camHeightCur = THREE.MathUtils.lerp(player.camHeightCur, targetCamHeight, Math.min(1, dt * 11));
     player.camDrop = THREE.MathUtils.lerp(player.camDrop, 0, Math.min(1, dt * 10));
 
-    const targetFov = player.aiming ? (selectedWeaponId === "sniper_apex" ? 22 : 38) : (running ? 65 : 58);
+    const isSniper = selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube";
+    const isDmr = selectedWeaponId === "dmr_solaris" || selectedWeaponId === "dmr_woodpecker";
+    const targetFov = player.aiming ? (isSniper ? 22 : (isDmr ? 30 : 38)) : (running ? 65 : 58);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.16);
     camera.updateProjectionMatrix();
 
@@ -2525,10 +2613,18 @@ function animate(now) {
 
     g.mesh.position.set(g.x, g.y, g.z);
     g.mesh.rotation.x += dt * 8;
-    g.mesh.material.emissiveIntensity = Math.sin(t * 24) > 0 ? 1.8 : 0.25;
+    if (g.mesh.userData && g.mesh.userData.isGlbGrenade) {
+      if (g.pulseMat) g.pulseMat.opacity = Math.sin(t * 24) > 0 ? 0.95 : 0.15;
+    } else if (g.mesh.material && g.mesh.material.emissiveIntensity !== undefined) {
+      g.mesh.material.emissiveIntensity = Math.sin(t * 24) > 0 ? 1.8 : 0.25;
+    }
     if (g.fuse <= 0) {
       matchWorld.scene.remove(g.mesh);
-      if (g.mesh.material) g.mesh.material.dispose();
+      if (g.pulseMat) {
+        try { g.pulseMat.dispose(); } catch (_) {}
+      } else if (g.mesh.material) {
+        try { g.mesh.material.dispose(); } catch (_) {}
+      }
       grenades.splice(i, 1);
       explodeAt(g.x, g.y, g.z);
     }
@@ -2681,7 +2777,7 @@ function captureLobbyThumb(key, kind, explicitModelId = "") {
       const isGloo = kind === "GLOO" || activeId.startsWith("gloo_wall_");
       const isCar = activeId === "opala_coupe";
       const isPet = activeId === "chicken_pet";
-      const isGunGlb = activeId === "awm_cube" || activeId === "p90_cat_attacc" || activeId === "mac10_cat_attacc" || activeId === "tactical_rifle";
+      const isGunGlb = activeId === "awm_cube" || activeId === "p90_cat_attacc" || activeId === "mac10_cat_attacc" || activeId === "tactical_rifle" || activeId === "woodpecker" || activeId === "m1887" || activeId === "stoner_lmg" || activeId === "sci_fi_gun" || activeId === "qbz95" || activeId === "kar98k" || activeId === "gun_mk20" || activeId === "katana_cobra";
       thumbCam.fov = isCar ? 38 : (isPet ? 36 : (isGunGlb ? 35 : 38));
       thumbCam.updateProjectionMatrix();
       if (isGloo) {
@@ -2877,7 +2973,7 @@ window.LBR = {
     vaultPreviewModelId = p.modelId || "";
     const showChute = vaultPreviewType === "PARACHUTE";
     if (typeof lobbyRig.setChutePreview === "function") {
-      lobbyRig.setChutePreview(showChute, p.chuteHex || null, p.chuteAccentHex || null);
+      lobbyRig.setChutePreview(showChute, p.chuteHex || null, p.chuteAccentHex || null, p.chuteId || "");
     }
     if (vaultPreviewType === "WEAPON") {
       if (typeof lobbyWorld.setShowcaseWeapon === "function") {
@@ -2916,7 +3012,7 @@ window.LBR = {
         lobbyRig.setFashionStyle(savedVaultLoadout);
       }
       if (typeof lobbyRig.playEmote === "function") {
-        lobbyRig.playEmote(p.emoteId || "emote_wave", 4.5);
+        lobbyRig.playEmote(p.emoteId || "emote_aura", 4.5);
       }
       lobbyYaw = 0.12;
     } else if (vaultPreviewType === "PARACHUTE") {
@@ -2950,7 +3046,16 @@ window.LBR = {
   },
   playEmote(emoteId) {
     if (lobbyRig && typeof lobbyRig.playEmote === "function") {
-      lobbyRig.playEmote(emoteId || "emote_wave", 4.2);
+      lobbyRig.playEmote(emoteId || "emote_aura", 4.2);
+    }
+  },
+  playMatchEmote(emoteId) {
+    if (matchRig && player.phase === "GROUND" && typeof matchRig.playEmote === "function") {
+      player.sprintLocked = false;
+      player.aiming = false;
+      player.crouching = false;
+      player.proning = false;
+      matchRig.playEmote(emoteId || "emote_aura", 4.2);
     }
   },
   setFashionStyle(json) {

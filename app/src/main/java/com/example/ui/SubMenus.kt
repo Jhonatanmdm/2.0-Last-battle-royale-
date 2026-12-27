@@ -97,7 +97,7 @@ private fun RightSideDrawerFrame(
     subtitle: String,
     onClose: () -> Unit,
     widthDp: Int = 340,
-    bgResId: Int = R.drawable.img_lobby_bg,
+    bgResId: Int = R.drawable.img_entry_keyart,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -181,7 +181,7 @@ fun ShopPanel(
     onBuyOrEquip: (ShopItemDef) -> Unit,
     onClose: () -> Unit
 ) {
-    RightSideDrawerFrame("LOJA TÁTICA", "Visuais de arma originais", onClose, 360, bgResId = R.drawable.img_loading_hero) {
+    RightSideDrawerFrame("LOJA TÁTICA", "Visuais de arma originais", onClose, 360, bgResId = R.drawable.img_entry_keyart) {
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp)
@@ -267,7 +267,7 @@ fun CharactersPanel(
     onGoShop: () -> Unit,
     onClose: () -> Unit
 ) {
-    RightSideDrawerFrame("PERSONAGENS (${GameCatalog.characters.size})", "Toque para trocar no pedestal 3D", onClose, bgResId = R.drawable.img_loading_hero) {
+    RightSideDrawerFrame("PERSONAGENS (${GameCatalog.characters.size})", "Toque para trocar no pedestal 3D", onClose, bgResId = R.drawable.img_entry_keyart) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(GameCatalog.characters, key = { it.id }) { ch ->
                 val equipped = ch.id == GameCatalog.characterById(profile.selectedCharacterId).id

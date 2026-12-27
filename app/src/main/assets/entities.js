@@ -10,6 +10,8 @@ const WEAPON_SOCKETS = {
   chisel_dream_beta: { x: 0.25, y: 1.06, z: 0.26, adsX: 0.17, adsY: 1.24, adsZ: 0.34, scale: 0.96 },
   bonebruiser: { x: 0.29, y: 1.04, z: 0.28, adsX: 0.20, adsY: 1.20, adsZ: 0.36, scale: 0.98 },
   defiers_anthem: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
+  futuristic_soldier: { x: 0.25, y: 1.05, z: 0.26, adsX: 0.17, adsY: 1.22, adsZ: 0.34, scale: 0.96 },
+  splatterella: { x: 0.23, y: 1.04, z: 0.25, adsX: 0.15, adsY: 1.22, adsZ: 0.33, scale: 0.94 },
   steve_aegis: { x: 0.24, y: 1.08, z: 0.28, adsX: 0.16, adsY: 1.26, adsZ: 0.36, scale: 0.94 },
 };
 
@@ -209,6 +211,10 @@ export const CUSTOM_BACKPACK_IDS = [
   "pack_katana_shield",
   "pack_crystal_core",
   "pack_solar_drone",
+];
+
+export const GLB_BACKPACK_IDS = [
+  "pack_electrify_bunny",
 ];
 
 /**
@@ -454,6 +460,51 @@ export function loadBackpackTemplate(isSoftwareGl = false) {
   return backpackPromise.then((g) => (g ? g.clone(true) : null));
 }
 
+let bunnyBackpackPromise = null;
+export function loadElectrifyBunnyBackpackTemplate(isSoftwareGl = false) {
+  if (bunnyBackpackPromise) return bunnyBackpackPromise.then((g) => (g ? g.clone(true) : null));
+  const maxTexDim = isSoftwareGl ? 256 : 512;
+  bunnyBackpackPromise = new Promise((resolve) => {
+    loadClampedGlbModel("./models/electrify_bunny_free_fire_backpack.glb", {
+      maxTexDim,
+      castShadow: !isSoftwareGl,
+      receiveShadow: true,
+      frustumCulled: false,
+      doubleSide: true,
+      disableLights: true,
+      cacheKey: "electrify_bunny_raw_" + maxTexDim,
+    }).then((raw) => {
+      if (!raw || raw.children.length === 0) {
+        resolve(null);
+        return;
+      }
+      try {
+        raw.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(raw);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const targetH = 0.48;
+        const scale = Number.isFinite(size.y) && size.y > 0.01 ? targetH / size.y : 1.0;
+        raw.scale.setScalar(scale);
+        raw.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(raw);
+        const sc = new THREE.Vector3();
+        sb.getCenter(sc);
+        // Seat the front/inner spine face flush at z=0 so it hugs every character's back
+        raw.position.set(-sc.x, -sc.y, -sb.max.z);
+        const holder = new THREE.Group();
+        holder.name = "electrify_bunny_backpack_normalized";
+        holder.add(raw);
+        resolve(holder);
+      } catch (err) {
+        reportGlbError("Erro ao preparar electrify_bunny_free_fire_backpack.glb: " + ((err && err.message) || err));
+        resolve(null);
+      }
+    });
+  });
+  return bunnyBackpackPromise.then((g) => (g ? g.clone(true) : null));
+}
+
 // NOTE: j.b_chimpanski.glb is NOT present in assets/models/.
 // We gracefully resolve loadChimpanskiTemplate to null without emitting a broken 404/error banner,
 // and normalizeCharId() maps legacy "chimpanski" profiles to the real bundled chisel_dream.glb character.
@@ -584,6 +635,120 @@ function loadRamAirParachuteTemplate() {
   });
   return _ramChutePromise.then((g) => (g ? g.clone(true) : null));
 }
+
+let _simpleChutePromise = null;
+export function loadSimpleParachuteTemplate() {
+  if (_simpleChutePromise) return _simpleChutePromise.then((g) => (g ? g.clone(true) : null));
+  _simpleChutePromise = loadClampedGlbModel("./models/parachute_simple.glb", {
+    maxTexDim: globalSoftwareGl ? 128 : 256,
+    castShadow: false,
+    receiveShadow: true,
+    frustumCulled: false,
+    doubleSide: true,
+    cacheKey: "parachute_simple_" + (globalSoftwareGl ? 128 : 256),
+  }).then((raw) => {
+    if (!raw || raw.children.length === 0) return null;
+    try {
+      raw.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(raw);
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      b.getSize(sz);
+      b.getCenter(ctr);
+      const sc = 4.2 / Math.max(sz.x, sz.z, 0.01);
+      raw.scale.setScalar(sc);
+      raw.position.set(-ctr.x * sc, -b.min.y * sc - 0.04, -ctr.z * sc);
+      const wrap = new THREE.Group();
+      wrap.add(raw);
+      return wrap;
+    } catch (_) {
+      return null;
+    }
+  });
+  return _simpleChutePromise.then((g) => (g ? g.clone(true) : null));
+}
+
+const _animatedGlbCache = new Map();
+function loadAnimatedGlbAsset(path, opts = {}) {
+  const maxTexDim = opts.maxTexDim || (globalSoftwareGl ? 128 : 256);
+  const targetHeight = opts.targetHeight || 1.76;
+  const cacheKey = `${path}@anim@${maxTexDim}`;
+  if (_animatedGlbCache.has(cacheKey)) {
+    return _animatedGlbCache.get(cacheKey);
+  }
+  const p = new Promise((resolve) => {
+    gltfLoader.load(
+      path,
+      (gltf) => {
+        try {
+          const root = gltf.scene;
+          const seenImages = new Map();
+          root.traverse((child) => {
+            if (child.isLight) {
+              child.intensity = 0;
+              child.visible = false;
+              return;
+            }
+            if (!child.isMesh) return;
+            child.castShadow = !globalSoftwareGl && !!opts.castShadow;
+            child.receiveShadow = true;
+            child.frustumCulled = false;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              if (!mat) return;
+              TEXTURE_SLOTS.forEach((slot) => {
+                if (mat[slot]) clampTextureInPlace(mat[slot], maxTexDim, seenImages);
+              });
+              mat.side = THREE.DoubleSide;
+              mat.needsUpdate = true;
+            });
+          });
+          root.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(root);
+          const sz = new THREE.Vector3();
+          const ctr = new THREE.Vector3();
+          b.getSize(sz);
+          b.getCenter(ctr);
+          const sc = Number.isFinite(sz.y) && sz.y > 0.01 ? targetHeight / sz.y : 1.0;
+          root.scale.setScalar(sc);
+          root.updateMatrixWorld(true);
+          const sb = new THREE.Box3().setFromObject(root);
+          const sctr = new THREE.Vector3();
+          sb.getCenter(sctr);
+          root.position.set(-sctr.x, Number.isFinite(sb.min.y) ? -sb.min.y : 0, -sctr.z);
+          resolve({ scene: root, animations: gltf.animations || [] });
+        } catch (err) {
+          reportGlbError(`Erro ao carregar animado ${path}: ${(err && err.message) || err}`);
+          resolve(null);
+        }
+      },
+      undefined,
+      (err) => {
+        reportGlbError(`Falha ao carregar ${path}: ${(err && err.message) || err}`);
+        resolve(null);
+      }
+    );
+  });
+  _animatedGlbCache.set(cacheKey, p);
+  return p;
+}
+
+function loadFuturisticSoldierAsset() {
+  return loadAnimatedGlbAsset("./models/futuristic_soldier_lowpoly.glb", {
+    targetHeight: 1.76,
+    maxTexDim: globalSoftwareGl ? 128 : 256,
+    castShadow: true,
+  });
+}
+
+function loadSplatterellaAsset() {
+  return loadAnimatedGlbAsset("./models/fortnite_splatterella_with_criss_cross_emote.glb", {
+    targetHeight: 1.74,
+    maxTexDim: globalSoftwareGl ? 128 : 256,
+    castShadow: true,
+  });
+}
+
 
 export const CAR_SKIN_CONFIGS = {
   car_default: {
@@ -1330,6 +1495,8 @@ export const CHARACTER_PALETTES = {
   kaelen:            { primary: 0x1e293b, accent: 0x22d3ee, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
   bonebruiser:       { primary: 0x2b1414, accent: 0xf97316, armor: 0x451a1a, visor: 0xef4444, skin: 0xd4a373 },
   defiers_anthem:    { primary: 0x1e1b4b, accent: 0xa855f7, armor: 0x312e81, visor: 0x22d3ee, skin: 0xd4a373 },
+  futuristic_soldier:{ primary: 0x0f172a, accent: 0x38bdf8, armor: 0x1e293b, visor: 0x22d3ee, skin: 0xd4a373 },
+  splatterella:      { primary: 0x2e1065, accent: 0xec4899, armor: 0x4c1d95, visor: 0xfacc15, skin: 0xe8be9e },
   steve_aegis:       { primary: 0x1e293b, accent: 0xf59e0b, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
 };
 
@@ -1339,6 +1506,8 @@ const PACK_ANCHORS = {
   chisel_dream_beta: { x: 0.0, y: 1.22, z: -0.15, scale: 0.90 },
   bonebruiser:       { x: 0.0, y: 1.22, z: -0.12, scale: 0.95 },
   defiers_anthem:    { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
+  futuristic_soldier:{ x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
+  splatterella:      { x: 0.0, y: 1.18, z: -0.12, scale: 0.86 },
   steve_aegis:       { x: 0.0, y: 1.24, z: -0.14, scale: 0.90 },
   kaelen:            { x: 0.0, y: 0.36, z: -0.12, scale: 0.88 },
 };
@@ -1349,6 +1518,8 @@ const CHUTE_ANCHORS = {
   chisel_dream_beta: { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.34, strapZ: 0.05 },
   bonebruiser:       { y: 1.40, z: -0.09, halfWidth: 0.21,  strapH: 0.38, strapZ: 0.06 },
   defiers_anthem:    { y: 1.37, z: -0.07, halfWidth: 0.165, strapH: 0.34, strapZ: 0.04 },
+  futuristic_soldier:{ y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
+  splatterella:      { y: 1.34, z: -0.07, halfWidth: 0.155, strapH: 0.32, strapZ: 0.04 },
   steve_aegis:       { y: 1.39, z: -0.08, halfWidth: 0.18,  strapH: 0.35, strapZ: 0.05 },
   kaelen:            { y: 1.36, z: -0.08, halfWidth: 0.17,  strapH: 0.34, strapZ: 0.05 },
 };
@@ -1382,6 +1553,8 @@ function normalizeCharId(raw) {
   if (raw === "bonebruiser") return "bonebruiser";
   if (raw === "defiers_anthem") return "defiers_anthem";
   if (raw === "chisel_dream_beta") return "chisel_dream_beta";
+  if (raw === "futuristic_soldier") return "futuristic_soldier";
+  if (raw === "splatterella") return "splatterella";
   if (raw === "chisel_dream" || raw === "chimpanski") return "chisel_dream";
   // Removed placeholder characters (kaelen, steve_aegis) fall back to real GLB hero
   return "defiers_anthem";
@@ -1582,6 +1755,160 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   const chiselBetaSlot = createBundleSlot("chisel_dream_beta", CHARACTER_PALETTES.chisel_dream_beta.accent, loadChiselDreamBetaTemplate);
   const boneSlot = createBundleSlot("bonebruiser", CHARACTER_PALETTES.bonebruiser.accent, loadBonebruiserTemplate);
   const defierSlot = createBundleSlot("defiers_anthem", CHARACTER_PALETTES.defiers_anthem.accent, loadDefiersAnthemTemplate);
+  const soldierSlot = createBundleSlot("futuristic_soldier", CHARACTER_PALETTES.futuristic_soldier.accent, () => Promise.resolve(null));
+  soldierSlot.mixer = null;
+  soldierSlot.actions = {};
+  soldierSlot.activeActionName = "";
+  soldierSlot.ensureLoaded = function ensureSoldierLoaded() {
+    if (soldierSlot.loaded || soldierSlot.loading) return;
+    soldierSlot.loading = true;
+    loadFuturisticSoldierAsset().then((data) => {
+      if (!data || !data.scene) return;
+      const cloned = cloneSkinnedRoot(data.scene);
+      soldierSlot.group.remove(soldierSlot.ring);
+      soldierSlot.torsoPivot.add(cloned);
+      if (data.animations && data.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(cloned);
+        data.animations.forEach((clip) => {
+          soldierSlot.actions[clip.name] = mixer.clipAction(clip);
+        });
+        const idleClip = soldierSlot.actions.Idle || soldierSlot.actions.Rifle_stand || Object.values(soldierSlot.actions)[0];
+        if (idleClip) {
+          idleClip.play();
+          soldierSlot.activeActionName = idleClip.getClip().name;
+        }
+        soldierSlot.mixer = mixer;
+      }
+      soldierSlot.loaded = true;
+    });
+  };
+  const splatterSlot = createBundleSlot("splatterella", CHARACTER_PALETTES.splatterella.accent, () => Promise.resolve(null));
+  splatterSlot.mixer = null;
+  splatterSlot.mainAction = null;
+  splatterSlot.ensureLoaded = function ensureSplatterLoaded() {
+    if (splatterSlot.loaded || splatterSlot.loading) return;
+    splatterSlot.loading = true;
+    loadSplatterellaAsset().then((data) => {
+      if (!data || !data.scene) return;
+      const cloned = cloneSkinnedRoot(data.scene);
+      splatterSlot.group.remove(splatterSlot.ring);
+      splatterSlot.torsoPivot.add(cloned);
+      if (data.animations && data.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(cloned);
+        const action = mixer.clipAction(data.animations[0]);
+        action.play();
+        splatterSlot.mixer = mixer;
+        splatterSlot.mainAction = action;
+      }
+      splatterSlot.loaded = true;
+    });
+  };
+  // Universal Emote FX aura rig (always animates around the player's OWN equipped character — NO skin swap!)
+  const EMOTE_FX_PALETTES = {
+    emote_aura:          { primary: 0x22d3ee, secondary: 0x38bdf8, speed: 3.4, mode: "aura" },
+    emote_boss_energy:   { primary: 0xf59e0b, secondary: 0xfacc15, speed: 2.8, mode: "boss" },
+    emote_funk_carnival: { primary: 0xfacc15, secondary: 0xec4899, speed: 6.2, mode: "funk" },
+    emote_panther_move:  { primary: 0xa855f7, secondary: 0xe879f9, speed: 4.5, mode: "panther" },
+    emote_criss_cross:   { primary: 0x38bdf8, secondary: 0xf43f5e, speed: 5.4, mode: "crisscross" },
+  };
+  const emoteFxGroup = new THREE.Group();
+  emoteFxGroup.visible = false;
+  root.add(emoteFxGroup);
+
+  const emRingMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+  const emGroundRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.84, 32), emRingMat);
+  emGroundRing.rotation.x = -Math.PI * 0.5;
+  emGroundRing.position.y = 0.04;
+  emoteFxGroup.add(emGroundRing);
+
+  const emHaloMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+  const emHaloRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.028, 8, 28), emHaloMat);
+  emHaloRing.rotation.x = Math.PI * 0.5;
+  emHaloRing.position.y = 0.8;
+  emoteFxGroup.add(emHaloRing);
+
+  const emPillarMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+  const emPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.72, 2.25, 20, 1, true), emPillarMat);
+  emPillar.position.y = 1.12;
+  emoteFxGroup.add(emPillar);
+
+  const emOrbs = [];
+  const emOrbGeo = new THREE.SphereGeometry(0.068, 8, 8);
+  for (let i = 0; i < 4; i++) {
+    const om = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x22d3ee : 0x38bdf8, transparent: true, opacity: 0.9, depthWrite: false });
+    const orb = new THREE.Mesh(emOrbGeo, om);
+    emoteFxGroup.add(orb);
+    emOrbs.push({ mesh: orb, mat: om, angleOffset: (i * Math.PI) * 0.5 });
+  }
+
+  function updateEmoteFx(emoteId, elapsedSec) {
+    const pal = EMOTE_FX_PALETTES[emoteId];
+    if (!pal) {
+      emoteFxGroup.visible = false;
+      return;
+    }
+    emoteFxGroup.visible = true;
+    emRingMat.color.setHex(pal.primary);
+    emHaloMat.color.setHex(pal.secondary);
+    emPillarMat.color.setHex(pal.primary);
+    const phase = elapsedSec * pal.speed;
+    if (pal.mode === "aura") {
+      const pulse = 1.0 + Math.sin(phase * 1.4) * 0.14;
+      emGroundRing.scale.set(pulse, pulse, 1);
+      emRingMat.opacity = 0.65 + Math.sin(phase * 1.8) * 0.2;
+      const lift = ((elapsedSec * 0.85) % 1.0) * 1.95 + 0.15;
+      emHaloRing.position.y = lift;
+      emHaloRing.scale.setScalar(0.92 + Math.sin(phase) * 0.14);
+      emPillarMat.opacity = 0.16 + Math.sin(phase * 1.2) * 0.06;
+    } else if (pal.mode === "boss") {
+      const wave = (elapsedSec * 1.15) % 1.0;
+      const sc = 0.85 + wave * 1.35;
+      emGroundRing.scale.set(sc, sc, 1);
+      emRingMat.opacity = (1.0 - wave) * 0.88;
+      emHaloRing.position.y = 0.45 + Math.sin(phase * 1.2) * 0.25 + 0.6;
+      emHaloRing.scale.setScalar(1.0 + Math.sin(phase * 1.8) * 0.18);
+      emPillarMat.opacity = 0.18;
+    } else if (pal.mode === "funk") {
+      const beat = Math.abs(Math.sin(phase));
+      emGroundRing.scale.set(0.9 + beat * 0.42, 0.9 + beat * 0.42, 1);
+      emRingMat.opacity = 0.55 + beat * 0.4;
+      emHaloRing.position.y = 0.3 + beat * 1.5;
+      emHaloRing.scale.setScalar(0.85 + beat * 0.35);
+      emPillarMat.opacity = 0.10 + beat * 0.14;
+      if (Math.floor(phase / Math.PI) % 2 === 1) {
+        emRingMat.color.setHex(pal.secondary);
+        emHaloMat.color.setHex(pal.primary);
+      }
+    } else if (pal.mode === "panther") {
+      const prow = Math.sin(phase * 0.9);
+      emGroundRing.scale.set(1.05 + Math.abs(prow) * 0.22, 1.05 + Math.abs(prow) * 0.22, 1);
+      emRingMat.opacity = 0.72;
+      emHaloRing.position.y = 0.75 + prow * 0.55;
+      emHaloRing.rotation.x = Math.PI * 0.5 + prow * 0.32;
+      emHaloRing.scale.setScalar(0.95);
+      emPillarMat.opacity = 0.13;
+    } else {
+      const hop = Math.abs(Math.sin(phase));
+      emGroundRing.scale.set(0.92 + hop * 0.34, 0.92 + hop * 0.34, 1);
+      emRingMat.opacity = 0.68;
+      emHaloRing.position.y = 0.4 + ((elapsedSec * 1.3) % 1.0) * 1.55;
+      emHaloRing.rotation.x = Math.PI * 0.5;
+      emHaloRing.scale.setScalar(0.95 + hop * 0.18);
+      emPillarMat.opacity = 0.12 + hop * 0.08;
+    }
+    emOrbs.forEach((o, i) => {
+      o.mat.color.setHex(i % 2 === 0 ? pal.primary : pal.secondary);
+      const ang = phase * 0.85 + o.angleOffset;
+      const rad = 0.78 + Math.sin(phase + i) * 0.14;
+      o.mesh.position.set(
+        Math.cos(ang) * rad,
+        0.5 + ((elapsedSec * 0.9 + i * 0.25) % 1.0) * 1.55,
+        Math.sin(ang) * rad
+      );
+      const os = 0.8 + Math.sin(phase * 2 + i) * 0.3;
+      o.mesh.scale.setScalar(os);
+    });
+  }
   const steveSlot = createBundleSlot("steve_aegis", CHARACTER_PALETTES.steve_aegis.accent, () => Promise.resolve(null));
   steveSlot.bones = null;
   steveSlot.ensureLoaded = function ensureSteveLoaded() {
@@ -1600,6 +1927,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   if (currentCharId === "chisel_dream_beta") chiselBetaSlot.ensureLoaded();
   if (currentCharId === "bonebruiser") boneSlot.ensureLoaded();
   if (currentCharId === "defiers_anthem") defierSlot.ensureLoaded();
+  if (currentCharId === "futuristic_soldier") soldierSlot.ensureLoaded();
+  if (currentCharId === "splatterella") splatterSlot.ensureLoaded();
   if (currentCharId === "steve_aegis") steveSlot.ensureLoaded();
 
   // ---- Procedural Articulated Group (Kaelen — Sleek Athletic Free Fire ~1.76m Proportions) ----
@@ -1949,13 +2278,30 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
 
   // Seamlessly upgrade procedural parachute canopy to real 3D ram-air parachute from GitHub
   // while keeping the shoulder harness straps & carabiner rings visible on the character!
+  let simpleChuteMesh = null;
+  let currentChuteModel = "ram_air";
   loadRamAirParachuteTemplate().then((ramMesh) => {
     if (!ramMesh) return;
     ramChuteMesh = ramMesh;
     if (pendingChutePrimary) tintRamChute(ramChuteMesh, pendingChutePrimary);
     canopyGroup.visible = false;
+    ramMesh.visible = currentChuteModel !== "simple";
     chute.add(ramMesh);
   });
+  function ensureSimpleChuteLoaded() {
+    if (simpleChuteMesh) {
+      simpleChuteMesh.visible = currentChuteModel === "simple";
+      return;
+    }
+    loadSimpleParachuteTemplate().then((scMesh) => {
+      if (!scMesh) return;
+      simpleChuteMesh = scMesh;
+      if (pendingChutePrimary) tintRamChute(simpleChuteMesh, pendingChutePrimary);
+      canopyGroup.visible = false;
+      simpleChuteMesh.visible = currentChuteModel === "simple";
+      chute.add(scMesh);
+    });
+  }
 
   // Free Fire-style secondary spring physics state
   const phys = {
@@ -1984,7 +2330,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   let proneBlend = 0;
   let chutePreviewActive = false;
   let activeEmoteId = "";
-  let emoteEndTime = 0;
+  let emoteStartMs = 0;
+  let emoteEndMs = 0;
   let customChuteColorSet = false;
 
   // Optional glowing accent halo on back mount for Vault backpack skin differentiation
@@ -1995,11 +2342,14 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   proceduralPackMount.add(packAura);
 
   function syncActiveVisibility() {
+    // Always keep the player's OWN equipped character visible — emotes animate this character directly!
     const isChisel = currentCharId === "chisel_dream";
     const isChiselBeta = currentCharId === "chisel_dream_beta";
     const isKaelen = currentCharId === "kaelen";
     const isBone = currentCharId === "bonebruiser";
     const isDefier = currentCharId === "defiers_anthem";
+    const isSoldier = currentCharId === "futuristic_soldier";
+    const isSplatter = currentCharId === "splatterella";
     const isSteve = currentCharId === "steve_aegis";
     customGroup.visible = false;
     proceduralGroup.visible = isKaelen;
@@ -2007,13 +2357,17 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     chiselBetaSlot.group.visible = isChiselBeta;
     boneSlot.group.visible = isBone;
     defierSlot.group.visible = isDefier;
+    soldierSlot.group.visible = isSoldier;
+    splatterSlot.group.visible = isSplatter;
     steveSlot.group.visible = isSteve;
     if (isChisel) chiselSlot.ensureLoaded();
     if (isChiselBeta) chiselBetaSlot.ensureLoaded();
     if (isBone) boneSlot.ensureLoaded();
     if (isDefier) defierSlot.ensureLoaded();
+    if (isSoldier) soldierSlot.ensureLoaded();
+    if (isSplatter) splatterSlot.ensureLoaded();
     if (isSteve) steveSlot.ensureLoaded();
-    rig.muzzle = isChisel ? chiselSlot.muzzle : (isChiselBeta ? chiselBetaSlot.muzzle : (isBone ? boneSlot.muzzle : (isDefier ? defierSlot.muzzle : (isSteve ? steveSlot.muzzle : muzzle))));
+    rig.muzzle = isChisel ? chiselSlot.muzzle : (isChiselBeta ? chiselBetaSlot.muzzle : (isBone ? boneSlot.muzzle : (isDefier ? defierSlot.muzzle : (isSoldier ? soldierSlot.muzzle : (isSplatter ? splatterSlot.muzzle : (isSteve ? steveSlot.muzzle : muzzle))))));
     applyChuteFit(currentCharId);
     if (!customChuteColorSet) {
       const p = CHARACTER_PALETTES[currentCharId] || CHARACTER_PALETTES.defiers_anthem;
@@ -2038,7 +2392,11 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     skinId,
     isChimpanskiLoaded: () => false,
     claimChimpanski() {},
-    updateAnim(_dt = 0.016) {},
+    updateAnim(dt = 0.016) {
+      const d = Math.min(0.05, Math.max(0.001, dt || 0.016));
+      if (soldierSlot.mixer && currentCharId === "futuristic_soldier") soldierSlot.mixer.update(d);
+      if (splatterSlot.mixer && currentCharId === "splatterella") splatterSlot.mixer.update(d);
+    },
     setCharacter(nextCharId) {
       const normalized = normalizeCharId(nextCharId);
       const changed = normalized !== currentCharId;
@@ -2083,6 +2441,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       currentBackpackId = id;
       const isNone = id === "vault_pack_none";
       const isCustom = CUSTOM_BACKPACK_IDS.includes(id);
+      const isGlbCustom = GLB_BACKPACK_IDS.includes(id);
+      const isAnyCustom = isCustom || isGlbCustom;
       rig.setBackpackVisible(!isNone);
 
       const syncMount = (mount, scale) => {
@@ -2095,9 +2455,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         // Toggle default GLB & fallback packs
         mount.children.forEach((child) => {
           if (child.userData && child.userData.isDefaultPack) {
-            child.visible = !isCustom && !isNone;
+            child.visible = !isAnyCustom && !isNone;
           } else if (child === fallbackPack) {
-            child.visible = !isCustom && !isNone && !defaultPackLoaded;
+            child.visible = !isAnyCustom && !isNone && !defaultPackLoaded;
           }
         });
         if (isCustom) {
@@ -2116,21 +2476,61 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       syncMount(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
       proceduralPackMount.position.set(PACK_ANCHORS.kaelen.x, PACK_ANCHORS.kaelen.y, PACK_ANCHORS.kaelen.z);
 
+      if (isGlbCustom) {
+        const reqId = id;
+        loadElectrifyBunnyBackpackTemplate(isSoftwareGl).then((tpl) => {
+          if (!tpl || currentBackpackId !== reqId) return;
+          const attachGlb = (mount, scale) => {
+            for (let i = mount.children.length - 1; i >= 0; i--) {
+              if (mount.children[i].userData && mount.children[i].userData.isCustomPack) {
+                mount.remove(mount.children[i]);
+              }
+            }
+            const clone = tpl.clone(true);
+            clone.userData.isCustomPack = true;
+            const s = (scale || 0.9) * 1.12;
+            clone.scale.set(s, s, s);
+            mount.add(clone);
+          };
+          attachGlb(chiselSlot.packMount, chiselSlot.packAnchor.scale);
+          attachGlb(chiselBetaSlot.packMount, chiselBetaSlot.packAnchor.scale);
+          attachGlb(boneSlot.packMount, boneSlot.packAnchor.scale);
+          attachGlb(defierSlot.packMount, defierSlot.packAnchor.scale);
+          attachGlb(soldierSlot.packMount, soldierSlot.packAnchor.scale);
+          attachGlb(splatterSlot.packMount, splatterSlot.packAnchor.scale);
+          attachGlb(steveSlot.packMount, steveSlot.packAnchor.scale);
+          attachGlb(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
+        });
+      }
+
       if (id === "vault_pack_cyber") {
         packAuraMat.color.set("#22d3ee");
         packAura.visible = true;
       } else if (id === "vault_pack_gold") {
         packAuraMat.color.set("#facc15");
         packAura.visible = true;
-      } else if (!isCustom) {
+      } else if (!isAnyCustom) {
+        packAura.visible = false;
+      } else {
         packAura.visible = false;
       }
     },
-    setChuteStyle(primaryHex, accentHex) {
+    setChuteStyle(primaryHex, accentHex, chuteId = "") {
+      if (chuteId === "vault_chute_simple") {
+        currentChuteModel = "simple";
+        ensureSimpleChuteLoaded();
+        if (ramChuteMesh) ramChuteMesh.visible = false;
+        if (simpleChuteMesh) simpleChuteMesh.visible = true;
+      } else if (chuteId) {
+        currentChuteModel = "ram_air";
+        if (ramChuteMesh) ramChuteMesh.visible = true;
+        if (simpleChuteMesh) simpleChuteMesh.visible = false;
+      }
       if (primaryHex) {
         canopy.material.color.set(primaryHex);
         pendingChutePrimary = primaryHex;
         if (ramChuteMesh) tintRamChute(ramChuteMesh, primaryHex);
+        if (simpleChuteMesh) tintRamChute(simpleChuteMesh, primaryHex);
         customChuteColorSet = true;
       }
       if (accentHex) {
@@ -2138,13 +2538,13 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         canopyBand.material.emissive.set(accentHex);
       }
     },
-    setChutePreview(visible, primaryHex, accentHex) {
+    setChutePreview(visible, primaryHex, accentHex, chuteId = "") {
       chutePreviewActive = !!visible;
       if (visible) {
         chute.scale.set(1, 1, 1);
       }
-      if (primaryHex || accentHex) {
-        rig.setChuteStyle(primaryHex, accentHex);
+      if (primaryHex || accentHex || chuteId) {
+        rig.setChuteStyle(primaryHex, accentHex, chuteId);
       }
     },
     setChuteDeploy(deployFrac, tiltX = 0, tiltZ = 0) {
@@ -2163,9 +2563,20 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         THREE.MathUtils.clamp(tiltZ, -0.22, 0.22)
       );
     },
-    playEmote(emoteId, durationSec = 3.6) {
+    playEmote(emoteId, durationSec = 4.2) {
       activeEmoteId = emoteId || "";
-      emoteEndTime = activeEmoteId ? (performance.now() * 0.001 + durationSec) : 0;
+      const nowMs = performance.now();
+      emoteStartMs = nowMs;
+      emoteEndMs = activeEmoteId ? (nowMs + durationSec * 1000) : 0;
+      if (!activeEmoteId) {
+        emoteFxGroup.visible = false;
+      }
+      syncActiveVisibility();
+    },
+    stopEmote() {
+      activeEmoteId = "";
+      emoteEndMs = 0;
+      emoteFxGroup.visible = false;
     },
     setFashionStyle(opts = {}) {
       if (opts.hoodieHex) hoodieMat.color.set(opts.hoodieHex);
@@ -2211,8 +2622,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       } else if (opts.backpackAuraHex === null) {
         packAura.visible = false;
       }
-      if (opts.chuteHex || opts.chuteAccentHex) {
-        rig.setChuteStyle(opts.chuteHex, opts.chuteAccentHex);
+      if (opts.chuteHex || opts.chuteAccentHex || opts.chuteId) {
+        rig.setChuteStyle(opts.chuteHex, opts.chuteAccentHex, opts.chuteId || "");
       }
     },
     kickJump() {
@@ -2243,8 +2654,15 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       if (chutePreviewActive) {
         chute.rotation.set(0.08 + Math.sin(t * 1.4) * 0.04, Math.sin(t * 0.7) * 0.12, Math.cos(t * 1.2) * 0.04);
       }
-      const emActive = activeEmoteId && t < emoteEndTime;
-      if (!emActive) activeEmoteId = "";
+      const nowMs = performance.now();
+      const emActive = !!activeEmoteId && nowMs < emoteEndMs;
+      const emT = emActive ? Math.max(0, (nowMs - emoteStartMs) * 0.001) : 0;
+      if (!emActive) {
+        activeEmoteId = "";
+        emoteFxGroup.visible = false;
+      } else {
+        updateEmoteFx(activeEmoteId, emT);
+      }
 
       contactShadow.visible = true;
       contactShadow.scale.set(1.0, 1.0, 1.0);
@@ -2256,12 +2674,16 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       chiselBetaSlot.group.position.y = 0;
       boneSlot.group.position.y = 0;
       defierSlot.group.position.y = 0;
+      soldierSlot.group.position.y = 0;
+      splatterSlot.group.position.y = 0;
       steveSlot.group.position.y = 0;
       proceduralPackMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       chiselSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       chiselBetaSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       boneSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       defierSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
+      soldierSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
+      splatterSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       steveSlot.packMount.rotation.set(Math.sin(t * 2.0) * 0.02, 0, Math.sin(t * 1.1) * 0.015);
       animateCustomBackpack(proceduralPackMount, t);
 
@@ -2279,32 +2701,67 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         steveSlot.torsoPivot.rotation.set(0, Math.sin(t * 0.6) * 0.08, 0);
         const sb = steveSlot.bones;
         if (sb) {
-          // Relaxed athletic Battle Royale idle pose using real humanoid bones!
           setBoneCharEuler(sb.spine1, breath * 0.025, Math.sin(t * 0.72) * 0.06, Math.sin(t * 0.85) * 0.025);
           setBoneCharEuler(sb.spine2, breath * 0.02, Math.sin(t * 0.8) * 0.04, 0);
           setBoneCharEuler(sb.head, Math.sin(t * 1.3) * 0.04, Math.sin(t * 0.92) * 0.18, Math.sin(t * 0.65) * 0.03);
-          // Bring arms naturally down from T-pose into ready stance
-          if (emActive && activeEmoteId === "emote_wave") {
-            setBoneCharEuler(sb.upperArmR, -0.35, 0, -2.1 + Math.sin(t * 9.0) * 0.35);
-            setBoneCharEuler(sb.lowerArmR, 0, 0, Math.sin(t * 9.0) * 0.32);
-            setBoneCharEuler(sb.upperArmL, 0.08, 0, -1.25);
-            setBoneCharEuler(sb.lowerArmL, -0.18, 0, 0);
-          } else if (emActive && activeEmoteId === "emote_victory") {
-            steveSlot.torsoPivot.position.y = Math.abs(Math.sin(t * 6.5)) * 0.18;
-            setBoneCharEuler(sb.upperArmR, -0.25, 0, 0.85);
-            setBoneCharEuler(sb.upperArmL, -0.25, 0, -0.85);
-            setBoneCharEuler(sb.lowerArmR, -0.35, 0, 0);
-            setBoneCharEuler(sb.lowerArmL, -0.35, 0, 0);
-          } else if (emActive && activeEmoteId === "emote_dance") {
-            const beat = Math.sin(t * 8.0);
-            steveSlot.torsoPivot.position.y = Math.abs(beat) * 0.09;
-            setBoneCharEuler(sb.spine1, 0.06, beat * 0.25, beat * 0.10);
-            setBoneCharEuler(sb.upperArmR, -0.45 + beat * 0.55, 0, 1.15);
-            setBoneCharEuler(sb.upperArmL, -0.45 - beat * 0.55, 0, -1.15);
-            setBoneCharEuler(sb.thighL, beat * 0.22, 0, -0.06);
-            setBoneCharEuler(sb.thighR, -beat * 0.22, 0, 0.06);
-            setBoneCharEuler(sb.calfL, Math.max(0, -beat) * 0.28, 0, 0);
-            setBoneCharEuler(sb.calfR, Math.max(0, beat) * 0.28, 0, 0);
+          if (emActive && activeEmoteId === "emote_aura") {
+            const lift = 0.24 + Math.sin(emT * 3.8) * 0.07;
+            steveSlot.torsoPivot.position.y = lift;
+            setBoneCharEuler(sb.spine1, -0.14, Math.sin(emT * 2.4) * 0.12, 0);
+            setBoneCharEuler(sb.head, -0.22, Math.sin(emT * 1.8) * 0.14, 0);
+            setBoneCharEuler(sb.upperArmR, -0.35, 0, 0.72 + Math.sin(emT * 4.5) * 0.12);
+            setBoneCharEuler(sb.upperArmL, -0.35, 0, -0.72 - Math.sin(emT * 4.5) * 0.12);
+            setBoneCharEuler(sb.lowerArmR, -0.42, 0, 0);
+            setBoneCharEuler(sb.lowerArmL, -0.42, 0, 0);
+            setBoneCharEuler(sb.thighL, 0.22, 0, -0.14);
+            setBoneCharEuler(sb.thighR, -0.08, 0, 0.14);
+            setBoneCharEuler(sb.calfL, 0.45, 0, 0);
+            setBoneCharEuler(sb.calfR, 0.22, 0, 0);
+          } else if (emActive && activeEmoteId === "emote_boss_energy") {
+            const surge = Math.abs(Math.sin(emT * 4.2));
+            steveSlot.torsoPivot.position.y = surge * 0.08;
+            steveSlot.torsoPivot.rotation.set(-0.08, Math.sin(emT * 2.2) * 0.24, 0);
+            setBoneCharEuler(sb.spine1, -0.12, Math.sin(emT * 2.2) * 0.16, 0);
+            setBoneCharEuler(sb.upperArmR, -0.78, -0.25, 1.05);
+            setBoneCharEuler(sb.upperArmL, -0.78, 0.25, -1.05);
+            setBoneCharEuler(sb.lowerArmR, -1.05, 0, -0.25);
+            setBoneCharEuler(sb.lowerArmL, -1.05, 0, 0.25);
+            setBoneCharEuler(sb.thighL, 0.08, 0, -0.16);
+            setBoneCharEuler(sb.thighR, -0.08, 0, 0.16);
+          } else if (emActive && activeEmoteId === "emote_funk_carnival") {
+            const beat = Math.sin(emT * 9.5);
+            steveSlot.torsoPivot.position.set(Math.sin(emT * 4.75) * 0.08, Math.abs(beat) * 0.12, 0);
+            steveSlot.torsoPivot.rotation.set(0.06, beat * 0.36, beat * 0.11);
+            setBoneCharEuler(sb.spine1, 0.08, beat * 0.28, beat * 0.12);
+            setBoneCharEuler(sb.upperArmR, -0.85 + beat * 0.72, 0, 0.95);
+            setBoneCharEuler(sb.upperArmL, -0.85 - beat * 0.72, 0, -0.95);
+            setBoneCharEuler(sb.lowerArmR, -0.55, 0, 0);
+            setBoneCharEuler(sb.lowerArmL, -0.55, 0, 0);
+            setBoneCharEuler(sb.thighL, beat * 0.32, 0, -0.08);
+            setBoneCharEuler(sb.thighR, -beat * 0.32, 0, 0.08);
+            setBoneCharEuler(sb.calfL, Math.max(0, -beat) * 0.38, 0, 0);
+            setBoneCharEuler(sb.calfR, Math.max(0, beat) * 0.38, 0, 0);
+          } else if (emActive && activeEmoteId === "emote_panther_move") {
+            const sway = Math.sin(emT * 5.2);
+            steveSlot.torsoPivot.position.set(sway * 0.12, -0.10 + Math.abs(Math.cos(emT * 5.2)) * 0.06, 0);
+            steveSlot.torsoPivot.rotation.set(0.22, sway * 0.42, -sway * 0.14);
+            setBoneCharEuler(sb.spine1, 0.28, -sway * 0.22, 0);
+            setBoneCharEuler(sb.upperArmR, -0.95 + sway * 0.45, 0, 0.75);
+            setBoneCharEuler(sb.upperArmL, -0.95 - sway * 0.45, 0, -0.75);
+            setBoneCharEuler(sb.thighL, -0.35 + sway * 0.22, 0, -0.14);
+            setBoneCharEuler(sb.thighR, -0.35 - sway * 0.22, 0, 0.14);
+            setBoneCharEuler(sb.calfL, 0.58, 0, 0);
+            setBoneCharEuler(sb.calfR, 0.58, 0, 0);
+          } else if (emActive && activeEmoteId === "emote_criss_cross") {
+            const hop = Math.sin(emT * 8.4);
+            steveSlot.torsoPivot.position.set(Math.sin(emT * 4.2) * 0.07, Math.abs(hop) * 0.15, 0);
+            steveSlot.torsoPivot.rotation.set(0.04, Math.sin(emT * 4.2) * 0.28, hop * 0.09);
+            setBoneCharEuler(sb.upperArmR, -0.95, 0, 0.55 - hop * 0.55);
+            setBoneCharEuler(sb.upperArmL, -0.95, 0, -0.55 + hop * 0.55);
+            setBoneCharEuler(sb.thighL, 0.12, 0, hop * 0.22);
+            setBoneCharEuler(sb.thighR, 0.12, 0, -hop * 0.22);
+            setBoneCharEuler(sb.calfL, Math.abs(hop) * 0.32, 0, 0);
+            setBoneCharEuler(sb.calfR, Math.abs(hop) * 0.32, 0, 0);
           } else {
             setBoneCharEuler(sb.upperArmL, 0.10 + breath * 0.03, 0, -1.18);
             setBoneCharEuler(sb.lowerArmL, -0.22, 0, -0.10);
@@ -2319,11 +2776,21 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         return;
       }
 
-      if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem") {
+      if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem" || currentCharId === "futuristic_soldier" || currentCharId === "splatterella") {
         const activeSlot = currentCharId === "chisel_dream"
           ? chiselSlot
-          : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot : (currentCharId === "bonebruiser" ? boneSlot : defierSlot));
+          : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot : (currentCharId === "bonebruiser" ? boneSlot : (currentCharId === "futuristic_soldier" ? soldierSlot : (currentCharId === "splatterella" ? splatterSlot : defierSlot))));
         activeSlot.ensureLoaded();
+        if (currentCharId === "futuristic_soldier" && soldierSlot.mixer && soldierSlot.actions) {
+          const desired = soldierSlot.actions.Idle ? "Idle" : (soldierSlot.actions.Rifle_stand ? "Rifle_stand" : "");
+          if (desired && soldierSlot.activeActionName !== desired) {
+            const prev = soldierSlot.actions[soldierSlot.activeActionName];
+            const next = soldierSlot.actions[desired];
+            if (prev) prev.fadeOut(0.18);
+            if (next) next.reset().fadeIn(0.18).play();
+            soldierSlot.activeActionName = desired;
+          }
+        }
         activeSlot.weaponMount.visible = false;
         activeSlot.packMount.visible = backpackVisible;
         animateCustomBackpack(activeSlot.packMount, t);
@@ -2337,32 +2804,64 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         let rotZ = Math.sin(t * 0.85) * 0.028;
         let rotX = Math.sin(t * 1.45) * 0.018;
         let chestScale = 1 + Math.sin(t * 2.15) * 0.018;
+        let scX = 1 + (chestScale - 1) * 0.65;
+        let scY = chestScale;
+        let scZ = 1 + (chestScale - 1) * 0.65;
         if (emActive) {
-          if (activeEmoteId === "emote_victory") {
-            bounceY = Math.abs(Math.sin(t * 6.5)) * 0.22;
-            rotZ = Math.sin(t * 6.5) * 0.11;
-          } else if (activeEmoteId === "emote_dance") {
-            bounceY = Math.abs(Math.sin(t * 9.0)) * 0.12;
-            shiftX = Math.sin(t * 4.5) * 0.09;
-            rotY = Math.sin(t * 4.5) * 0.46;
-            rotZ = Math.sin(t * 4.5) * 0.14;
-          } else if (activeEmoteId === "emote_flex") {
-            bounceY = 0.045;
-            rotY = Math.sin(t * 3.0) * 0.28;
-            activeSlot.torsoPivot.scale.set(1.07, 1.045, 1.07);
-          } else if (activeEmoteId === "emote_salute") {
-            bounceY = 0.024;
-            rotY = -0.20;
-            rotX = -0.04;
-          } else {
-            rotZ = Math.sin(t * 6.0) * 0.11;
+          if (activeEmoteId === "emote_aura") {
+            bounceY = 0.24 + Math.sin(emT * 3.6) * 0.08;
+            shiftX = Math.sin(emT * 2.2) * 0.04;
+            rotY = Math.sin(emT * 1.8) * 0.32;
+            rotX = -0.10 + Math.sin(emT * 3.6) * 0.05;
+            rotZ = Math.sin(emT * 2.4) * 0.06;
+            scX = 1.03 + Math.sin(emT * 5.0) * 0.02;
+            scY = 1.04 + Math.sin(emT * 5.0) * 0.02;
+            scZ = scX;
+          } else if (activeEmoteId === "emote_boss_energy") {
+            const surge = Math.abs(Math.sin(emT * 4.0));
+            bounceY = surge * 0.10;
+            shiftX = Math.sin(emT * 2.0) * 0.05;
+            rotY = Math.sin(emT * 2.6) * 0.38;
+            rotX = -0.09;
+            rotZ = Math.sin(emT * 4.0) * 0.08;
+            scX = 1.07 + surge * 0.03;
+            scY = 1.05 + surge * 0.02;
+            scZ = scX;
+          } else if (activeEmoteId === "emote_funk_carnival") {
+            const beat = Math.sin(emT * 9.5);
+            bounceY = Math.abs(beat) * 0.15;
+            shiftX = Math.sin(emT * 4.75) * 0.11;
+            rotY = Math.sin(emT * 4.75) * 0.62;
+            rotZ = beat * 0.16;
+            rotX = 0.06 + Math.abs(beat) * 0.05;
+            scX = 1.02 - Math.abs(beat) * 0.04;
+            scY = 0.98 + Math.abs(beat) * 0.06;
+            scZ = scX;
+          } else if (activeEmoteId === "emote_panther_move") {
+            const sway = Math.sin(emT * 5.0);
+            bounceY = -0.07 + Math.abs(Math.cos(emT * 5.0)) * 0.11;
+            shiftX = sway * 0.14;
+            rotY = sway * 0.56 + emT * 0.12 * Math.sin(emT * 2.0);
+            rotZ = -sway * 0.18;
+            rotX = 0.18 + Math.sin(emT * 10.0) * 0.04;
+            scX = 1.04;
+            scY = 0.92;
+            scZ = 1.04;
+          } else if (activeEmoteId === "emote_criss_cross") {
+            const hop = Math.sin(emT * 8.4);
+            bounceY = Math.abs(hop) * 0.18;
+            shiftX = Math.sin(emT * 4.2) * 0.09;
+            rotY = Math.sin(emT * 4.2) * 0.42;
+            rotZ = hop * 0.13;
+            rotX = 0.04;
+            scX = 1.0 + (1 - Math.abs(hop)) * 0.04;
+            scY = 0.96 + Math.abs(hop) * 0.08;
+            scZ = scX;
           }
         }
         activeSlot.torsoPivot.position.set(shiftX, bounceY, 0);
         activeSlot.torsoPivot.rotation.set(rotX, rotY, rotZ);
-        if (!emActive || activeEmoteId !== "emote_flex") {
-          activeSlot.torsoPivot.scale.set(1 + (chestScale - 1) * 0.65, chestScale, 1 + (chestScale - 1) * 0.65);
-        }
+        activeSlot.torsoPivot.scale.set(scX, scY, scZ);
         activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + bounceY * 0.35, activeSlot.packAnchor.z);
         return;
       }
@@ -2379,42 +2878,60 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       weaponMount.position.set(0.01, -0.16, 0.24);
 
       if (emActive) {
-        if (activeEmoteId === "emote_wave") {
-          rightArmPivot.rotation.set(-2.55, 0, -0.45 + Math.sin(t * 9.0) * 0.35);
-          rightElbowPivot.rotation.set(-0.4, 0, Math.sin(t * 9.0) * 0.45);
-          leftArmPivot.rotation.set(-0.2, 0.2, 0.2);
-          leftElbowPivot.rotation.set(-0.25, 0, 0);
-          head.rotation.z = Math.sin(t * 4.5) * 0.1;
-        } else if (activeEmoteId === "emote_victory") {
-          body.position.y = 0.915 + Math.abs(Math.sin(t * 6.5)) * 0.18;
-          rightArmPivot.rotation.set(-2.85, 0, -0.28);
-          rightElbowPivot.rotation.set(-0.15, 0, 0);
-          leftArmPivot.rotation.set(-2.85, 0, 0.28);
-          leftElbowPivot.rotation.set(-0.15, 0, 0);
-        } else if (activeEmoteId === "emote_salute") {
-          rightArmPivot.rotation.set(-1.95, 0.32, -0.35);
-          rightElbowPivot.rotation.set(-1.35, 0.1, 0);
-          leftArmPivot.rotation.set(-0.12, 0.05, 0.1);
-          leftElbowPivot.rotation.set(-0.2, 0, 0);
-        } else if (activeEmoteId === "emote_dance") {
-          const beat = Math.sin(t * 8.0);
-          body.position.y = 0.915 + Math.abs(Math.sin(t * 8.0)) * 0.09;
-          body.rotation.y = beat * 0.38;
-          body.rotation.z = beat * 0.12;
-          rightArmPivot.rotation.set(-1.6 + beat * 0.8, 0.1, -0.35);
-          leftArmPivot.rotation.set(-1.6 - beat * 0.8, -0.1, 0.35);
+        weaponMount.visible = false;
+        if (activeEmoteId === "emote_aura") {
+          body.position.y = 1.15 + Math.sin(emT * 3.8) * 0.07;
+          body.rotation.set(-0.14, Math.sin(emT * 2.0) * 0.22, 0);
+          head.rotation.set(-0.22, 0, 0);
+          rightArmPivot.rotation.set(-0.4, 0, -0.68 + Math.sin(emT * 4.5) * 0.12);
+          leftArmPivot.rotation.set(-0.4, 0, 0.68 - Math.sin(emT * 4.5) * 0.12);
+          rightElbowPivot.rotation.set(-0.35, 0, 0);
+          leftElbowPivot.rotation.set(-0.35, 0, 0);
+          leftLegPivot.rotation.set(0.28, 0, -0.14);
+          leftKneePivot.rotation.set(0.45, 0, 0);
+          rightLegPivot.rotation.set(-0.12, 0, 0.14);
+          rightKneePivot.rotation.set(0.22, 0, 0);
+        } else if (activeEmoteId === "emote_boss_energy") {
+          body.position.y = 0.915 + Math.abs(Math.sin(emT * 4.0)) * 0.08;
+          body.rotation.set(-0.10, Math.sin(emT * 2.4) * 0.28, 0);
+          head.rotation.set(-0.12, 0, 0);
+          rightArmPivot.rotation.set(-1.35, 0, -1.08);
+          rightElbowPivot.rotation.set(-1.35, 0, -0.35);
+          leftArmPivot.rotation.set(-1.35, 0, 1.08);
+          leftElbowPivot.rotation.set(-1.35, 0, 0.35);
+        } else if (activeEmoteId === "emote_funk_carnival") {
+          const beat = Math.sin(emT * 9.5);
+          body.position.set(Math.sin(emT * 4.75) * 0.08, 0.915 + Math.abs(beat) * 0.12, 0);
+          body.rotation.set(0.06, beat * 0.42, beat * 0.14);
+          rightArmPivot.rotation.set(-1.6 + beat * 0.82, 0.1, -0.38);
+          leftArmPivot.rotation.set(-1.6 - beat * 0.82, -0.1, 0.38);
           rightElbowPivot.rotation.set(-0.5, 0, 0);
           leftElbowPivot.rotation.set(-0.5, 0, 0);
-          leftLegPivot.rotation.set(beat * 0.35, 0, -0.08);
-          rightLegPivot.rotation.set(-beat * 0.35, 0, 0.08);
-        } else if (activeEmoteId === "emote_flex") {
-          rightArmPivot.rotation.set(-1.5, 0, -1.1);
-          rightElbowPivot.rotation.set(-1.45, 0, -0.45);
-          leftArmPivot.rotation.set(-1.5, 0, 1.1);
-          leftElbowPivot.rotation.set(-1.45, 0, 0.45);
-          head.rotation.x = -0.12;
+          leftLegPivot.rotation.set(beat * 0.36, 0, -0.08);
+          rightLegPivot.rotation.set(-beat * 0.36, 0, 0.08);
+        } else if (activeEmoteId === "emote_panther_move") {
+          const sway = Math.sin(emT * 5.0);
+          body.position.set(sway * 0.12, 0.78 + Math.abs(Math.cos(emT * 5.0)) * 0.06, 0);
+          body.rotation.set(0.24, sway * 0.42, -sway * 0.16);
+          rightArmPivot.rotation.set(-1.15 + sway * 0.42, 0, -0.45);
+          leftArmPivot.rotation.set(-1.15 - sway * 0.42, 0, 0.45);
+          leftLegPivot.rotation.set(-0.42 + sway * 0.25, 0, -0.14);
+          rightLegPivot.rotation.set(-0.42 - sway * 0.25, 0, 0.14);
+          leftKneePivot.rotation.set(0.75, 0, 0);
+          rightKneePivot.rotation.set(0.75, 0, 0);
+        } else if (activeEmoteId === "emote_criss_cross") {
+          const hop = Math.sin(emT * 8.4);
+          body.position.set(Math.sin(emT * 4.2) * 0.07, 0.915 + Math.abs(hop) * 0.16, 0);
+          body.rotation.set(0.04, Math.sin(emT * 4.2) * 0.32, hop * 0.10);
+          rightArmPivot.rotation.set(-1.25, hop * 0.55, -0.45);
+          leftArmPivot.rotation.set(-1.25, -hop * 0.55, 0.45);
+          leftLegPivot.rotation.set(0.18, 0, hop * 0.26);
+          rightLegPivot.rotation.set(0.18, 0, -hop * 0.26);
+          leftKneePivot.rotation.set(0.32, 0, 0);
+          rightKneePivot.rotation.set(0.32, 0, 0);
         }
       } else {
+        weaponMount.visible = currentWeaponId !== "melee_fists";
         // Natural armed low-ready tactical pose with barrel held straight & horizontal
         const att = getWeaponAttachment(currentWeaponId);
         const rArmX = -0.78 + Math.sin(t * 1.8) * 0.025;
@@ -2429,6 +2946,20 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       }
     },
     poseMatch(t, speed, crouching, aiming, recoil, dropping, dt = 0.016, strafe = 0, fwd = 0, yawVel = 0, vy = 0, onGround = true, proning = false, reloading = false, aimPitch = 0, dropStage = "PARACHUTE") {
+      // Universal emote support INSIDE MATCH! Auto-cancels immediately if player moves, aims, shoots, jumps, crouches, prones, reloads, or drops.
+      const matchEmoteActive = !!activeEmoteId && performance.now() < emoteEndMs;
+      if (matchEmoteActive) {
+        if (dropping || !onGround || speed > 0.7 || crouching || proning || aiming || recoil > 0.05 || reloading || phys.dead) {
+          activeEmoteId = "";
+          emoteEndMs = 0;
+          emoteFxGroup.visible = false;
+        } else {
+          rig.poseLobby(t);
+          return;
+        }
+      } else if (emoteFxGroup.visible) {
+        emoteFxGroup.visible = false;
+      }
       const isFreefall = dropping && dropStage === "FREEFALL";
       const isParachute = dropping && !isFreefall;
       contactShadow.visible = !dropping;
@@ -2447,6 +2978,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         chiselBetaSlot.group.position.y = lift;
         boneSlot.group.position.y = lift;
         defierSlot.group.position.y = lift;
+        soldierSlot.group.position.y = lift;
+        splatterSlot.group.position.y = lift;
         return;
       }
 
@@ -2463,6 +2996,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       chiselBetaSlot.group.position.y = proneLift;
       boneSlot.group.position.y = proneLift;
       defierSlot.group.position.y = proneLift;
+      soldierSlot.group.position.y = proneLift;
+      splatterSlot.group.position.y = proneLift;
 
       // Spring-damped squash/stretch physics
       const stiffness = 148;
@@ -2541,7 +3076,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       }
 
       const att = getWeaponAttachment(currentWeaponId);
-      const isMelee = currentWeaponId === "melee_fists";
+      const isMelee = currentWeaponId === "melee_fists" || currentWeaponId === "melee_katana_cobra";
       const isSprinting = !aiming && !crouching && !proning && !reloading && speed > 9.4;
 
       // Weapon swap dip-out / snap-up blend
@@ -2634,12 +3169,24 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         return;
       }
 
-      if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem") {
+      if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem" || currentCharId === "futuristic_soldier" || currentCharId === "splatterella") {
         const activeSlot = currentCharId === "chisel_dream"
           ? chiselSlot
-          : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot : (currentCharId === "bonebruiser" ? boneSlot : defierSlot));
+          : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot : (currentCharId === "bonebruiser" ? boneSlot : (currentCharId === "futuristic_soldier" ? soldierSlot : (currentCharId === "splatterella" ? splatterSlot : defierSlot))));
         activeSlot.ensureLoaded();
-        activeSlot.weaponMount.visible = !dropping && !isMelee;
+        if (currentCharId === "futuristic_soldier" && soldierSlot.mixer && soldierSlot.actions) {
+          const desired = (!dropping && crouching)
+            ? (isMelee ? "Crouch" : "Rifle_crouch")
+            : (moveAmt > 0.35 ? (isMelee ? "Run" : "Rifle_run") : (isMelee ? "Idle" : "Rifle_stand"));
+          if (soldierSlot.actions[desired] && soldierSlot.activeActionName !== desired) {
+            const prev = soldierSlot.actions[soldierSlot.activeActionName];
+            const next = soldierSlot.actions[desired];
+            if (prev) prev.fadeOut(0.16);
+            next.reset().fadeIn(0.16).play();
+            soldierSlot.activeActionName = desired;
+          }
+        }
+        activeSlot.weaponMount.visible = !dropping && (currentWeaponId !== "melee_fists");
         if (activeSlot.ring.parent === activeSlot.group) {
           activeSlot.ring.rotation.z = t * 2.2;
         }
@@ -2814,6 +3361,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (currentCharId === "chisel_dream_beta") return chiselBetaSlot.weaponId || "";
     if (currentCharId === "bonebruiser") return boneSlot.weaponId || "";
     if (currentCharId === "defiers_anthem") return defierSlot.weaponId || "";
+    if (currentCharId === "futuristic_soldier") return soldierSlot.weaponId || "";
+    if (currentCharId === "splatterella") return splatterSlot.weaponId || "";
     return rig.weaponId || "";
   }
 
@@ -2832,11 +3381,13 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       if (key === "chisel_dream_beta") return { obj: chiselBetaSlot, mount: chiselBetaSlot.weaponMount, muzzleRef: chiselBetaSlot.muzzle };
       if (key === "bonebruiser") return { obj: boneSlot, mount: boneSlot.weaponMount, muzzleRef: boneSlot.muzzle };
       if (key === "defiers_anthem") return { obj: defierSlot, mount: defierSlot.weaponMount, muzzleRef: defierSlot.muzzle };
+      if (key === "futuristic_soldier") return { obj: soldierSlot, mount: soldierSlot.weaponMount, muzzleRef: soldierSlot.muzzle };
+      if (key === "splatterella") return { obj: splatterSlot, mount: splatterSlot.weaponMount, muzzleRef: splatterSlot.muzzle };
       if (key === "steve_aegis") return { obj: steveSlot, mount: steveSlot.weaponMount, muzzleRef: steveSlot.muzzle };
       return { obj: rig, mount: weaponMount, muzzleRef: muzzle };
     };
 
-    const allKeys = ["kaelen", "chisel_dream", "chisel_dream_beta", "bonebruiser", "defiers_anthem", "steve_aegis"];
+    const allKeys = ["kaelen", "chisel_dream", "chisel_dream_beta", "bonebruiser", "defiers_anthem", "futuristic_soldier", "splatterella", "steve_aegis"];
     allKeys.forEach((key) => {
       const { obj, mount, muzzleRef } = mountForChar(key);
       if (key !== currentCharId) {
@@ -2863,7 +3414,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     loadBackpackTemplate(isSoftwareGl).then((packMesh) => {
       if (!packMesh) return;
       defaultPackLoaded = true;
-      const showDefault = currentBackpackId !== "vault_pack_none" && !CUSTOM_BACKPACK_IDS.includes(currentBackpackId);
+      const showDefault = currentBackpackId !== "vault_pack_none"
+        && !CUSTOM_BACKPACK_IDS.includes(currentBackpackId)
+        && !GLB_BACKPACK_IDS.includes(currentBackpackId);
       const attach = (slot, targetScale) => {
         const p = packMesh.clone(true);
         p.userData.isDefaultPack = true;
@@ -2875,6 +3428,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       attach(chiselBetaSlot, chiselBetaSlot.packAnchor.scale);
       attach(boneSlot, boneSlot.packAnchor.scale);
       attach(defierSlot, defierSlot.packAnchor.scale);
+      attach(soldierSlot, soldierSlot.packAnchor.scale);
+      attach(splatterSlot, splatterSlot.packAnchor.scale);
       attach(steveSlot, steveSlot.packAnchor.scale);
       const pKaelen = packMesh.clone(true);
       pKaelen.userData.isDefaultPack = true;

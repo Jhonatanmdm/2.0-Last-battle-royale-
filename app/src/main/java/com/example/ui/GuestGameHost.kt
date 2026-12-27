@@ -213,6 +213,11 @@ fun GuestGameHostScreen(
                 onlinePlayersCount = 1,
                 muted = muted,
                 isGuest = true,
+                equippedEmotes = vaultLoadout.equippedEmotes,
+                onPlayEmote = { emoteId ->
+                    engineController.playUiClick()
+                    engineController.playEmote(emoteId)
+                },
                 onLinkGoogle = { triggerGoogleSignIn() },
                 onNavigate = {
                     engineController.playUiClick()
@@ -357,11 +362,16 @@ fun GuestGameHostScreen(
                             VaultCategory.MASCARAS -> hudPrefs.saveVaultLoadout(vaultLoadout.copy(maskId = item.id))
                             VaultCategory.PARAQUEDAS -> hudPrefs.saveVaultLoadout(vaultLoadout.copy(parachuteId = item.id))
                             VaultCategory.EMOTES -> {
-                                hudPrefs.saveVaultLoadout(vaultLoadout.copy(emoteId = item.id))
-                                item.emoteId?.let { engineController.playEmote(it) }
+                                val targetEmoteId = item.emoteId ?: item.id
+                                val (nextLoadout, msg) = vaultLoadout.toggleEquippedEmote(targetEmoteId)
+                                hudPrefs.saveVaultLoadout(nextLoadout)
+                                engineController.playEmote(targetEmoteId)
+                                toast = msg
                             }
                         }
-                        toast = "Equipado: ${item.name}"
+                        if (item.category != VaultCategory.EMOTES) {
+                            toast = "Equipado: ${item.name}"
+                        }
                     }
                 },
                 onGoShop = { screen = AppScreen.SHOP },
@@ -498,7 +508,12 @@ fun GuestGameHostScreen(
                     screen = AppScreen.LOBBY
                     engineController.enterLobby()
                 },
-                hudLayout = hudLayout
+                hudLayout = hudLayout,
+                equippedEmotes = vaultLoadout.equippedEmotes,
+                onPlayEmote = { emoteId ->
+                    engineController.playUiClick()
+                    engineController.playMatchEmote(emoteId)
+                }
             )
             AppScreen.WAITING_ROOM, AppScreen.LOBBY -> Unit
         }

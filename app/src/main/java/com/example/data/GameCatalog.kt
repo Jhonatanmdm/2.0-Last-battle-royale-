@@ -178,6 +178,28 @@ object GameCatalog {
             armorHex = "#1E3A8A",
             priceCoins = 0,
             rarity = "LENDÁRIO"
+        ),
+        CharacterDef(
+            id = "futuristic_soldier",
+            name = "SOLDADO FUTURISTA",
+            role = "Operador Cibernético • 3D GLB",
+            perk = "Modelo 3D animado com movimentos reais de corrida e mira",
+            primaryHex = "#0F172A",
+            accentHex = "#38BDF8",
+            armorHex = "#1E293B",
+            priceCoins = 0,
+            rarity = "ÉPICO"
+        ),
+        CharacterDef(
+            id = "splatterella",
+            name = "SPLATTERELLA",
+            role = "Estrela Urbana • 3D GLB",
+            perk = "Personagem 3D com dança animada Criss-Cross no lobby",
+            primaryHex = "#2E1065",
+            accentHex = "#EC4899",
+            armorHex = "#4C1D95",
+            priceCoins = 0,
+            rarity = "LENDÁRIO"
         )
     )
 
@@ -187,6 +209,18 @@ object GameCatalog {
         WeaponDef("dmr_solaris", "S-12 SOLARIS", "Rifle de Precisão", 46, 410, 12, 1750, 230, 0.004),
         WeaponDef("sniper_apex", "AWM-X APEX", "Sniper", 92, 920, 5, 2150, 290, 0.001),
         WeaponDef("sg_titan", "T-8 TITÃ", "Escopeta", 64, 650, 8, 1950, 48, 0.068),
+        WeaponDef("dmr_woodpecker", "WOODPECKER", "Rifle de Precisão", 54, 365, 12, 1700, 235, 0.003),
+        WeaponDef("sg_m1887", "M1887", "Escopeta", 84, 720, 2, 1650, 44, 0.056),
+        WeaponDef("lmg_stoner", "STONER LMG", "Metralhadora Leve", 29, 125, 60, 2250, 185, 0.023),
+        WeaponDef("ar_scifi", "PULSE SCI-FI", "Fuzil de Assalto", 27, 98, 32, 1400, 205, 0.012),
+        WeaponDef("ar_qbz95", "QBZ-95", "Fuzil de Assalto", 26, 106, 30, 1480, 198, 0.015),
+        WeaponDef("sniper_kar98k", "KAR98K", "Sniper", 88, 960, 5, 2100, 280, 0.001),
+        WeaponDef("sniper_awm_cube", "AWM CUBE", "Sniper", 94, 940, 5, 2150, 292, 0.001),
+        WeaponDef("smg_p90_cat", "P90 CAT ATTACC", "Submetralhadora", 18, 70, 50, 1420, 145, 0.026),
+        WeaponDef("smg_mac10_cat", "MAC-10 CAT", "Submetralhadora", 16, 62, 32, 1180, 120, 0.032),
+        WeaponDef("ar_tactical", "FUZIL TÁTICO", "Fuzil de Assalto", 25, 110, 30, 1500, 196, 0.016),
+        WeaponDef("ar_custom_mk", "MK-20 TÁTICO", "Fuzil de Assalto", 28, 102, 30, 1460, 204, 0.014),
+        WeaponDef("melee_katana_cobra", "KATANA COBRA", "Corpo a Corpo", 68, 360, 0, 0, 4, 0.01),
         WeaponDef("pistol_viper", "VP-15 VÍBORA", "Pistola", 20, 210, 15, 1050, 95, 0.022),
         WeaponDef("melee_fists", "PUNHO TÁTICO", "Corpo a Corpo", 42, 380, 0, 0, 3, 0.01)
     )
@@ -257,6 +291,40 @@ object GameCatalog {
             previewModelId = "chisel_dream_beta",
             isFeatured = true
         ),
+        ShopItemDef(
+            id = "bundle_futuristic_soldier",
+            name = "Soldado Futurista",
+            kind = "CHARACTER",
+            targetId = "futuristic_soldier",
+            category = ShopCategory.PACOTES,
+            subTab = ShopSubTab.PACOTES,
+            priceCoins = 0,
+            priceGems = 0,
+            rarity = "ÉPICO",
+            swatchHex = "#38BDF8",
+            secondaryHex = "#0F172A",
+            description = "Modelo 3D animado com Idle, corrida, agachado e mira.",
+            previewType = "CHARACTER",
+            previewModelId = "futuristic_soldier",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "bundle_splatterella",
+            name = "Splatterella 3D",
+            kind = "CHARACTER",
+            targetId = "splatterella",
+            category = ShopCategory.PACOTES,
+            subTab = ShopSubTab.PACOTES,
+            priceCoins = 0,
+            priceGems = 0,
+            rarity = "LENDÁRIO",
+            swatchHex = "#EC4899",
+            secondaryHex = "#2E1065",
+            description = "Personagem 3D com emote animado Criss-Cross no lobby.",
+            previewType = "CHARACTER",
+            previewModelId = "splatterella",
+            isFeatured = true
+        ),
         // === MOCHILAS 3D REAIS (MODA) ===
         ShopItemDef(
             id = "item_mochila_militar",
@@ -276,6 +344,25 @@ object GameCatalog {
             isFeatured = true,
             shapeTag = "TÁTICA",
             secondaryHex = "#334155"
+        ),
+        ShopItemDef(
+            id = "pack_electrify_bunny",
+            name = "Mochila Bunny Elétrica",
+            kind = "BACKPACK_SKIN",
+            targetId = "pack_electrify_bunny",
+            category = ShopCategory.MODA,
+            subTab = ShopSubTab.NORMAL,
+            priceCoins = 1150,
+            originalPriceCoins = 1650,
+            discountPercent = 30,
+            rarity = "LENDÁRIO",
+            swatchHex = "#22D3EE",
+            secondaryHex = "#EC4899",
+            description = "Mochila 3D real Electrify Bunny (electrify_bunny_free_fire_backpack.glb) ajustada a todos os personagens.",
+            previewType = "ITEM",
+            previewModelId = "electrify_bunny_backpack",
+            isFeatured = true,
+            shapeTag = "3D GLB"
         ),
         // === 5 NOVAS MOCHILAS 3D COM FORMATOS DIFERENTES ===
         ShopItemDef(
@@ -759,7 +846,7 @@ object GameCatalog {
             discountPercent = 31,
             rarity = "ÉPICO",
             swatchHex = "#0EA5E9",
-            description = "Inspeção 3D real do arquivo tactical_rifle.glb.",
+            description = "Fuzil Tático 3D real disponível no loot da Ilha Solaris.",
             previewType = "ITEM",
             previewModelId = "tactical_rifle"
         ),
@@ -776,7 +863,7 @@ object GameCatalog {
             rarity = "LENDÁRIO",
             swatchHex = "#F59E0B",
             secondaryHex = "#1E293B",
-            description = "Sniper AWM Cube importada do GitHub com inspeção 3D real.",
+            description = "Sniper AWM Cube 3D com mira telescópica disponível no loot da ilha.",
             previewType = "ITEM",
             previewModelId = "awm_cube",
             isFeatured = true
@@ -794,7 +881,7 @@ object GameCatalog {
             rarity = "ÉPICO",
             swatchHex = "#EC4899",
             secondaryHex = "#2E1065",
-            description = "Submetralhadora P90 Cat Attacc 3D real do GitHub.",
+            description = "Submetralhadora P90 Cat Attacc 3D com 50 tiros disponível no loot da ilha.",
             previewType = "ITEM",
             previewModelId = "p90_cat_attacc",
             isFeatured = true
@@ -812,9 +899,170 @@ object GameCatalog {
             rarity = "ÉPICO",
             swatchHex = "#A855F7",
             secondaryHex = "#1E1B4B",
-            description = "Pistola-metralhadora MAC-10 Cat Attacc 3D real do GitHub.",
+            description = "MAC-10 Cat Attacc 3D de alta cadência disponível no loot da ilha.",
             previewType = "ITEM",
             previewModelId = "mac10_cat_attacc"
+        ),
+        ShopItemDef(
+            id = "weapon_woodpecker_glb",
+            name = "Woodpecker 3D",
+            kind = "ITEM",
+            targetId = "weapon_woodpecker_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1350,
+            originalPriceCoins = 1900,
+            discountPercent = 29,
+            rarity = "ÉPICO",
+            swatchHex = "#F59E0B",
+            secondaryHex = "#1E293B",
+            description = "Rifle de precisão Woodpecker 3D disponível no loot da Ilha Solaris.",
+            previewType = "ITEM",
+            previewModelId = "woodpecker",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_m1887_glb",
+            name = "M1887 Dois Tiros",
+            kind = "ITEM",
+            targetId = "weapon_m1887_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1480,
+            originalPriceCoins = 2100,
+            discountPercent = 30,
+            rarity = "LENDÁRIO",
+            swatchHex = "#EF4444",
+            secondaryHex = "#1E293B",
+            description = "Escopeta M1887 3D de alto impacto disponível no loot da Ilha Solaris.",
+            previewType = "ITEM",
+            previewModelId = "m1887",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_stoner_glb",
+            name = "Stoner LMG 3D",
+            kind = "ITEM",
+            targetId = "weapon_stoner_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1520,
+            originalPriceCoins = 2150,
+            discountPercent = 29,
+            rarity = "ÉPICO",
+            swatchHex = "#84CC16",
+            secondaryHex = "#1E293B",
+            description = "Metralhadora leve Stoner 60 tiros disponível no loot da Ilha Solaris.",
+            previewType = "ITEM",
+            previewModelId = "stoner_lmg",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_scifi_glb",
+            name = "Pulse Sci-Fi 3D",
+            kind = "ITEM",
+            targetId = "weapon_scifi_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1620,
+            originalPriceCoins = 2280,
+            discountPercent = 29,
+            rarity = "LENDÁRIO",
+            swatchHex = "#22D3EE",
+            secondaryHex = "#0F172A",
+            description = "Fuzil futurista Sci-Fi 3D com inspeção real disponível no loot da ilha.",
+            previewType = "ITEM",
+            previewModelId = "sci_fi_gun",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_qbz95_glb",
+            name = "QBZ-95 3D",
+            kind = "ITEM",
+            targetId = "weapon_qbz95_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1320,
+            originalPriceCoins = 1850,
+            discountPercent = 29,
+            rarity = "ÉPICO",
+            swatchHex = "#34D399",
+            secondaryHex = "#0F172A",
+            description = "Fuzil bullpup QBZ-95 3D equilibrado e disponível no loot da ilha.",
+            previewType = "ITEM",
+            previewModelId = "qbz95",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_kar98k_glb",
+            name = "Kar98K 3D",
+            kind = "ITEM",
+            targetId = "weapon_kar98k_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1580,
+            originalPriceCoins = 2200,
+            discountPercent = 28,
+            rarity = "LENDÁRIO",
+            swatchHex = "#FBBF24",
+            secondaryHex = "#0F172A",
+            description = "Sniper clássica Kar98K 3D com mira telescópica e alto dano no loot.",
+            previewType = "ITEM",
+            previewModelId = "kar98k",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_custom_mk_glb",
+            name = "MK-20 Tático 3D",
+            kind = "ITEM",
+            targetId = "weapon_custom_mk_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1480,
+            originalPriceCoins = 2050,
+            discountPercent = 28,
+            rarity = "ÉPICO",
+            swatchHex = "#38BDF8",
+            secondaryHex = "#0F172A",
+            description = "Fuzil MK-20 Tático 3D real sincronizado do GitHub e disponível no loot.",
+            previewType = "ITEM",
+            previewModelId = "gun_mk20",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "weapon_katana_cobra_glb",
+            name = "Katana Cobra 3D",
+            kind = "ITEM",
+            targetId = "weapon_katana_cobra_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 1150,
+            originalPriceCoins = 1650,
+            discountPercent = 30,
+            rarity = "LENDÁRIO",
+            swatchHex = "#EF4444",
+            secondaryHex = "#1E1B4B",
+            description = "Lâmina Katana Cobra 3D real disponível no loot da Ilha Solaris.",
+            previewType = "ITEM",
+            previewModelId = "katana_cobra",
+            isFeatured = true
+        ),
+        ShopItemDef(
+            id = "item_frag_grenade_glb",
+            name = "Granada Frag 3D",
+            kind = "ITEM",
+            targetId = "item_frag_grenade_glb",
+            category = ShopCategory.ARMAS,
+            subTab = ShopSubTab.ARSENAL,
+            priceCoins = 680,
+            originalPriceCoins = 950,
+            discountPercent = 28,
+            rarity = "RARO",
+            swatchHex = "#F59E0B",
+            secondaryHex = "#1E293B",
+            description = "Granada de fragmentação 3D real usada nas partidas.",
+            previewType = "ITEM",
+            previewModelId = "frag_grenade"
         ),
 
         // === VEÍCULOS (Apenas o carro original sem skins: Opala Coupé BR) ===
@@ -1156,6 +1404,8 @@ object VaultCatalog {
         VaultItemDef("bonebruiser", "Bonebruiser Scorch", VaultCategory.ROUPAS, "LENDÁRIO", "#F97316", "#2B1414", "Armadura infernal 3D completa.", starterOwned = true, isCharacterBundle = true, targetCharId = "bonebruiser"),
         VaultItemDef("chisel_dream", "Chisel Dream Alfa", VaultCategory.ROUPAS, "LENDÁRIO", "#FACC15", "#18243D", "Campeão Alfa S41 em tamanho real.", starterOwned = true, isCharacterBundle = true, targetCharId = "chisel_dream"),
         VaultItemDef("chisel_dream_beta", "Chisel Dream Beta", VaultCategory.ROUPAS, "LENDÁRIO", "#38BDF8", "#172554", "Guardião Beta S41 em tamanho real.", starterOwned = true, isCharacterBundle = true, targetCharId = "chisel_dream_beta"),
+        VaultItemDef("futuristic_soldier", "Soldado Futurista", VaultCategory.ROUPAS, "ÉPICO", "#38BDF8", "#0F172A", "Soldado 3D com animações reais.", starterOwned = true, isCharacterBundle = true, targetCharId = "futuristic_soldier"),
+        VaultItemDef("splatterella", "Splatterella 3D", VaultCategory.ROUPAS, "LENDÁRIO", "#EC4899", "#2E1065", "Com dança animada Criss-Cross no lobby.", starterOwned = true, isCharacterBundle = true, targetCharId = "splatterella"),
 
         // === 2. CABEÇAS E CABELOS ===
         VaultItemDef("vault_hair_silver", "Prata Tático", VaultCategory.CABELO, "PADRÃO", "#E2E8F0", "#64748B", "Corte espetado prata.", starterOwned = true),
@@ -1190,6 +1440,7 @@ object VaultCatalog {
         // === 6. MOCHILAS ===
         VaultItemDef("vault_pack_default", "Mochila Militar", VaultCategory.MOCHILAS, "PADRÃO", "#84CC16", "#334155", "Mochila 3D real ajustada à coluna.", starterOwned = true, backpackVisible = true, shapeTag = "TÁTICA"),
         VaultItemDef("vault_pack_none", "Sem Mochila", VaultCategory.MOCHILAS, "PADRÃO", "#475569", "#0F172A", "Oculta a mochila no personagem.", starterOwned = true, backpackVisible = false, shapeTag = "OCULTA"),
+        VaultItemDef("pack_electrify_bunny", "Mochila Bunny Elétrica", VaultCategory.MOCHILAS, "LENDÁRIO", "#22D3EE", "#EC4899", "Mochila 3D real Electrify Bunny ajustada a todos os personagens.", ownerCheckId = "pack_electrify_bunny", backpackVisible = true, shapeTag = "3D GLB"),
         VaultItemDef("pack_cyber_jetpack", "Propulsor Cyber", VaultCategory.MOCHILAS, "ÉPICO", "#22D3EE", "#0F172A", "Turbinas duplas 3D estilo Jetpack com chamas neon.", ownerCheckId = "pack_cyber_jetpack", backpackVisible = true, shapeTag = "JETPACK"),
         VaultItemDef("pack_dragon_wings", "Asas do Dragão", VaultCategory.MOCHILAS, "LENDÁRIO", "#EF4444", "#18121E", "Asas 3D articuladas com veios de brasa.", ownerCheckId = "pack_dragon_wings", backpackVisible = true, shapeTag = "ASAS"),
         VaultItemDef("pack_katana_shield", "Escudo & Katanas", VaultCategory.MOCHILAS, "LENDÁRIO", "#FACC15", "#B91C1C", "Escudo hexagonal com duas katanas cruzadas.", ownerCheckId = "pack_katana_shield", backpackVisible = true, shapeTag = "SAMURAI"),
@@ -1232,13 +1483,14 @@ object VaultCatalog {
         VaultItemDef("vault_chute_inferno", "Queda Vulcânica", VaultCategory.PARAQUEDAS, "ÉPICO", "#EF4444", "#FACC15", "Inspirado na Parede Dragão Rubro.", ownerCheckId = "skin_gloo_inferno"),
         VaultItemDef("vault_chute_cyber", "Queda Cyber", VaultCategory.PARAQUEDAS, "ÉPICO", "#06B6D4", "#A855F7", "Desenho futurista neon.", ownerCheckId = "skin_gloo_cyber"),
         VaultItemDef("vault_chute_phoenix", "Fênix Imperial", VaultCategory.PARAQUEDAS, "LENDÁRIO", "#FACC15", "#F97316", "Paraquedas lendário da Fênix Solar.", ownerCheckId = "skin_gloo_solar"),
+        VaultItemDef("vault_chute_simple", "Tático Simples 3D", VaultCategory.PARAQUEDAS, "RARO", "#E2E8F0", "#38BDF8", "Paraquedas 3D leve sincronizado do GitHub.", starterOwned = true, shapeTag = "3D GLB"),
 
-        // === 11. EMOTES ===
-        VaultItemDef("emote_wave", "Saudação LBR", VaultCategory.EMOTES, "PADRÃO", "#38BDF8", "#0F172A", "Acena para o esquadrão no lobby.", starterOwned = true, emoteId = "emote_wave"),
-        VaultItemDef("emote_salute", "Continência", VaultCategory.EMOTES, "PADRÃO", "#FACC15", "#1E293B", "Pose militar de respeito.", starterOwned = true, emoteId = "emote_salute"),
-        VaultItemDef("emote_victory", "Salto da Vitória", VaultCategory.EMOTES, "RARO", "#10B981", "#064E3B", "Comemora erguendo os dois braços.", starterOwned = true, emoteId = "emote_victory"),
-        VaultItemDef("emote_dance", "Dança Solaris", VaultCategory.EMOTES, "ÉPICO", "#A855F7", "#2E1065", "Coreografia ritmada no pátio.", starterOwned = true, emoteId = "emote_dance"),
-        VaultItemDef("emote_flex", "Força Alfa", VaultCategory.EMOTES, "LENDÁRIO", "#EF4444", "#450A0A", "Exibe poder e confiança máxima.", starterOwned = true, emoteId = "emote_flex"),
+        // === 11. EMOTES UNIVERSAIS (funcionam em todos os personagens, sem trocar skin!) ===
+        VaultItemDef("emote_aura", "Aura Suprema", VaultCategory.EMOTES, "LENDÁRIO", "#22D3EE", "#083344", "Levitação com anéis de energia ciano. Funciona em qualquer personagem.", starterOwned = true, emoteId = "emote_aura", shapeTag = "UNIVERSAL"),
+        VaultItemDef("emote_boss_energy", "Energia do Chefe", VaultCategory.EMOTES, "LENDÁRIO", "#F59E0B", "#451A03", "Pose dominante com onda de choque dourada para todos os personagens.", starterOwned = true, emoteId = "emote_boss_energy", shapeTag = "UNIVERSAL"),
+        VaultItemDef("emote_funk_carnival", "Funk Carnaval", VaultCategory.EMOTES, "ÉPICO", "#FACC15", "#500724", "Dança ritmada com luzes de festa em qualquer personagem.", starterOwned = true, emoteId = "emote_funk_carnival", shapeTag = "UNIVERSAL"),
+        VaultItemDef("emote_panther_move", "Passo Pantera", VaultCategory.EMOTES, "LENDÁRIO", "#A855F7", "#2E1065", "Movimento ágil felino com aura violeta em qualquer personagem.", starterOwned = true, emoteId = "emote_panther_move", shapeTag = "UNIVERSAL"),
+        VaultItemDef("emote_criss_cross", "Criss-Cross", VaultCategory.EMOTES, "ÉPICO", "#38BDF8", "#4C0519", "Passinho cruzado saltitante para qualquer personagem.", starterOwned = true, emoteId = "emote_criss_cross", shapeTag = "UNIVERSAL"),
 
         // === 12. PAREDES DE GELO ===
         VaultItemDef("vault_gloo_default", "Gelo Glacial", VaultCategory.GELOS, "PADRÃO", "#7DD3FC", "#0EA5E9", "Barreira clássica em arco (Padrão).", starterOwned = true, targetGlooId = "gloo_default", previewModelId = "gloo_wall_free_fire"),
@@ -1319,6 +1571,7 @@ object VaultCatalog {
                 if (vis) put("maskHex", hexToInt(it.swatchHex, 0x111827))
             }
             chute?.let {
+                put("chuteId", it.id)
                 put("chuteHex", hexToInt(it.swatchHex, 0x22D3EE))
                 put("chuteAccentHex", hexToInt(it.secondaryHex, 0xFACC15))
             }

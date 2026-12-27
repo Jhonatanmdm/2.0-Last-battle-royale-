@@ -125,8 +125,23 @@ data class VaultLoadout(
     val helmetId: String = "vault_helmet_none",
     val maskId: String = "vault_mask_default",
     val parachuteId: String = "vault_chute_default",
-    val emoteId: String = "emote_wave"
+    val emoteId: String = "emote_aura",
+    val equippedEmotes: List<String> = DEFAULT_EQUIPPED_EMOTES
 ) {
+    fun toggleEquippedEmote(targetEmoteId: String): Pair<VaultLoadout, String> {
+        val current = equippedEmotes.filter { it in VALID_EMOTE_IDS }.distinct().toMutableList()
+        return if (targetEmoteId in current) {
+            current.remove(targetEmoteId)
+            val nextActive = current.firstOrNull() ?: ""
+            copy(emoteId = nextActive, equippedEmotes = current) to "Removido dos slots (${current.size}/$MAX_EQUIPPED_EMOTES)"
+        } else if (current.size >= MAX_EQUIPPED_EMOTES) {
+            this to "Limite de $MAX_EQUIPPED_EMOTES emotes atingido! Remova um para equipar."
+        } else {
+            current.add(targetEmoteId)
+            copy(emoteId = targetEmoteId, equippedEmotes = current) to "Equipado no slot ${current.size}/$MAX_EQUIPPED_EMOTES!"
+        }
+    }
+
     fun toJsonString(): String = JSONObject().apply {
         put("hairId", hairId)
         put("shirtId", shirtId)
@@ -137,13 +152,43 @@ data class VaultLoadout(
         put("maskId", maskId)
         put("parachuteId", parachuteId)
         put("emoteId", emoteId)
+        val arr = org.json.JSONArray()
+        equippedEmotes.take(MAX_EQUIPPED_EMOTES).forEach { arr.put(it) }
+        put("equippedEmotes", arr)
     }.toString()
 
     companion object {
+        const val MAX_EQUIPPED_EMOTES = 5
+        val DEFAULT_EQUIPPED_EMOTES = listOf(
+            "emote_aura",
+            "emote_boss_energy",
+            "emote_funk_carnival",
+            "emote_panther_move",
+            "emote_criss_cross"
+        )
+        val VALID_EMOTE_IDS = DEFAULT_EQUIPPED_EMOTES.toSet()
+
         fun fromJsonString(raw: String?): VaultLoadout {
             if (raw.isNullOrBlank()) return VaultLoadout()
             return try {
                 val o = JSONObject(raw)
+                val parsedList = mutableListOf<String>()
+                val arr = o.optJSONArray("equippedEmotes")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i, "")
+                        if (id in VALID_EMOTE_IDS && id !in parsedList && parsedList.size < MAX_EQUIPPED_EMOTES) {
+                            parsedList.add(id)
+                        }
+                    }
+                }
+                val finalEmotes = if (arr != null && parsedList.isNotEmpty()) {
+                    parsedList
+                } else {
+                    DEFAULT_EQUIPPED_EMOTES
+                }
+                val rawActive = o.optString("emoteId", "emote_aura")
+                val safeActive = if (rawActive in VALID_EMOTE_IDS) rawActive else (finalEmotes.firstOrNull() ?: "emote_aura")
                 VaultLoadout(
                     hairId = o.optString("hairId", "vault_hair_silver"),
                     shirtId = o.optString("shirtId", "vault_shirt_tactical"),
@@ -153,7 +198,8 @@ data class VaultLoadout(
                     helmetId = o.optString("helmetId", "vault_helmet_none"),
                     maskId = o.optString("maskId", "vault_mask_default"),
                     parachuteId = o.optString("parachuteId", "vault_chute_default"),
-                    emoteId = o.optString("emoteId", "emote_wave")
+                    emoteId = safeActive,
+                    equippedEmotes = finalEmotes
                 )
             } catch (_: Exception) {
                 VaultLoadout()

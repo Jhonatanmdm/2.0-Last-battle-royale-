@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.DryCleaning
@@ -156,13 +157,14 @@ private fun buildVaultPreviewJson(
         VaultCategory.PARAQUEDAS -> {
             obj.put("previewType", "PARACHUTE")
             obj.put("charId", profile.selectedCharacterId)
+            obj.put("chuteId", item.id)
             obj.put("chuteHex", item.swatchHex)
             obj.put("chuteAccentHex", item.secondaryHex)
         }
         VaultCategory.EMOTES -> {
             obj.put("previewType", "EMOTE")
             obj.put("charId", profile.selectedCharacterId)
-            obj.put("emoteId", item.emoteId ?: "emote_wave")
+            obj.put("emoteId", item.emoteId ?: "emote_aura")
         }
         else -> {
             // CABELO, CAMISAS, CALCAS, SAPATOS, CAPACETES, MASCARAS
@@ -190,7 +192,7 @@ private fun isVaultItemEquipped(
     VaultCategory.MASCARAS -> loadout.maskId == item.id
     VaultCategory.ARMAS -> profile.selectedWeaponSkinId == (item.targetSkinId ?: "")
     VaultCategory.PARAQUEDAS -> loadout.parachuteId == item.id
-    VaultCategory.EMOTES -> loadout.emoteId == item.id
+    VaultCategory.EMOTES -> item.emoteId != null && item.emoteId in loadout.equippedEmotes
     VaultCategory.GELOS -> selectedGlooSkinId == (item.targetGlooId ?: "")
 }
 
@@ -692,18 +694,25 @@ fun VaultScreen(
                                 }
                             }
 
+                            val isEmoteCategory = selectedItem.category == VaultCategory.EMOTES && selectedItem.emoteId != null
+                            val emoteSlotIndex = if (isEmoteCategory) loadout.equippedEmotes.indexOf(selectedItem.emoteId) else -1
+                            val buttonEnabled = isEmoteCategory || !isEquipped
                             Button(
                                 onClick = {
                                     if (!isOwned) {
                                         onGoShop()
-                                    } else if (!isEquipped) {
+                                    } else if (isEmoteCategory || !isEquipped) {
                                         onEquipItem(selectedItem)
                                     }
                                 },
-                                enabled = !isEquipped,
+                                enabled = buttonEnabled,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isOwned) VaultYellow else VaultCyan,
-                                    contentColor = VaultBgDeep,
+                                    containerColor = when {
+                                        isEmoteCategory && isEquipped -> Color(0xFFDC2626)
+                                        isOwned -> VaultYellow
+                                        else -> VaultCyan
+                                    },
+                                    contentColor = if (isEmoteCategory && isEquipped) Color.White else VaultBgDeep,
                                     disabledContainerColor = Color(0x4410B981),
                                     disabledContentColor = Color(0xFF6EE7B7)
                                 ),
@@ -715,6 +724,7 @@ fun VaultScreen(
                             ) {
                                 Icon(
                                     when {
+                                        isEmoteCategory && isEquipped -> Icons.Filled.Close
                                         isEquipped -> Icons.Filled.CheckCircle
                                         !isOwned -> Icons.Filled.Lock
                                         else -> vaultCategoryIcon(selectedItem.category)
@@ -725,12 +735,14 @@ fun VaultScreen(
                                 Spacer(Modifier.width(7.dp))
                                 Text(
                                     when {
+                                        isEmoteCategory && isEquipped -> "REMOVER DO SLOT #${emoteSlotIndex + 1}"
+                                        isEmoteCategory -> "EQUIPAR (${loadout.equippedEmotes.size}/${VaultLoadout.MAX_EQUIPPED_EMOTES})"
                                         isEquipped -> "EQUIPADO"
                                         !isOwned -> "BLOQUEADO • DESBLOQUEAR NA LOJA"
                                         else -> "EQUIPAR"
                                     },
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 12.sp
+                                    fontSize = 11.5.sp
                                 )
                             }
                         }
@@ -785,7 +797,11 @@ fun VaultScreen(
                                 border = BorderStroke(1.dp, VaultYellow.copy(alpha = 0.5f))
                             ) {
                                 Text(
-                                    "$unlockedCount/${categoryItems.size} LIBERADOS",
+                                    if (activeCategory == VaultCategory.EMOTES) {
+                                        "EQUIPADOS ${loadout.equippedEmotes.size}/${VaultLoadout.MAX_EQUIPPED_EMOTES}"
+                                    } else {
+                                        "$unlockedCount/${categoryItems.size} LIBERADOS"
+                                    },
                                     color = VaultYellow,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
@@ -823,12 +839,16 @@ fun VaultScreen(
                         items(categoryItems, key = { it.id }) { item ->
                             val owned = VaultCatalog.isOwned(item, profile)
                             val equipped = isVaultItemEquipped(item, profile, loadout, selectedGlooSkinId)
+                            val slotNumber = if (item.category == VaultCategory.EMOTES && item.emoteId != null) {
+                                loadout.equippedEmotes.indexOf(item.emoteId).takeIf { it >= 0 }?.plus(1)
+                            } else null
                             VaultItemCard(
                                 item = item,
                                 selectedWeaponId = profile.selectedWeaponId,
                                 selected = item.id == selectedItem.id,
                                 owned = owned,
                                 equipped = equipped,
+                                slotNumber = slotNumber,
                                 onClick = { selectedItem = item }
                             )
                         }
@@ -868,6 +888,7 @@ private fun VaultItemCard(
     selected: Boolean,
     owned: Boolean,
     equipped: Boolean,
+    slotNumber: Int? = null,
     onClick: () -> Unit
 ) {
     val rarityCol = vaultRarityColor(item.rarity)
@@ -995,17 +1016,22 @@ private fun VaultItemCard(
                     }
                 }
 
-                // Equipped badge
+                // Equipped badge (shows slot #1-#5 for Emotes!)
                 if (equipped) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(VaultEmerald)
+                            .background(if (slotNumber != null) VaultYellow else VaultEmerald)
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     ) {
-                        Text("EQUIP.", color = VaultBgDeep, fontSize = 7.5.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            if (slotNumber != null) "#$slotNumber" else "EQUIP.",
+                            color = VaultBgDeep,
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
                     }
                 }
 

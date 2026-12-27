@@ -139,6 +139,62 @@ internal fun WeaponSilhouetteGlyph(kind: String, tint: Color = Color.White, modi
                     drawLine(tint, Offset(w * 0.42f, h * 0.56f), Offset(w * 0.66f, h * 0.56f), strokeWidth = h * 0.12f, cap = StrokeCap.Round)
                 }
             }
+            "SNIPER" -> {
+                val p = Path().apply {
+                    // Buttstock
+                    moveTo(w * 0.03f, h * 0.50f)
+                    lineTo(w * 0.22f, h * 0.44f)
+                    lineTo(w * 0.24f, h * 0.56f)
+                    lineTo(w * 0.05f, h * 0.68f)
+                    close()
+                    // Receiver
+                    moveTo(w * 0.22f, h * 0.40f)
+                    lineTo(w * 0.58f, h * 0.40f)
+                    lineTo(w * 0.58f, h * 0.52f)
+                    lineTo(w * 0.22f, h * 0.53f)
+                    close()
+                    // Long precision barrel + muzzle brake
+                    moveTo(w * 0.58f, h * 0.43f)
+                    lineTo(w * 0.94f, h * 0.43f)
+                    lineTo(w * 0.94f, h * 0.48f)
+                    lineTo(w * 0.58f, h * 0.48f)
+                    close()
+                    moveTo(w * 0.93f, h * 0.40f)
+                    lineTo(w * 0.98f, h * 0.40f)
+                    lineTo(w * 0.98f, h * 0.51f)
+                    lineTo(w * 0.93f, h * 0.51f)
+                    close()
+                    // Raised tactical scope
+                    moveTo(w * 0.26f, h * 0.20f)
+                    lineTo(w * 0.56f, h * 0.20f)
+                    lineTo(w * 0.56f, h * 0.30f)
+                    lineTo(w * 0.26f, h * 0.30f)
+                    close()
+                    // Scope mounts
+                    moveTo(w * 0.31f, h * 0.30f)
+                    lineTo(w * 0.35f, h * 0.30f)
+                    lineTo(w * 0.35f, h * 0.40f)
+                    lineTo(w * 0.31f, h * 0.40f)
+                    close()
+                    moveTo(w * 0.47f, h * 0.30f)
+                    lineTo(w * 0.51f, h * 0.30f)
+                    lineTo(w * 0.51f, h * 0.40f)
+                    lineTo(w * 0.47f, h * 0.40f)
+                    close()
+                    // Short mag & grip
+                    moveTo(w * 0.41f, h * 0.52f)
+                    lineTo(w * 0.47f, h * 0.52f)
+                    lineTo(w * 0.48f, h * 0.72f)
+                    lineTo(w * 0.42f, h * 0.72f)
+                    close()
+                    moveTo(w * 0.28f, h * 0.52f)
+                    lineTo(w * 0.34f, h * 0.52f)
+                    lineTo(w * 0.29f, h * 0.74f)
+                    lineTo(w * 0.23f, h * 0.72f)
+                    close()
+                }
+                drawPath(p, color = tint)
+            }
             else -> { // PISTOL
                 rotate(degrees = -14f, pivot = Offset(w / 2f, h / 2f)) {
                     val p = Path().apply {

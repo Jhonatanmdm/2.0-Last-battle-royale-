@@ -546,11 +546,17 @@ internal fun CrosshairReticle(tight: Boolean, modifier: Modifier = Modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val col = if (tight) Color(0xFFFACC15) else Color(0xFFF8FAFC)
+        val shadow = Color(0x99050A14)
+        drawLine(shadow, Offset(cx - gap - len, cy), Offset(cx - gap, cy), strokeWidth = 5.5f)
+        drawLine(shadow, Offset(cx + gap, cy), Offset(cx + gap + len, cy), strokeWidth = 5.5f)
+        drawLine(shadow, Offset(cx, cy - gap - len), Offset(cx, cy - gap), strokeWidth = 5.5f)
+        drawLine(shadow, Offset(cx, cy + gap), Offset(cx, cy + gap + len), strokeWidth = 5.5f)
+        drawCircle(shadow, radius = 4f, center = Offset(cx, cy))
         drawLine(col, Offset(cx - gap - len, cy), Offset(cx - gap, cy), strokeWidth = 3f)
         drawLine(col, Offset(cx + gap, cy), Offset(cx + gap + len, cy), strokeWidth = 3f)
         drawLine(col, Offset(cx, cy - gap - len), Offset(cx, cy - gap), strokeWidth = 3f)
         drawLine(col, Offset(cx, cy + gap), Offset(cx, cy + gap + len), strokeWidth = 3f)
-        drawCircle(col, radius = 2.5f, center = Offset(cx, cy))
+        drawCircle(col, radius = 2.4f, center = Offset(cx, cy))
     }
 }
 

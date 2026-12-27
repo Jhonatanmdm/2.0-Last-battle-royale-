@@ -8,6 +8,7 @@ import {
   loadLootCaseTemplate,
   loadTacticalRifleTemplate,
   loadBackpackTemplate,
+  loadElectrifyBunnyBackpackTemplate,
   CUSTOM_BACKPACK_IDS,
   buildCustomBackpackMesh,
   CAR_SKIN_CONFIGS,
@@ -16,11 +17,12 @@ import {
   loadChickenPetTemplate,
 } from "./entities.js";
 import { createPhysicsWorld } from "./physics.js";
-import { buildWeaponMesh, applySkinToWeaponGroup, disposeWeaponGroup } from "./weapons.js";
+import { buildWeaponMesh, centerWeaponForGroundDisplay, applySkinToWeaponGroup, disposeWeaponGroup } from "./weapons.js";
 import {
   sampleIslandHeight,
   getDeckSurfaceY,
   getRegionNameAt,
+  isPointNearRoad,
   CITIES,
 } from "./solaris_map.js";
 import { buildSolarisIsland } from "./map_builder.js";
@@ -106,12 +108,12 @@ export function buildLobbyScene(isSoftwareGl = false) {
   });
   scene.background = new THREE.Color(0x0b1220);
 
-  // Calibrated natural overcast airfield daylight (matches concrete apron, zero AI neon tint)
-  const hemi = new THREE.HemisphereLight(0xd6dee8, 0x4b4a45, 1.15);
+  // Vibrant blue-sky airbase daylight with warm golden sunset runway reflections
+  const hemi = new THREE.HemisphereLight(0x8fd0ff, 0x7c6244, 1.25);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xf6f2ea, 2.05);
-  keyLight.position.set(-6.5, 11.5, 7.0);
+  const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.25);
+  keyLight.position.set(7.5, 9.5, 6.5);
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.set(isSoftwareGl ? 512 : 1024, isSoftwareGl ? 512 : 1024);
   keyLight.shadow.bias = -0.0004;
@@ -123,21 +125,21 @@ export function buildLobbyScene(isSoftwareGl = false) {
   keyLight.shadow.camera.bottom = -4.2;
   scene.add(keyLight);
 
-  const frontFill = new THREE.DirectionalLight(0xdde4ec, 0.90);
-  frontFill.position.set(5, 6, 10);
+  const frontFill = new THREE.DirectionalLight(0xbbe1ff, 0.95);
+  frontFill.position.set(-5.5, 6.5, 10);
   scene.add(frontFill);
 
-  const rimBlue = new THREE.DirectionalLight(0xb2c0ce, 0.85);
-  rimBlue.position.set(7.5, 5.5, -5.5);
+  const rimBlue = new THREE.DirectionalLight(0x60b8ff, 1.05);
+  rimBlue.position.set(-7.5, 5.5, -5.5);
   scene.add(rimBlue);
 
-  const rimGold = new THREE.PointLight(0xd4cec4, 0.45, 14);
-  rimGold.position.set(-4.5, 2.8, -1.8);
+  const rimGold = new THREE.PointLight(0xffb84d, 0.95, 16);
+  rimGold.position.set(4.8, 3.0, -2.2);
   scene.add(rimGold);
 
-  // Subtle neutral concrete bounce so boots, pants, and gear stay crisply anchored
-  const lobbyBounce = new THREE.PointLight(0xc2beb6, 0.65, 9);
-  lobbyBounce.position.set(0.3, 0.72, 2.6);
+  // Subtle warm sunset tarmac bounce so boots, pants, and pet stay crisply anchored
+  const lobbyBounce = new THREE.PointLight(0xffcf88, 0.78, 10);
+  lobbyBounce.position.set(0.4, 0.72, 2.6);
   scene.add(lobbyBounce);
 
   // Dedicated studio lights for 3D weapon skin inspection (active in Vault / Weapon Showcase)
@@ -211,6 +213,18 @@ export function buildLobbyScene(isSoftwareGl = false) {
     else if (wId === "smg_pulse") scale = 3.15;
     else if (wId === "pistol_viper") scale = 4.10;
     else if (wId === "sg_titan") scale = 2.65;
+    else if (wId === "dmr_woodpecker") scale = 2.55;
+    else if (wId === "sg_m1887") scale = 2.85;
+    else if (wId === "lmg_stoner") scale = 2.25;
+    else if (wId === "ar_scifi") scale = 2.62;
+    else if (wId === "ar_qbz95") scale = 2.68;
+    else if (wId === "sniper_kar98k") scale = 2.22;
+    else if (wId === "sniper_awm_cube") scale = 2.18;
+    else if (wId === "smg_p90_cat") scale = 3.05;
+    else if (wId === "smg_mac10_cat") scale = 3.45;
+    else if (wId === "ar_tactical") scale = 2.66;
+    else if (wId === "ar_custom_mk") scale = 2.62;
+    else if (wId === "melee_katana_cobra") scale = 2.55;
     built.group.scale.setScalar(scale);
     built.group.rotation.y = Math.PI * 0.5;
     built.group.updateMatrixWorld(true);
@@ -274,6 +288,9 @@ export function buildLobbyScene(isSoftwareGl = false) {
     if (modelId === "mochila_militar") {
       itemShowcase.position.y = 1.05;
       loadBackpackTemplate(isSoftwareGl).then((tpl) => handleLoaded(tpl, 1.35, false));
+    } else if (modelId === "electrify_bunny_backpack" || modelId === "pack_electrify_bunny") {
+      itemShowcase.position.y = 1.05;
+      loadElectrifyBunnyBackpackTemplate(isSoftwareGl).then((tpl) => handleLoaded(tpl, 1.48, false));
     } else if (modelId === "supply_crate") {
       itemShowcase.position.y = 0.02;
       loadSupplyCrateTemplate(isSoftwareGl).then((tpl) => handleLoaded(tpl, 1.45, true));
@@ -333,6 +350,66 @@ export function buildLobbyScene(isSoftwareGl = false) {
         tpl.rotation.set(Math.PI / 2, 0, Math.PI / 2);
         wrap.add(tpl);
         handleLoaded(wrap, 1.65, false);
+      });
+    } else if (modelId === "woodpecker") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("dmr_woodpecker", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.05, false);
+    } else if (modelId === "m1887") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("sg_m1887", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 1.92, false);
+    } else if (modelId === "stoner_lmg") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("lmg_stoner", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.15, false);
+    } else if (modelId === "sci_fi_gun") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_scifi", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 1.98, false);
+    } else if (modelId === "qbz95") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_qbz95", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.0, false);
+    } else if (modelId === "kar98k") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("sniper_kar98k", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.18, false);
+    } else if (modelId === "gun_mk20") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_custom_mk", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.02, false);
+    } else if (modelId === "katana_cobra") {
+      itemShowcase.position.y = 1.22;
+      const built = buildWeaponMesh("melee_katana_cobra", "skin_default");
+      built.group.rotation.set(0, Math.PI * 0.5, 0.24);
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.05, false);
+    } else if (modelId === "frag_grenade") {
+      itemShowcase.position.y = 1.05;
+      loadClampedGlbModel("./models/fragmentation_grenade__game_ready_3d_model.glb", {
+        maxTexDim: isSoftwareGl ? 128 : 256,
+        castShadow: false,
+        receiveShadow: true,
+        doubleSide: true,
+        cacheKey: "frag_grenade_" + (isSoftwareGl ? 128 : 256),
+      }).then((tpl) => {
+        if (!tpl || myToken !== previewToken) return;
+        handleLoaded(tpl, 1.05, false);
       });
     } else if (modelId === "opala_coupe") {
       const activeCarSkin = variantId || "car_default";
@@ -630,64 +707,352 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     });
   });
 
-  if (!isSoftwareGl) {
-    loadGlbModel("./models/projeto_estrutural_-_bahia_construcao.glb").then((siteRaw) => {
-      if (!siteRaw) return;
-      siteRaw.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(siteRaw);
-      const sz = new THREE.Vector3();
-      const ctr = new THREE.Vector3();
-      b.getSize(sz);
-      b.getCenter(ctr);
-      const maxDim = Math.max(sz.x, sz.y, sz.z, 0.01);
-      const s = 14.5 / maxDim;
+  loadClampedGlbModel("./models/projeto_estrutural_-_bahia_construcao.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: !isSoftwareGl,
+    receiveShadow: true,
+    doubleSide: true,
+    cacheKey: "bahia_site_" + (isSoftwareGl ? 128 : 256),
+  }).then((siteRaw) => {
+    if (!siteRaw || siteRaw.children.length === 0) return;
+    siteRaw.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(siteRaw);
+    const sz = new THREE.Vector3();
+    const ctr = new THREE.Vector3();
+    b.getSize(sz);
+    b.getCenter(ctr);
+    const maxDim = Math.max(sz.x, sz.y, sz.z, 0.01);
+    const s = 14.5 / maxDim;
+    const wrap = new THREE.Group();
+    const inner = siteRaw.clone(true);
+    inner.scale.setScalar(s);
+    inner.position.set(-ctr.x * s, -b.min.y * s, -ctr.z * s);
+    wrap.add(inner);
+    const sx = 96, szPos = -64; // Vila Nova construction yard
+    const gy = getGroundedY(sx, szPos);
+    wrap.position.set(sx, gy - 0.15, szPos);
+    wrap.rotation.y = 0.25;
+    scene.add(wrap);
+    wrap.updateMatrixWorld(true);
+    const wb = new THREE.Box3().setFromObject(wrap);
+    physics.addBox(wb.min.x, wb.max.x, wb.min.y, wb.max.y, wb.min.z, wb.max.z, "bahia_construcao");
+    island.registerLod(wrap, 240);
+  });
+
+  // ---- Favela houses & Brazilian São João bunting flags in Vila Nova ----
+  loadClampedGlbModel("./models/favela_house.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: !isSoftwareGl,
+    receiveShadow: true,
+    doubleSide: true,
+    cacheKey: "favela_house_" + (isSoftwareGl ? 128 : 256),
+  }).then((houseRaw) => {
+    if (!houseRaw || houseRaw.children.length === 0) return;
+    houseRaw.updateMatrixWorld(true);
+    const hb = new THREE.Box3().setFromObject(houseRaw);
+    const hsz = new THREE.Vector3();
+    const hctr = new THREE.Vector3();
+    hb.getSize(hsz);
+    hb.getCenter(hctr);
+    const hs = 9.5 / Math.max(hsz.x, hsz.y, hsz.z, 0.01);
+    [
+      { x: 84, z: -84, ry: 0.38 },
+      { x: 114, z: -92, ry: -0.45 },
+    ].forEach(({ x, z, ry }) => {
       const wrap = new THREE.Group();
-      const inner = siteRaw.clone(true);
-      inner.scale.setScalar(s);
-      inner.position.set(-ctr.x * s, -b.min.y * s, -ctr.z * s);
+      const inner = houseRaw.clone(true);
+      inner.scale.setScalar(hs);
+      inner.position.set(-hctr.x * hs, -hb.min.y * hs, -hctr.z * hs);
       wrap.add(inner);
-      const sx = 96, szPos = -64; // Vila Nova construction yard
-      const gy = getGroundedY(sx, szPos);
-      wrap.position.set(sx, gy - 0.15, szPos);
-      wrap.rotation.y = 0.25;
+      const gy = getGroundedY(x, z);
+      wrap.position.set(x, gy - 0.12, z);
+      wrap.rotation.y = ry;
       scene.add(wrap);
-      island.registerLod(wrap, 240);
+      wrap.updateMatrixWorld(true);
+      const wb = new THREE.Box3().setFromObject(wrap);
+      physics.addBox(wb.min.x, wb.max.x, wb.min.y, wb.max.y, wb.min.z, wb.max.z, "favela_house");
+      island.registerLod(wrap, 260);
     });
-  }
+  });
+
+  loadClampedGlbModel("./models/bandeirolas_de_sao_joao_-_gratis.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: false,
+    receiveShadow: false,
+    doubleSide: true,
+    cacheKey: "bandeirolas_" + (isSoftwareGl ? 128 : 256),
+  }).then((flagRaw) => {
+    if (!flagRaw || flagRaw.children.length === 0) return;
+    flagRaw.updateMatrixWorld(true);
+    const fb = new THREE.Box3().setFromObject(flagRaw);
+    const fsz = new THREE.Vector3();
+    const fctr = new THREE.Vector3();
+    fb.getSize(fsz);
+    fb.getCenter(fctr);
+    const fs = 13.0 / Math.max(fsz.x, fsz.z, 0.01);
+    [
+      { x: 98, z: -68, ry: 0.18 },
+      { x: 112, z: -52, ry: -0.35 },
+    ].forEach(({ x, z, ry }) => {
+      const wrap = new THREE.Group();
+      const inner = flagRaw.clone(true);
+      inner.scale.setScalar(fs);
+      inner.position.set(-fctr.x * fs, -fctr.y * fs, -fctr.z * fs);
+      wrap.add(inner);
+      const gy = getGroundedY(x, z);
+      wrap.position.set(x, gy + 4.8, z);
+      wrap.rotation.y = ry;
+      scene.add(wrap);
+      island.registerLod(wrap, 220);
+    });
+  });
+
+  loadClampedGlbModel("./models/free_fire_building.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: !isSoftwareGl,
+    receiveShadow: true,
+    doubleSide: true,
+    cacheKey: "ff_building_" + (isSoftwareGl ? 128 : 256),
+  }).then((bRaw) => {
+    if (!bRaw || bRaw.children.length === 0) return;
+    bRaw.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(bRaw);
+    const bsz = new THREE.Vector3();
+    const bctr = new THREE.Vector3();
+    bb.getSize(bsz);
+    bb.getCenter(bctr);
+    const bs = 15.0 / Math.max(bsz.x, bsz.y, bsz.z, 0.01);
+    [
+      { x: -92, z: -52, ry: 0.25 },
+      { x: -142, z: 72, ry: 1.45 },
+    ].forEach(({ x, z, ry }) => {
+      const wrap = new THREE.Group();
+      const inner = bRaw.clone(true);
+      inner.scale.setScalar(bs);
+      inner.position.set(-bctr.x * bs, -bb.min.y * bs, -bctr.z * bs);
+      wrap.add(inner);
+      const gy = getGroundedY(x, z);
+      wrap.position.set(x, gy - 0.14, z);
+      wrap.rotation.y = ry;
+      scene.add(wrap);
+      wrap.updateMatrixWorld(true);
+      const wb = new THREE.Box3().setFromObject(wrap);
+      physics.addBox(wb.min.x, wb.max.x, wb.min.y, wb.max.y, wb.min.z, wb.max.z, "free_fire_building");
+      island.registerLod(wrap, 260);
+    });
+  });
+
+  loadClampedGlbModel("./models/beacon_tower.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: !isSoftwareGl,
+    receiveShadow: false,
+    doubleSide: true,
+    cacheKey: "beacon_tower_" + (isSoftwareGl ? 128 : 256),
+  }).then((tRaw) => {
+    if (!tRaw || tRaw.children.length === 0) return;
+    tRaw.updateMatrixWorld(true);
+    const tb = new THREE.Box3().setFromObject(tRaw);
+    const tsz = new THREE.Vector3();
+    const tctr = new THREE.Vector3();
+    tb.getSize(tsz);
+    tb.getCenter(tctr);
+    const ts = 14.0 / Math.max(tsz.y, 0.01);
+    [
+      { x: 32, z: -118, ry: 0.2 },
+      { x: 138, z: 62, ry: -0.4 },
+    ].forEach(({ x, z, ry }) => {
+      const wrap = new THREE.Group();
+      const inner = tRaw.clone(true);
+      inner.scale.setScalar(ts);
+      inner.position.set(-tctr.x * ts, -tb.min.y * ts, -tctr.z * ts);
+      wrap.add(inner);
+      const gy = getGroundedY(x, z);
+      wrap.position.set(x, gy - 0.1, z);
+      wrap.rotation.y = ry;
+      scene.add(wrap);
+      wrap.updateMatrixWorld(true);
+      const wb = new THREE.Box3().setFromObject(wrap);
+      physics.addBox(wb.min.x, wb.max.x, wb.min.y, wb.max.y, wb.min.z, wb.max.z, "beacon_tower");
+      island.registerLod(wrap, 290);
+    });
+  });
+
+  loadClampedGlbModel("./models/choto_ghar_free_fire.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: !isSoftwareGl,
+    receiveShadow: true,
+    doubleSide: true,
+    cacheKey: "choto_ghar_" + (isSoftwareGl ? 128 : 256),
+  }).then((cRaw) => {
+    if (!cRaw || cRaw.children.length === 0) return;
+    cRaw.updateMatrixWorld(true);
+    const cb = new THREE.Box3().setFromObject(cRaw);
+    const csz = new THREE.Vector3();
+    const cctr = new THREE.Vector3();
+    cb.getSize(csz);
+    cb.getCenter(cctr);
+    const cs = 10.5 / Math.max(csz.x, csz.y, csz.z, 0.01);
+    [
+      { x: 118, z: -60, ry: -0.35 },
+      { x: 108, z: 74, ry: 0.45 },
+    ].forEach(({ x, z, ry }) => {
+      const wrap = new THREE.Group();
+      const inner = cRaw.clone(true);
+      inner.scale.setScalar(cs);
+      inner.position.set(-cctr.x * cs, -cb.min.y * cs, -cctr.z * cs);
+      wrap.add(inner);
+      const gy = getGroundedY(x, z);
+      wrap.position.set(x, gy - 0.12, z);
+      wrap.rotation.y = ry;
+      scene.add(wrap);
+      wrap.updateMatrixWorld(true);
+      const wb = new THREE.Box3().setFromObject(wrap);
+      physics.addBox(wb.min.x, wb.max.x, wb.min.y, wb.max.y, wb.min.z, wb.max.z, "choto_ghar");
+      island.registerLod(wrap, 250);
+    });
+  });
+
+  loadClampedGlbModel("./models/favela_brasileira.glb", {
+    maxTexDim: isSoftwareGl ? 128 : 256,
+    castShadow: !isSoftwareGl,
+    receiveShadow: true,
+    doubleSide: true,
+    cacheKey: "favela_brasileira_" + (isSoftwareGl ? 128 : 256),
+  }).then((fbRaw) => {
+    if (!fbRaw || fbRaw.children.length === 0) return;
+    fbRaw.updateMatrixWorld(true);
+    const fb = new THREE.Box3().setFromObject(fbRaw);
+    const fsz = new THREE.Vector3();
+    const fctr = new THREE.Vector3();
+    fb.getSize(fsz);
+    fb.getCenter(fctr);
+    const fs = 18.0 / Math.max(fsz.x, fsz.y, fsz.z, 0.01);
+    const wrap = new THREE.Group();
+    const inner = fbRaw.clone(true);
+    inner.scale.setScalar(fs);
+    inner.position.set(-fctr.x * fs, -fb.min.y * fs, -fctr.z * fs);
+    wrap.add(inner);
+    const fx = 128, fz = -56;
+    const gy = getGroundedY(fx, fz);
+    wrap.position.set(fx, gy - 0.15, fz);
+    wrap.rotation.y = -0.25;
+    scene.add(wrap);
+    wrap.updateMatrixWorld(true);
+    const wb = new THREE.Box3().setFromObject(wrap);
+    physics.addBox(wb.min.x, wb.max.x, wb.min.y, wb.max.y, wb.min.z, wb.max.z, "favela_brasileira");
+    island.registerLod(wrap, 260);
+  });
+
+  // ---- New scenery GLB models extracted from so-alterados.zip (clamped textures, road-safe placement) ----
+  const placeSoAlteradosScenery = (fileName, targetSize, byHeight, baseRadius, turnOffset, maxSlope = 0.75) => {
+    const cacheTag = fileName.replace(/[^a-z0-9]/gi, "_");
+    loadClampedGlbModel("./models/" + fileName, {
+      maxTexDim: isSoftwareGl ? 128 : 256,
+      castShadow: !isSoftwareGl,
+      receiveShadow: true,
+      doubleSide: true,
+      cacheKey: `${cacheTag}_${isSoftwareGl ? 128 : 256}`,
+    }).then((raw) => {
+      if (!raw || raw.children.length === 0) return;
+      raw.updateMatrixWorld(true);
+      CITIES.forEach((city, ci) => {
+        const obj = raw.clone(true);
+        obj.rotation.y = turnOffset + (ci % 4) * (Math.PI * 0.5);
+        obj.updateMatrixWorld(true);
+        let box = new THREE.Box3().setFromObject(obj);
+        const dim = new THREE.Vector3();
+        box.getSize(dim);
+        const ref = byHeight ? dim.y : Math.max(dim.x, dim.z);
+        if (!Number.isFinite(ref) || ref <= 0.01) return;
+        obj.scale.multiplyScalar(targetSize / ref);
+        obj.updateMatrixWorld(true);
+        box = new THREE.Box3().setFromObject(obj);
+        const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+        const mid = box.getCenter(new THREE.Vector3());
+        let placed = false;
+        for (let pass = 0; pass < 2 && !placed; pass++) {
+          const roadPad = pass === 0 ? 2.2 : 0.8;
+          const slopeLim = pass === 0 ? maxSlope : maxSlope + 1.1;
+          for (let i = 0; i < 96; i++) {
+            const ang = i * 2.39996 + ci * 1.1;
+            const r = baseRadius + (i % 10) * 3.4;
+            const x = city.x + Math.cos(ang) * r;
+            const z = city.z + Math.sin(ang) * r;
+            const y = getGroundedY(x, z);
+            if (y < 0.9) continue;
+            const checks = [[-half.x, -half.z], [half.x, -half.z], [-half.x, half.z], [half.x, half.z], [0, 0]];
+            if (checks.some(([dx, dz]) => isPointNearRoad(x + dx, z + dz, roadPad) || Math.abs(getGroundedY(x + dx, z + dz) - y) > slopeLim)) continue;
+            const shrink = pass === 0 ? 1.0 : 0.6;
+            if (physics.colliders.some((c) => x + half.x * shrink > c.minX && x - half.x * shrink < c.maxX && z + half.z * shrink > c.minZ && z - half.z * shrink < c.maxZ)) continue;
+            obj.position.set(x - mid.x, y - box.min.y - 0.12, z - mid.z);
+            scene.add(obj);
+            physics.addBox(x - half.x, x + half.x, y - 0.1, y + half.y * 2, z - half.z, z + half.z, cacheTag);
+            island.registerLod(obj, 260);
+            placed = true;
+            break;
+          }
+        }
+      });
+    });
+  };
+  placeSoAlteradosScenery("free_fire_building__-_home.glb", 13.5, false, 16, 0, 1.1);
+  placeSoAlteradosScenery("free_fire_house.glb", 11.0, false, 20, 0.4, 1.1);
+  placeSoAlteradosScenery("free_fire_solo_house_by_no_rules_yt.glb", 10.5, false, 24, Math.PI * 0.5, 1.1);
+  placeSoAlteradosScenery("free_fire_rock.glb", 2.4, true, 32, 0, 1.6);
+  placeSoAlteradosScenery("free-fire-smoke-drum.glb", 1.25, true, 10, 0, 1.1);
 
   // ---- Highly visible GROUND LOOT (Weapons + Ammo + Medkits) across ALL 6 cities & crossroads ----
   const LOOT_META = {
-    ar_valkyrie:  { name: "VX-47 VALKYRIE", color: 0x38bdf8, beam: 0x38bdf8 },
-    smg_pulse:    { name: "K-9 PULSO",      color: 0x22c55e, beam: 0x4ade80 },
-    sg_titan:     { name: "T-8 TITÃ",       color: 0xf97316, beam: 0xfb923c },
-    dmr_solaris:  { name: "S-12 SOLARIS",   color: 0xa855f7, beam: 0xc084fc },
-    sniper_apex:  { name: "AWM-X APEX",     color: 0xfacc15, beam: 0xfde047 },
-    pistol_viper: { name: "VP-15 VÍBORA",   color: 0xe2e8f0, beam: 0xcbd5e1 },
-    AMMO:         { name: "Caixa Tática (Munição + Gelo)", color: 0xfacc15, beam: 0xfacc15 },
-    MED:          { name: "Kit Médico + Colete",           color: 0x10b981, beam: 0x34d399 },
+    ar_valkyrie:    { name: "VX-47 VALKYRIE", color: 0x38bdf8, beam: 0x38bdf8 },
+    smg_pulse:      { name: "K-9 PULSO",      color: 0x22c55e, beam: 0x4ade80 },
+    sg_titan:       { name: "T-8 TITÃ",       color: 0xf97316, beam: 0xfb923c },
+    dmr_solaris:    { name: "S-12 SOLARIS",   color: 0xa855f7, beam: 0xc084fc },
+    sniper_apex:    { name: "AWM-X APEX",     color: 0xfacc15, beam: 0xfde047 },
+    pistol_viper:   { name: "VP-15 VÍBORA",   color: 0xe2e8f0, beam: 0xcbd5e1 },
+    dmr_woodpecker: { name: "WOODPECKER",     color: 0xf59e0b, beam: 0xfbbf24 },
+    sg_m1887:       { name: "M1887",          color: 0xef4444, beam: 0xf87171 },
+    lmg_stoner:     { name: "STONER LMG",     color: 0x84cc16, beam: 0xa3e635 },
+    ar_scifi:       { name: "PULSE SCI-FI",   color: 0x22d3ee, beam: 0x67e8f9 },
+    ar_qbz95:       { name: "QBZ-95",         color: 0x34d399, beam: 0x6ee7b7 },
+    sniper_kar98k:  { name: "KAR98K",         color: 0xfbbf24, beam: 0xfde68a },
+    sniper_awm_cube:{ name: "AWM CUBE",       color: 0xf59e0b, beam: 0xfcd34d },
+    smg_p90_cat:    { name: "P90 CAT ATTACC", color: 0xec4899, beam: 0xf472b6 },
+    smg_mac10_cat:  { name: "MAC-10 CAT",     color: 0xa855f7, beam: 0xc084fc },
+    ar_tactical:    { name: "FUZIL TÁTICO",   color: 0x0ea5e9, beam: 0x38bdf8 },
+    ar_custom_mk:   { name: "MK-20 TÁTICO",   color: 0x38bdf8, beam: 0x7dd3fc },
+    melee_katana_cobra: { name: "KATANA COBRA", color: 0xef4444, beam: 0xf87171 },
+    AMMO:           { name: "Caixa Tática (Munição + Gelo)", color: 0xfacc15, beam: 0xfacc15 },
+    MED:            { name: "Kit Médico + Colete",           color: 0x10b981, beam: 0x34d399 },
   };
   const lootSpawns = [
     // SOLARIS CITY
     [-106, -34, "ar_valkyrie"], [-98, -40, "sg_titan"], [-114, -46, "smg_pulse"],
-    [-102, -52, "pistol_viper"], [-112, -26, "AMMO"], [-96, -28, "MED"],
+    [-102, -52, "pistol_viper"], [-112, -26, "AMMO"], [-96, -28, "MED"], [-109, -39, "dmr_woodpecker"],
+    [-94, -46, "ar_qbz95"], [-100, -32, "smg_p90_cat"], [-104, -44, "ar_custom_mk"],
     // FORTE MILITAR
     [6, -118, "ar_valkyrie"], [18, -122, "sniper_apex"], [-12, -130, "dmr_solaris"],
-    [22, -114, "sg_titan"], [0, -126, "AMMO"], [-6, -114, "MED"],
-    // VILA NOVA
-    [108, -40, "ar_valkyrie"], [118, -48, "smg_pulse"], [102, -52, "sg_titan"],
-    [122, -34, "pistol_viper"], [112, -54, "AMMO"], [106, -32, "MED"],
+    [22, -114, "sg_titan"], [0, -126, "AMMO"], [-6, -114, "MED"], [12, -128, "lmg_stoner"],
+    [28, -120, "sniper_kar98k"], [10, -112, "sniper_awm_cube"], [14, -120, "melee_katana_cobra"],
+    // VILA NOVA (now featuring Favela houses, Choto Ghar & São João flags!)
+    [108, -40, "ar_valkyrie"], [118, -48, "smg_pulse"], [102, -52, "sg_m1887"],
+    [122, -34, "pistol_viper"], [112, -54, "AMMO"], [106, -32, "MED"], [94, -76, "ar_scifi"],
+    [102, -62, "ar_qbz95"], [116, -38, "smg_mac10_cat"], [120, -56, "melee_katana_cobra"],
     // PORTO SOLARIS
-    [-122, 66, "ar_valkyrie"], [-134, 58, "sg_titan"], [-118, 82, "smg_pulse"],
-    [-136, 76, "dmr_solaris"], [-126, 60, "AMMO"], [-114, 70, "MED"],
+    [-122, 66, "ar_valkyrie"], [-134, 58, "sg_m1887"], [-118, 82, "smg_pulse"],
+    [-136, 76, "dmr_solaris"], [-126, 60, "AMMO"], [-114, 70, "MED"], [-130, 68, "lmg_stoner"],
+    [-138, 66, "sniper_kar98k"], [-124, 76, "ar_tactical"], [-118, 64, "ar_custom_mk"],
     // VALE SOMBRIO
     [2, 120, "ar_valkyrie"], [14, 128, "sniper_apex"], [-10, 132, "sg_titan"],
-    [6, 138, "smg_pulse"], [-4, 114, "AMMO"], [12, 116, "MED"],
+    [6, 138, "smg_pulse"], [-4, 114, "AMMO"], [12, 116, "MED"], [10, 120, "dmr_woodpecker"],
+    [-12, 122, "ar_qbz95"], [20, 124, "smg_p90_cat"],
     // COSTA DOURADA
     [120, 68, "ar_valkyrie"], [132, 78, "smg_pulse"], [114, 86, "dmr_solaris"],
-    [128, 90, "pistol_viper"], [124, 62, "AMMO"], [112, 74, "MED"],
+    [128, 90, "pistol_viper"], [124, 62, "AMMO"], [112, 74, "MED"], [122, 80, "ar_scifi"],
+    [134, 66, "sniper_kar98k"], [118, 76, "smg_mac10_cat"],
     // Central island crossroads & peaks (easy early pickup right after drop!)
-    [-16, 18, "sniper_apex"], [-22, 54, "ar_valkyrie"], [28, 14, "sg_titan"],
-    [34, 58, "smg_pulse"], [-54, 4, "ar_valkyrie"], [0, 0, "ar_valkyrie"],
+    [-16, 18, "sniper_apex"], [-22, 54, "ar_valkyrie"], [28, 14, "sg_m1887"],
+    [34, 58, "smg_pulse"], [-54, 4, "ar_scifi"], [0, 0, "dmr_woodpecker"],
+    [14, 8, "sniper_awm_cube"], [-12, -10, "ar_tactical"],
     [8, -6, "MED"], [-6, -4, "AMMO"],
   ];
 
@@ -718,16 +1083,41 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     beam.position.y = 2.3;
     wrap.add(beam);
 
+    const GROUND_WEAPON_LEN = {
+      pistol_viper: 0.78,
+      smg_mac10_cat: 0.92,
+      smg_pulse: 1.02,
+      smg_p90_cat: 1.06,
+      sg_m1887: 1.26,
+      sg_titan: 1.34,
+      ar_valkyrie: 1.32,
+      ar_qbz95: 1.28,
+      ar_scifi: 1.30,
+      ar_tactical: 1.32,
+      ar_custom_mk: 1.30,
+      dmr_solaris: 1.34,
+      dmr_woodpecker: 1.40,
+      lmg_stoner: 1.48,
+      sniper_kar98k: 1.56,
+      sniper_awm_cube: 1.58,
+      sniper_apex: 1.62,
+      melee_katana_cobra: 1.34,
+    };
+
     let itemVisual = null;
     if (isWeapon) {
-      const built = buildWeaponMesh(lootType, "skin_default");
+      const targetLen = GROUND_WEAPON_LEN[lootType] || 1.30;
+      const pivot = new THREE.Group();
+      pivot.position.y = 0.44;
+      pivot.rotation.set(0.06, idx * 0.7, 0);
+      const built = buildWeaponMesh(lootType, "skin_default", (readyGroup) => {
+        centerWeaponForGroundDisplay(readyGroup, targetLen);
+      });
       const wGroup = built.group;
-      const wScale = lootType === "sniper_apex" ? 1.55 : (lootType === "pistol_viper" ? 2.4 : 1.85);
-      wGroup.scale.setScalar(wScale);
-      wGroup.rotation.set(0.28, idx * 0.7, 0.08);
-      wGroup.position.y = 0.72;
-      itemVisual = wGroup;
-      wrap.add(wGroup);
+      pivot.add(wGroup);
+      centerWeaponForGroundDisplay(wGroup, targetLen);
+      itemVisual = pivot;
+      wrap.add(pivot);
     } else {
       const fb = new THREE.Mesh(
         lootBoxFallbackGeo,
@@ -744,7 +1134,7 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
       id: `loot_${idx}`,
       mesh: wrap,
       floatObj: itemVisual,
-      baseFloatY: isWeapon ? 0.72 : 0.42,
+      baseFloatY: isWeapon ? 0.44 : 0.42,
       x,
       z,
       y,

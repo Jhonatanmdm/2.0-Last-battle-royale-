@@ -1,5 +1,11 @@
 package com.example.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +45,7 @@ import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsMma
 import androidx.compose.material.icons.filled.VolumeOff
@@ -63,6 +71,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -78,6 +87,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.GameCatalog
 import com.example.data.HudLayoutConfig
+import com.example.data.VaultCatalog
+import com.example.data.VaultLoadout
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CrimsonAlert
@@ -120,10 +131,13 @@ fun MatchHudOverlay(
     onEject: () -> Unit,
     onToggleMute: () -> Unit,
     onLeave: () -> Unit,
-    hudLayout: HudLayoutConfig = HudLayoutConfig()
+    hudLayout: HudLayoutConfig = HudLayoutConfig(),
+    equippedEmotes: List<String> = VaultLoadout.DEFAULT_EQUIPPED_EMOTES,
+    onPlayEmote: (String) -> Unit = {}
 ) {
     var showInventory by remember { mutableStateOf(false) }
     var showFullMap by remember { mutableStateOf(false) }
+    var showEmoteBar by remember { mutableStateOf(false) }
     var mapMarker by remember { mutableStateOf<Pair<Float, Float>?>(null) }
 
     val activeWeaponName = remember(hud.selectedWeaponId, weaponName) {
@@ -155,22 +169,76 @@ fun MatchHudOverlay(
             }
         }
 
-        // Crosshair reticle & sniper scope vignette
-        if (hud.phase == "GROUND" && !hud.matchEnded) {
-            CrosshairReticle(
-                tight = hud.aiming || hud.proning || hud.crouching,
-                modifier = Modifier.align(Alignment.Center)
+        // Pulsing crimson danger edge vignette when HP is critically low (<= 35)
+        if (hud.phase == "GROUND" && hud.hp in 1..35 && !hud.matchEnded) {
+            val pulseAnim = rememberInfiniteTransition(label = "low_hp_pulse")
+            val pulseAlpha by pulseAnim.animateFloat(
+                initialValue = 0.22f,
+                targetValue = 0.56f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 650, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "low_hp_alpha"
             )
-            if (hud.aiming && hud.selectedWeaponId == "sniper_apex") {
+            val severity = ((35 - hud.hp).toFloat() / 35f).coerceIn(0.35f, 1f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val maxDim = maxOf(size.width, size.height)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0.45f to Color.Transparent,
+                        1.0f to CrimsonAlert.copy(alpha = pulseAlpha * severity),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = maxDim * 0.62f
+                    )
+                )
+            }
+        }
+
+        // Crosshair reticle & tactical mil-dot sniper scope (works for ALL 3 sniper rifles!)
+        if (hud.phase == "GROUND" && !hud.matchEnded) {
+            val isSniperEquipped = hud.selectedWeaponId == "sniper_apex" ||
+                hud.selectedWeaponId == "sniper_kar98k" ||
+                hud.selectedWeaponId == "sniper_awm_cube"
+            if (!(hud.aiming && isSniperEquipped)) {
+                CrosshairReticle(
+                    tight = hud.aiming || hud.proning || hud.crouching,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+            if (hud.aiming && isSniperEquipped) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
-                    val radius = minOf(size.width, size.height) * 0.36f
-                    drawRect(color = Color(0xCC000000), topLeft = Offset.Zero, size = Size(cx - radius, size.height))
-                    drawRect(color = Color(0xCC000000), topLeft = Offset(cx + radius, 0f), size = Size(size.width - (cx + radius), size.height))
-                    drawCircle(color = CyberCyan, radius = radius, center = Offset(cx, cy), style = Stroke(width = 3f))
-                    drawLine(CyberCyan, Offset(cx - radius, cy), Offset(cx + radius, cy), strokeWidth = 1.6f)
-                    drawLine(CyberCyan, Offset(cx, cy - radius), Offset(cx, cy + radius), strokeWidth = 1.6f)
+                    val radius = minOf(size.width, size.height) * 0.37f
+                    drawRect(color = Color(0xD8000000), topLeft = Offset.Zero, size = Size(cx - radius, size.height))
+                    drawRect(color = Color(0xD8000000), topLeft = Offset(cx + radius, 0f), size = Size(size.width - (cx + radius), size.height))
+                    drawCircle(color = CyberCyan.copy(alpha = 0.85f), radius = radius, center = Offset(cx, cy), style = Stroke(width = 3.2f))
+                    drawCircle(color = Color(0x55FFFFFF), radius = radius + 6f, center = Offset(cx, cy), style = Stroke(width = 1.2f))
+                    drawLine(CyberCyan.copy(alpha = 0.9f), Offset(cx - radius, cy), Offset(cx + radius, cy), strokeWidth = 1.5f)
+                    drawLine(CyberCyan.copy(alpha = 0.9f), Offset(cx, cy - radius), Offset(cx, cy + radius), strokeWidth = 1.5f)
+                    // Mil-dot rangefinder tick marks
+                    for (step in -3..3) {
+                        if (step == 0) continue
+                        val d = step * (radius * 0.16f)
+                        val tick = if (abs(step) == 2) 10f else 6f
+                        drawLine(Color(0xDDF8FAFC), Offset(cx + d, cy - tick), Offset(cx + d, cy + tick), strokeWidth = 1.6f)
+                        drawLine(Color(0xDDF8FAFC), Offset(cx - tick, cy + d), Offset(cx + tick, cy + d), strokeWidth = 1.6f)
+                    }
+                    drawCircle(CrimsonAlert, radius = 3.2f, center = Offset(cx, cy))
+                }
+                Surface(
+                    color = Color(0xAA070A11),
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
+                ) {
+                    Text(
+                        "MIRA 4X • ${activeWeaponName.uppercase()}",
+                        color = CyberCyan,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
                 }
             }
         }
@@ -313,6 +381,25 @@ fun MatchHudOverlay(
                         Text("${hud.kills}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
                     }
                 }
+                if (hud.phase == "GROUND" && !hud.matchEnded) {
+                    Surface(
+                        color = if (showEmoteBar) Color(0xD8F59E0B) else RefControlFill,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, if (showEmoteBar) Color(0xFFFACC15) else Color(0x66FFFFFF))
+                    ) {
+                        IconButton(
+                            onClick = { showEmoteBar = !showEmoteBar },
+                            modifier = Modifier.testTag("hud_emotes_button")
+                        ) {
+                            Icon(
+                                Icons.Filled.SentimentSatisfiedAlt,
+                                contentDescription = "Emotes",
+                                tint = if (showEmoteBar) Color(0xFF0A1326) else Color.White,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
                 Surface(color = RefControlFill, shape = CircleShape, border = BorderStroke(1.dp, Color(0x66FFFFFF))) {
                     IconButton(onClick = onToggleMute, modifier = Modifier.testTag("hud_mute_button")) {
                         Icon(
@@ -382,7 +469,12 @@ fun MatchHudOverlay(
                                 )
                             }
                             if (hasPrimary) {
-                                WeaponSilhouetteGlyph("RIFLE", Color.White, Modifier.width(74.dp).height(28.dp))
+                                val glyphKind = when {
+                                    hud.primaryWeaponId.startsWith("sniper") -> "SNIPER"
+                                    hud.primaryWeaponId.startsWith("sg_") -> "SHOTGUN"
+                                    else -> "RIFLE"
+                                }
+                                WeaponSilhouetteGlyph(glyphKind, Color.White, Modifier.width(74.dp).height(28.dp))
                             }
                         }
                         Box(
@@ -392,11 +484,18 @@ fun MatchHudOverlay(
                                 .background(Color(0x44FFFFFF))
                         ) {
                             val frac = if (hasPrimary) (hud.ammo.toFloat() / hud.magSize.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) else 0f
+                            val lowAmmo = primaryActive && hasPrimary && frac <= 0.25f && !hud.reloading
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(if (primaryActive) frac else if (hasPrimary) 1f else 0f)
                                     .height(3.dp)
-                                    .background(if (hud.reloading && primaryActive) SolarYellow else Color.White)
+                                    .background(
+                                        when {
+                                            hud.reloading && primaryActive -> SolarYellow
+                                            lowAmmo -> CrimsonAlert
+                                            else -> Color.White
+                                        }
+                                    )
                             )
                         }
                     }
@@ -436,6 +535,77 @@ fun MatchHudOverlay(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Expandable 5-slot universal Emotes quick bar during grounded match play
+        if (showEmoteBar && hud.phase == "GROUND" && !hud.matchEnded) {
+            val emotesToShow = equippedEmotes.mapNotNull { id -> VaultCatalog.byId(id) }.take(5)
+            Surface(
+                color = Color(0xE00A1326),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.2.dp, Color(0xCCFACC15)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+                    .testTag("hud_emote_bar")
+            ) {
+                if (emotesToShow.isEmpty()) {
+                    Text(
+                        "Equipe emotes no Cofre (até 5)",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        emotesToShow.forEachIndexed { idx, emote ->
+                            val accent = try {
+                                Color(android.graphics.Color.parseColor(emote.swatchHex))
+                            } catch (_: Exception) {
+                                SolarYellow
+                            }
+                            Surface(
+                                color = Color(0xCC111D38),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.85f)),
+                                modifier = Modifier
+                                    .widthIn(min = 60.dp)
+                                    .height(50.dp)
+                                    .clickable {
+                                        onPlayEmote(emote.emoteId ?: emote.id)
+                                        showEmoteBar = false
+                                    }
+                                    .testTag("hud_emote_slot_${idx + 1}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "${idx + 1}",
+                                        color = accent,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                    Text(
+                                        emote.name.substringBefore(" "),
+                                        color = Color.White,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }

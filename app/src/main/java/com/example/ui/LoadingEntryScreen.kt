@@ -241,22 +241,40 @@ fun LoadingEntryScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "LAST STAND BATTLE ROYALE",
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 31.sp,
-                        fontWeight = FontWeight.Black,
-                        fontStyle = FontStyle.Italic,
-                        letterSpacing = 1.8.sp,
-                        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
-                    )
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = tipText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.5.dp, SunsetGold.copy(alpha = 0.9f)),
+                        shadowElevation = 6.dp
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_lbr_logo),
+                            contentDescription = "Logotipo oficial Last Stand Battle Royale",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = "LAST STAND BATTLE ROYALE",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 29.sp,
+                                fontWeight = FontWeight.Black,
+                                fontStyle = FontStyle.Italic,
+                                letterSpacing = 1.6.sp,
+                                brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
+                            )
+                        )
+                        Text(
+                            text = tipText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
 
                 // Status row
