@@ -26,6 +26,9 @@ class LocalGuestStore(context: Context) {
     private val _lastDailyClaimDay = MutableStateFlow(prefs.getString(KEY_DAILY_CLAIM_DAY, "") ?: "")
     val lastDailyClaimDay: StateFlow<String> = _lastDailyClaimDay.asStateFlow()
 
+    private val _nicknameConfirmed = MutableStateFlow(prefs.getBoolean(KEY_NICK_CONFIRMED, false))
+    val nicknameConfirmed: StateFlow<Boolean> = _nicknameConfirmed.asStateFlow()
+
     private fun loadProfile(): UserProfile {
         val defaultCallsign = prefs.getString(KEY_CALLSIGN, null) ?: run {
             val code = "CV${Random.nextInt(100, 999)}"
@@ -90,7 +93,68 @@ class LocalGuestStore(context: Context) {
     }
 
     fun updateDisplayName(name: String) {
-        save(_profile.value.copy(displayName = name.trim().take(24)))
+        save(_profile.value.copy(displayName = name.trim().take(NicknameValidator.MAX_NICKNAME_LENGTH)))
+    }
+
+    fun setInitialNickname(raw: String): NicknameValidationResult {
+        val result = NicknameValidator.validate(raw)
+        if (result is NicknameValidationResult.Valid) {
+            val cur = _profile.value
+            val nextOwned = (cur.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+            save(cur.copy(displayName = result.clean, ownedSkinIds = nextOwned))
+            prefs.edit().putBoolean(KEY_NICK_CONFIRMED, true).apply()
+            _nicknameConfirmed.value = true
+        }
+        return result
+    }
+
+    fun renameNickname(raw: String, useCard: Boolean): Pair<Boolean, String> {
+        val validation = NicknameValidator.validate(raw)
+        if (validation is NicknameValidationResult.Invalid) {
+            return false to validation.message
+        }
+        val clean = (validation as NicknameValidationResult.Valid).clean
+        val cur = _profile.value
+        if (clean.equals(cur.displayName, ignoreCase = false)) {
+            return false to "Digite um nick diferente do atual."
+        }
+        return if (useCard) {
+            val cardEvent = NicknameValidator.nextConsumableCardEvent(cur)
+                ?: return false to "Você não possui Cartão Troca Nick. Resgate nos Eventos!"
+            val nextOwned = (cur.ownedSkinIds + cardEvent.usedMarker + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+            save(cur.copy(displayName = clean, ownedSkinIds = nextOwned))
+            prefs.edit().putBoolean(KEY_NICK_CONFIRMED, true).apply()
+            _nicknameConfirmed.value = true
+            true to "Nick alterado para $clean usando 1 Cartão Troca Nick!"
+        } else {
+            if (cur.gems < NicknameValidator.NICKNAME_CHANGE_COST_GEMS) {
+                return false to "Você precisa de ${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes ou 1 Cartão Troca Nick (nos Eventos)."
+            }
+            val nextOwned = (cur.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+            save(
+                cur.copy(
+                    displayName = clean,
+                    gems = (cur.gems - NicknameValidator.NICKNAME_CHANGE_COST_GEMS).coerceAtLeast(0L),
+                    ownedSkinIds = nextOwned
+                )
+            )
+            prefs.edit().putBoolean(KEY_NICK_CONFIRMED, true).apply()
+            _nicknameConfirmed.value = true
+            true to "Nick alterado para $clean (-${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes)!"
+        }
+    }
+
+    fun claimRenameCardEvent(event: NicknameValidator.EventCardDef): Pair<Boolean, String> {
+        val cur = _profile.value
+        if (event.id in cur.ownedSkinIds) {
+            return false to "Cartão já resgatado neste evento!"
+        }
+        if (cur.eliminations < event.goalKills) {
+            return false to "Alcance ${event.goalKills} eliminações para resgatar este cartão."
+        }
+        val nextOwned = (cur.ownedSkinIds + event.id).distinct()
+        save(cur.copy(ownedSkinIds = nextOwned))
+        return true to "Você ganhou +1 Cartão Troca Nick!"
     }
 
     fun equipCharacter(charId: String) {
@@ -278,6 +342,7 @@ class LocalGuestStore(context: Context) {
         private const val KEY_SENS = "sens"
         private const val KEY_AUTO_AIM = "auto_aim"
         private const val KEY_DAILY_CLAIM_DAY = "daily_claim_day"
+        private const val KEY_NICK_CONFIRMED = "nick_confirmed_v1"
 
         fun todayUtcKey(): String {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)

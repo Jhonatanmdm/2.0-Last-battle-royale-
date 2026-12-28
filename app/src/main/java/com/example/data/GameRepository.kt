@@ -35,7 +35,7 @@ class GameRepository(
             ?: throw IllegalStateException("Faça login com Google para acessar o multiplayer online.")
 
     private fun sanitizeDisplayName(raw: String?): String {
-        val cleaned = raw?.trim()?.take(24).orEmpty()
+        val cleaned = raw?.trim()?.take(NicknameValidator.MAX_NICKNAME_LENGTH).orEmpty()
         return if (cleaned.isNotEmpty()) cleaned else "Operador"
     }
 
@@ -185,7 +185,7 @@ class GameRepository(
         }
     }
 
-    suspend fun ensureUserProfile(): Result<UserProfile> {
+    suspend fun ensureUserProfile(preferredNickname: String? = null): Result<UserProfile> {
         var docPath = "users/unauthenticated"
         return try {
             val uid = requireUserId()
@@ -193,12 +193,37 @@ class GameRepository(
             val docRef = db.collection("users").document(uid)
             val snap = docRef.get().await()
             val existing = snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            val validPreferred = preferredNickname
+                ?.let { NicknameValidator.validate(it) }
+                ?.let { (it as? NicknameValidationResult.Valid)?.clean }
+
             if (existing != null) {
-                syncPublicPlayer(existing, "LOBBY")
-                Result.success(existing)
+                val finalProfile = if (
+                    NicknameValidator.MARKER_NICK_CONFIRMED !in existing.ownedSkinIds &&
+                    validPreferred != null
+                ) {
+                    val nextOwned = (existing.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+                    docRef.update(
+                        mapOf(
+                            "displayName" to validPreferred,
+                            "ownedSkinIds" to nextOwned,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                    existing.copy(displayName = validPreferred, ownedSkinIds = nextOwned)
+                } else {
+                    existing
+                }
+                syncPublicPlayer(finalProfile, "LOBBY")
+                Result.success(finalProfile)
             } else {
-                val displayName = sanitizeDisplayName(auth.currentUser?.displayName)
+                val displayName = validPreferred ?: sanitizeDisplayName(auth.currentUser?.displayName)
                 val callsign = buildCallsign(uid)
+                val initialSkins = if (validPreferred != null) {
+                    listOf("skin_default", NicknameValidator.MARKER_NICK_CONFIRMED)
+                } else {
+                    listOf("skin_default")
+                }
                 val payload = mapOf(
                     "userId" to uid,
                     "displayName" to displayName,
@@ -214,7 +239,7 @@ class GameRepository(
                     "selectedWeaponId" to "ar_valkyrie",
                     "selectedWeaponSkinId" to "skin_default",
                     "ownedCharacterIds" to listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"),
-                    "ownedSkinIds" to listOf("skin_default"),
+                    "ownedSkinIds" to initialSkins,
                     "graphicsQuality" to "HIGH",
                     "masterVolume" to 0.85,
                     "sensitivity" to 1.0,
@@ -227,7 +252,8 @@ class GameRepository(
                     id = uid,
                     userId = uid,
                     displayName = displayName,
-                    callsign = callsign
+                    callsign = callsign,
+                    ownedSkinIds = initialSkins
                 )
                 syncPublicPlayer(created, "LOBBY")
                 Result.success(created)

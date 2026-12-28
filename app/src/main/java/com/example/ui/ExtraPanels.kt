@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mail
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.NicknameValidator
 import com.example.data.RankedCatalog
 import com.example.data.UserProfile
 import com.example.ui.theme.BorderSubtle
@@ -155,6 +157,7 @@ private fun AccentDrawerFrame(
 @Composable
 fun EventsPanel(
     profile: UserProfile = UserProfile(userId = ""),
+    onClaimCardEvent: (NicknameValidator.EventCardDef) -> Unit = {},
     onOpenModeSelect: () -> Unit,
     onOpenRanked: () -> Unit = onOpenModeSelect,
     onOpenShop: () -> Unit = onOpenModeSelect,
@@ -270,6 +273,41 @@ fun EventsPanel(
                 }
             }
 
+            NicknameValidator.CARD_EVENTS.forEach { cardEvent ->
+                item(key = cardEvent.id) {
+                    val claimed = cardEvent.id in profile.ownedSkinIds
+                    val used = cardEvent.usedMarker in profile.ownedSkinIds
+                    val progressCurrent = if (cardEvent.goalKills <= 0) 1 else elims.coerceAtMost(cardEvent.goalKills)
+                    val progressGoal = if (cardEvent.goalKills <= 0) 1 else cardEvent.goalKills
+                    val readyToClaim = !claimed && progressCurrent >= progressGoal
+                    val label = when {
+                        used -> "USADO"
+                        claimed -> "RESGATADO"
+                        readyToClaim -> "RESGATAR"
+                        else -> "JOGAR"
+                    }
+                    EventActionCard(
+                        icon = Icons.Filled.ConfirmationNumber,
+                        badge = cardEvent.badge,
+                        title = cardEvent.title,
+                        description = cardEvent.description,
+                        progressText = when {
+                            used -> "Cartão já resgatado e utilizado"
+                            claimed -> "1x Cartão Troca Nick no seu perfil!"
+                            cardEvent.goalKills <= 0 -> "Disponível para resgate imediato"
+                            else -> "$progressCurrent/$progressGoal eliminações"
+                        },
+                        progress = progressCurrent.toFloat() / progressGoal.toFloat(),
+                        actionLabel = label,
+                        accent = if (readyToClaim) EmeraldReady else accentGold,
+                        enabled = !claimed && !used,
+                        onClick = {
+                            if (readyToClaim) onClaimCardEvent(cardEvent) else onStartTraining()
+                        }
+                    )
+                }
+            }
+
             item {
                 // 2. Ranked 28-Tier Sprint
                 EventActionCard(
@@ -343,12 +381,13 @@ private fun EventActionCard(
     progress: Float,
     actionLabel: String,
     accent: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = Color(0xE6181E27),
-        border = BorderStroke(1.dp, Color(0x2EFFFFFF))
+        border = BorderStroke(1.dp, if (enabled) Color(0x2EFFFFFF) else EmeraldReady.copy(alpha = 0.45f))
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(11.dp)) {
             Row(
@@ -386,9 +425,12 @@ private fun EventActionCard(
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = onClick,
+                    enabled = enabled,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (accent == Color(0xFFD9A938)) accent else Color(0xFF2B3543),
-                        contentColor = if (accent == Color(0xFFD9A938)) Color(0xFF10141A) else Color.White
+                        containerColor = if (accent == Color(0xFFD9A938) || accent == EmeraldReady) accent else Color(0xFF2B3543),
+                        contentColor = if (accent == Color(0xFFD9A938) || accent == EmeraldReady) Color(0xFF10141A) else Color.White,
+                        disabledContainerColor = EmeraldReady.copy(alpha = 0.22f),
+                        disabledContentColor = EmeraldReady
                     ),
                     modifier = Modifier.height(48.dp)
                 ) {

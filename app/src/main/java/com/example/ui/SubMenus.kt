@@ -733,15 +733,18 @@ fun SettingsPanel(
     isGuest: Boolean = false,
     onLinkGoogle: () -> Unit = {},
     onOpenHudEditor: () -> Unit = {},
+    onOpenRename: () -> Unit = {},
     onSaveName: (String) -> Unit,
     onSaveSettings: (String, Float, Float, Boolean) -> Unit,
     onClose: () -> Unit
 ) {
-    var nameInput by remember(profile.displayName) { mutableStateOf(profile.displayName) }
     var graphics by remember(profile.graphicsQuality) { mutableStateOf(profile.graphicsQuality) }
     var volume by remember(profile.masterVolume) { mutableFloatStateOf(profile.masterVolume.toFloat()) }
     var sens by remember(profile.sensitivity) { mutableFloatStateOf(profile.sensitivity.toFloat()) }
     var autoAim by remember(profile.autoAimEnabled) { mutableStateOf(profile.autoAimEnabled) }
+    val renameCards = remember(profile.ownedSkinIds) {
+        com.example.data.NicknameValidator.availableCardCount(profile)
+    }
 
     RightSideDrawerFrame("CONFIGURAÇÕES", "Áudio, câmera e gráficos", onClose, 360) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -786,20 +789,36 @@ fun SettingsPanel(
                 }
             }
             item {
-                OutlinedTextField(
-                    value = nameInput,
-                    onValueChange = { if (it.length <= 24) nameInput = it },
-                    label = { Text("Codinome") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = { onSaveName(nameInput) },
-                    colors = ButtonDefaults.buttonColors(containerColor = CyberCyan, contentColor = ObsidianDeep),
-                    modifier = Modifier.height(48.dp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = SlateElevated,
+                    border = BorderStroke(1.dp, BorderSubtle)
                 ) {
-                    Text("SALVAR CODINOME", style = MaterialTheme.typography.labelLarge)
+                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                        Text("NICK ATUAL", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(
+                            text = profile.displayName,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                            color = AmberGold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Troca por 500 diamantes ou 1 Cartão Troca Nick ($renameCards disponível)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = onOpenRename,
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("settings_open_rename_btn")
+                        ) {
+                            Text("TROCAR NICK", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
+                        }
+                    }
                 }
             }
             item {

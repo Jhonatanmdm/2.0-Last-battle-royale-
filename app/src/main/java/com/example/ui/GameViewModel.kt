@@ -10,6 +10,8 @@ import com.example.data.GameCatalog
 import com.example.data.GameModeOption
 import com.example.data.GameRepository
 import com.example.data.MatchRoom
+import com.example.data.NicknameValidationResult
+import com.example.data.NicknameValidator
 import com.example.data.PublicPlayer
 import com.example.data.RoomPlayer
 import com.example.data.ShopItemDef
@@ -131,7 +133,8 @@ data class HudState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModel(
     private val repository: GameRepository,
-    val currentUserId: String
+    val currentUserId: String,
+    private val preferredNickname: String? = null
 ) : ViewModel() {
 
     private val _screen = MutableStateFlow(AppScreen.LOBBY)
@@ -201,7 +204,7 @@ class GameViewModel(
 
     init {
         viewModelScope.launch {
-            val res = repository.ensureUserProfile()
+            val res = repository.ensureUserProfile(preferredNickname)
             if (res.isFailure) {
                 showToast("Erro ao inicializar perfil online")
             }
@@ -442,16 +445,89 @@ class GameViewModel(
     }
 
     fun updateDisplayName(newName: String) {
-        val clean = newName.trim().take(24)
-        if (clean.length < 2) {
-            showToast("Nome deve ter pelo menos 2 caracteres")
+        val validation = NicknameValidator.validate(newName)
+        if (validation is NicknameValidationResult.Invalid) {
+            showToast(validation.message)
             return
         }
+        val clean = (validation as NicknameValidationResult.Valid).clean
         val profile = currentProfile() ?: return
         viewModelScope.launch {
-            repository.updateProfileFields(mapOf("displayName" to clean)).onSuccess {
-                repository.syncPublicPlayer(profile.copy(displayName = clean), "LOBBY")
-                showToast("Codinome salvo!")
+            val nextOwned = (profile.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+            repository.updateProfileFields(
+                mapOf("displayName" to clean, "ownedSkinIds" to nextOwned)
+            ).onSuccess {
+                repository.syncPublicPlayer(profile.copy(displayName = clean, ownedSkinIds = nextOwned), "LOBBY")
+                showToast("Nick salvo!")
+            }
+        }
+    }
+
+    fun renameWithCost(raw: String, useCard: Boolean): Pair<Boolean, String> {
+        val validation = NicknameValidator.validate(raw)
+        if (validation is NicknameValidationResult.Invalid) {
+            return false to validation.message
+        }
+        val clean = (validation as NicknameValidationResult.Valid).clean
+        val profile = currentProfile() ?: return false to "Perfil ainda carregando..."
+        if (clean == profile.displayName) {
+            return false to "Digite um nick diferente do atual."
+        }
+        return if (useCard) {
+            val cardEvent = NicknameValidator.nextConsumableCardEvent(profile)
+                ?: return false to "Você não possui Cartão Troca Nick. Resgate nos Eventos!"
+            val nextOwned = (profile.ownedSkinIds + cardEvent.usedMarker + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+            viewModelScope.launch {
+                repository.updateProfileFields(
+                    mapOf("displayName" to clean, "ownedSkinIds" to nextOwned)
+                ).onSuccess {
+                    repository.syncPublicPlayer(profile.copy(displayName = clean, ownedSkinIds = nextOwned), "LOBBY")
+                    showToast("Nick alterado para $clean usando 1 Cartão!")
+                }.onFailure {
+                    showToast("Falha ao alterar nick")
+                }
+            }
+            true to "Alterando nick com 1 Cartão..."
+        } else {
+            if (profile.gems < NicknameValidator.NICKNAME_CHANGE_COST_GEMS) {
+                return false to "Você precisa de ${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes ou 1 Cartão Troca Nick (nos Eventos)."
+            }
+            val nextGems = (profile.gems - NicknameValidator.NICKNAME_CHANGE_COST_GEMS).coerceAtLeast(0L)
+            val nextOwned = (profile.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
+            viewModelScope.launch {
+                repository.updateProfileFields(
+                    mapOf(
+                        "displayName" to clean,
+                        "gems" to nextGems,
+                        "ownedSkinIds" to nextOwned
+                    )
+                ).onSuccess {
+                    repository.syncPublicPlayer(profile.copy(displayName = clean, gems = nextGems, ownedSkinIds = nextOwned), "LOBBY")
+                    showToast("Nick alterado para $clean (-${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes)!")
+                }.onFailure {
+                    showToast("Falha ao alterar nick")
+                }
+            }
+            true to "Alterando nick (-${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes)..."
+        }
+    }
+
+    fun claimRenameCardEvent(event: NicknameValidator.EventCardDef) {
+        val profile = currentProfile() ?: return
+        if (event.id in profile.ownedSkinIds) {
+            showToast("Cartão já resgatado neste evento!")
+            return
+        }
+        if (profile.eliminations < event.goalKills) {
+            showToast("Alcance ${event.goalKills} eliminações para resgatar este cartão.")
+            return
+        }
+        val nextOwned = (profile.ownedSkinIds + event.id).distinct()
+        viewModelScope.launch {
+            repository.updateProfileFields(mapOf("ownedSkinIds" to nextOwned)).onSuccess {
+                showToast("Você ganhou +1 Cartão Troca Nick!")
+            }.onFailure {
+                showToast("Falha ao resgatar cartão")
             }
         }
     }

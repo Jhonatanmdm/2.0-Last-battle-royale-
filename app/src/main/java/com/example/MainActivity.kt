@@ -71,7 +71,9 @@ import com.example.ui.MailPanel
 import com.example.ui.MatchHudOverlay
 import com.example.ui.MissionsPanel
 import com.example.ui.ModeSelectPanel
+import com.example.ui.NicknameSetupScreen
 import com.example.ui.RankedScreen
+import com.example.ui.RenameNicknameDialog
 import com.example.ui.SettingsPanel
 import com.example.ui.ShopScreen
 import com.example.ui.ThreeGameWebView
@@ -175,6 +177,8 @@ private fun AppRoot() {
     var splashFinished by remember { mutableStateOf(false) }
     var currentUser by remember(auth) { mutableStateOf(auth?.currentUser) }
     var playAsGuest by remember { mutableStateOf(false) }
+    val nicknameConfirmed by localStore.nicknameConfirmed.collectAsStateWithLifecycle()
+    val localProfile by localStore.profile.collectAsStateWithLifecycle()
 
     DisposableEffect(auth) {
         if (auth == null) {
@@ -190,6 +194,20 @@ private fun AppRoot() {
 
     if (!splashFinished) {
         LoadingEntryScreen(onFinished = { splashFinished = true })
+        return
+    }
+
+    // Mandatory nickname creation BEFORE account creation/login (applies to Guests too)
+    if (!nicknameConfirmed) {
+        val suggested = localProfile.displayName.takeIf {
+            it != "Convidado" && it != "Operador"
+        }.orEmpty()
+        NicknameSetupScreen(
+            initialValue = suggested,
+            onConfirm = { chosen ->
+                localStore.setInitialNickname(chosen)
+            }
+        )
         return
     }
 
@@ -237,7 +255,9 @@ private fun GameHostScreen(
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val dbId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(dbId)
-                GameViewModel(GameRepository(db), currentUserId)
+                val preferred = localStore.profile.value.displayName
+                    .takeIf { localStore.nicknameConfirmed.value && it.isNotBlank() }
+                GameViewModel(GameRepository(db), currentUserId, preferred)
             }
         }
     )
@@ -264,6 +284,7 @@ private fun GameHostScreen(
     val toast by vm.toastMessage.collectAsStateWithLifecycle()
 
     var muted by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
     var canClaimDaily by remember(currentUserId) {
         mutableStateOf(localStore.canClaimDailyToday(currentUserId))
     }
@@ -397,6 +418,10 @@ private fun GameHostScreen(
                 onPlayEmote = { emoteId ->
                     engineController.playUiClick()
                     engineController.playEmote(emoteId)
+                },
+                onEditNickname = {
+                    engineController.playUiClick()
+                    showRenameDialog = true
                 },
                 onNavigate = {
                     engineController.playUiClick()
@@ -561,6 +586,10 @@ private fun GameHostScreen(
             )
             AppScreen.EVENTS -> EventsPanel(
                 profile = profile,
+                onClaimCardEvent = { cardEvent ->
+                    engineController.playUiClick()
+                    vm.claimRenameCardEvent(cardEvent)
+                },
                 onOpenModeSelect = { vm.navigate(AppScreen.MODE_SELECT) },
                 onOpenRanked = { vm.navigate(AppScreen.RANKED) },
                 onOpenShop = { vm.navigate(AppScreen.SHOP) },
@@ -620,6 +649,10 @@ private fun GameHostScreen(
                 onOpenHudEditor = {
                     engineController.playUiClick()
                     vm.navigate(AppScreen.HUD_EDITOR)
+                },
+                onOpenRename = {
+                    engineController.playUiClick()
+                    showRenameDialog = true
                 },
                 onSaveName = { vm.updateDisplayName(it) },
                 onSaveSettings = { g, v, s, a ->
@@ -701,6 +734,21 @@ private fun GameHostScreen(
                 }
             )
             AppScreen.LOBBY -> Unit
+        }
+
+        if (showRenameDialog) {
+            RenameNicknameDialog(
+                profile = profile,
+                onRename = { newName, useCard ->
+                    val res = vm.renameWithCost(newName, useCard)
+                    if (res.first) {
+                        engineController.playUiClick()
+                    }
+                    res
+                },
+                onGoEvents = { vm.navigate(AppScreen.EVENTS) },
+                onDismiss = { showRenameDialog = false }
+            )
         }
 
         AnimatedVisibility(

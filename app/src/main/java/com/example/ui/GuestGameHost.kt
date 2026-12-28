@@ -91,6 +91,7 @@ fun GuestGameHostScreen(
     var hud by remember { mutableStateOf(HudState()) }
     var toast by remember { mutableStateOf<String?>(null) }
     var showOnlinePrompt by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
 
     fun triggerGoogleSignIn() {
         onGoogleSignInClicked(
@@ -222,6 +223,10 @@ fun GuestGameHostScreen(
                     engineController.playEmote(emoteId)
                 },
                 onLinkGoogle = { triggerGoogleSignIn() },
+                onEditNickname = {
+                    engineController.playUiClick()
+                    showRenameDialog = true
+                },
                 onNavigate = {
                     engineController.playUiClick()
                     screen = it
@@ -391,6 +396,11 @@ fun GuestGameHostScreen(
             )
             AppScreen.EVENTS -> EventsPanel(
                 profile = profile,
+                onClaimCardEvent = { cardEvent ->
+                    engineController.playUiClick()
+                    val (_, msg) = localStore.claimRenameCardEvent(cardEvent)
+                    toast = msg
+                },
                 onOpenModeSelect = { screen = AppScreen.MODE_SELECT },
                 onOpenRanked = { screen = AppScreen.RANKED },
                 onOpenShop = { screen = AppScreen.SHOP },
@@ -448,12 +458,15 @@ fun GuestGameHostScreen(
                     engineController.playUiClick()
                     screen = AppScreen.HUD_EDITOR
                 },
+                onOpenRename = {
+                    engineController.playUiClick()
+                    showRenameDialog = true
+                },
                 onSaveName = {
-                    if (it.trim().length >= 2) {
-                        localStore.updateDisplayName(it)
-                        toast = "Codinome salvo!"
-                    } else {
-                        toast = "Nome deve ter pelo menos 2 caracteres"
+                    val res = localStore.setInitialNickname(it)
+                    toast = when (res) {
+                        is com.example.data.NicknameValidationResult.Valid -> "Nick salvo!"
+                        is com.example.data.NicknameValidationResult.Invalid -> res.message
                     }
                 },
                 onSaveSettings = { g, v, s, a ->
@@ -578,6 +591,22 @@ fun GuestGameHostScreen(
                     }
                 }
             }
+        }
+
+        if (showRenameDialog) {
+            RenameNicknameDialog(
+                profile = profile,
+                onRename = { newName, useCard ->
+                    val res = localStore.renameNickname(newName, useCard)
+                    if (res.first) {
+                        engineController.playUiClick()
+                        toast = res.second
+                    }
+                    res
+                },
+                onGoEvents = { screen = AppScreen.EVENTS },
+                onDismiss = { showRenameDialog = false }
+            )
         }
 
         AnimatedVisibility(

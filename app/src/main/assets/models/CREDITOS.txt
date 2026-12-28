@@ -1,0 +1,5 @@
+Modelos 3D sob licença CC-BY 4.0 (texturas reduzidas):
+casa_a.glb - Fishboe - https://sketchfab.com/ministephen
+casa_fazenda.glb - MaX3Dd - https://sketchfab.com/MaX3Dd
+casa_b.glb - BoredPain666 - https://sketchfab.com/BoredPain666
+helicoptero.glb - sudreyskr - https://sketchfab.com/sudreyskr

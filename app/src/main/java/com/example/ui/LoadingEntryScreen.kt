@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -244,7 +245,8 @@ fun LoadingEntryScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 8.dp else 12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp),
+                    modifier = Modifier.widthIn(max = 640.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -264,10 +266,11 @@ fun LoadingEntryScreen(
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = (27f * rm.fontScale).coerceIn(16f, 30f).sp,
+                                fontSize = (26f * rm.fontScale).coerceIn(17f, 30f).sp,
+                                lineHeight = (29f * rm.fontScale).coerceIn(19f, 34f).sp,
                                 fontWeight = FontWeight.Black,
                                 fontStyle = FontStyle.Italic,
-                                letterSpacing = if (rm.isCompactWidth) 0.5.sp else 1.4.sp,
+                                letterSpacing = if (rm.isCompactWidth) 0.7.sp else 1.4.sp,
                                 brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
                             )
                         )
@@ -275,7 +278,10 @@ fun LoadingEntryScreen(
                             text = tipText,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = rm.sp(13f)),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = rm.sp(11.5f),
+                                lineHeight = rm.sp(14f)
+                            ),
                             color = TextSecondary
                         )
                     }

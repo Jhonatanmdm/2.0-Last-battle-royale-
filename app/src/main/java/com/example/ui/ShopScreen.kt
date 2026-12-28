@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,14 +24,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AcUnit
@@ -56,7 +59,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +79,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,24 +87,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.GameCatalog
+import com.example.data.GlooSkinCatalog
 import com.example.data.ShopCategory
 import com.example.data.ShopItemDef
 import com.example.data.ShopSubTab
 import com.example.data.UserProfile
 import org.json.JSONObject
 
-private val ShopBgNavy = Color(0xFF060C1A)
-private val ShopPanelGlass = Color(0xD90A152C)
+// Original Last Stand identity: Deep Navy, Black, Gold Yellow, Cyan Accents
+private val ShopBgNavy = Color(0xFF050A16)
+private val ShopBgNavyMid = Color(0xFF0A1429)
+private val ShopPanelGlass = Color(0xE80A142B)
+private val ShopCardBg = Color(0xFF0C1833)
 private val ShopNeonYellow = Color(0xFFFACC15)
+private val ShopAmber = Color(0xFFF59E0B)
 private val ShopNeonCyan = Color(0xFF22D3EE)
-private val ShopCardBg = Color(0xD00D1B36)
 private val ShopDanger = Color(0xFFEF4444)
+private val ShopEmerald = Color(0xFF10B981)
 
 private fun rarityAccent(rarity: String): Color = when (rarity.uppercase()) {
     "LENDÁRIO" -> Color(0xFFFACC15)
-    "ÉPICO" -> Color(0xFFA855F7)
-    "RARO" -> Color(0xFF38BDF8)
-    else -> Color(0xFF64748B)
+    "ÉPICO" -> Color(0xFF38BDF8)
+    "RARO" -> Color(0xFF22D3EE)
+    else -> Color(0xFF94A3B8)
 }
 
 private fun parseHexColor(hex: String): Color = runCatching {
@@ -182,10 +190,12 @@ fun ShopScreen(
 ) {
     BackHandler { onBack() }
 
+    val rm = LocalResponsiveMetrics.current
     var activeCategory by remember { mutableStateOf(ShopCategory.DESTAQUES) }
     var activeSubTab by remember { mutableStateOf(ShopSubTab.NORMAL) }
     var searchQuery by remember { mutableStateOf("") }
     var confirmItem by remember { mutableStateOf<ShopItemDef?>(null) }
+    var inspect3D by remember { mutableStateOf(false) }
 
     val filteredItems = remember(activeCategory, activeSubTab, searchQuery) {
         GameCatalog.itemsFor(activeCategory, activeSubTab, searchQuery)
@@ -198,14 +208,12 @@ fun ShopScreen(
         )
     }
 
-    // Keep selection aligned when switching tabs, categories, or searching
     LaunchedEffect(filteredItems) {
         if (filteredItems.isNotEmpty() && filteredItems.none { it.id == selectedItem.id }) {
             selectedItem = filteredItems.first()
         }
     }
 
-    // Keep live 3D WebView synchronized with currently selected Shop product
     LaunchedEffect(selectedItem.id) {
         onPreviewItem(buildPreviewJson(selectedItem))
     }
@@ -235,686 +243,222 @@ fun ShopScreen(
         (selectedItem.priceCoins <= 0 || profile.coins >= selectedItem.priceCoins)
     val isMissingModel = selectedItem.missingModelFile != null
 
-    val rm = LocalResponsiveMetrics.current
+    val onPrimaryAction: () -> Unit = {
+        if (!isMissingModel) {
+            if (isOwned) {
+                onBuy(selectedItem)
+            } else {
+                confirmItem = selectedItem
+            }
+        }
+    }
+
+    val bgAlpha = if (inspect3D) 0.16f else 0.92f
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.horizontalGradient(
-                    0f to ShopBgNavy.copy(alpha = 0.88f),
-                    0.22f to Color.Transparent,
-                    0.50f to Color.Transparent,
-                    0.62f to ShopBgNavy.copy(alpha = 0.72f),
-                    1f to ShopBgNavy.copy(alpha = 0.94f)
-                )
+                if (inspect3D) {
+                    Brush.verticalGradient(
+                        listOf(
+                            ShopBgNavy.copy(alpha = 0.72f),
+                            Color.Transparent,
+                            ShopBgNavy.copy(alpha = 0.76f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            ShopBgNavy.copy(alpha = bgAlpha),
+                            ShopBgNavyMid.copy(alpha = 0.95f),
+                            Color(0xFF040812)
+                        )
+                    )
+                }
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar: Back + Player pill + Currency counters
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = ShopPanelGlass,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.45f)),
-                        modifier = Modifier.testTag("shop_back_button")
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Voltar ao Lobby",
-                                tint = Color.White
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        color = ShopPanelGlass,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    profile.displayName,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    "Nv. ${profile.level}",
-                                    color = ShopNeonYellow,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                }
+        if (inspect3D) {
+            // Fullscreen live 3D inspection overlay (pointer events pass through middle to Three.js canvas!)
+            ShopInspect3DOverlay(
+                item = selectedItem,
+                isOwned = isOwned,
+                isEquipped = isEquipped,
+                canAfford = canAfford,
+                isMissingModel = isMissingModel,
+                onResetRotation = onResetRotation,
+                onClose3D = { inspect3D = false },
+                onPrimaryAction = onPrimaryAction
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 1. Compact Mobile-First Header (Profile, Level, Coins, Diamonds)
+                ShopTopHeader(
+                    profile = profile,
+                    onBack = onBack
+                )
 
-                // Live balances
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CurrencyPill(
-                        icon = Icons.Filled.MonetizationOn,
-                        iconTint = ShopNeonYellow,
-                        value = profile.coins.toString(),
-                        borderColor = ShopNeonYellow.copy(alpha = 0.5f)
-                    )
-                    CurrencyPill(
-                        icon = Icons.Filled.Diamond,
-                        iconTint = ShopNeonCyan,
-                        value = profile.gems.toString(),
-                        borderColor = ShopNeonCyan.copy(alpha = 0.55f)
-                    )
-                }
-            }
-
-            // Main horizontal split: Left rail | Open Center-Left 3D viewport | Right product grid
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // LEFT VERTICAL CATEGORY RAIL
-                Surface(
-                    color = ShopPanelGlass,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.28f)),
-                    modifier = Modifier
-                        .width(rm.shopRailWidth)
-                        .fillMaxHeight()
-                ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ShopNeonYellow)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Filled.ShoppingCart,
-                                    contentDescription = "Loja",
-                                    tint = ShopBgNavy,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "LOJA",
-                                    color = ShopBgNavy,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 4.dp)
-                        ) {
-                            items(ShopCategory.entries) { cat ->
-                                val active = cat == activeCategory
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .background(
-                                            if (active) Brush.horizontalGradient(
-                                                listOf(ShopNeonYellow.copy(alpha = 0.28f), Color.Transparent)
-                                            ) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-                                        )
-                                        .border(
-                                            width = if (active) 1.dp else 0.dp,
-                                            color = if (active) ShopNeonYellow.copy(alpha = 0.7f) else Color.Transparent,
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                        .clickable {
-                                            activeCategory = cat
-                                            activeSubTab = ShopSubTab.NORMAL
-                                            searchQuery = ""
-                                        }
-                                        .padding(horizontal = 10.dp)
-                                        .testTag("shop_cat_${cat.name.lowercase()}"),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        categoryIcon(cat),
-                                        contentDescription = cat.label,
-                                        tint = if (active) ShopNeonYellow else Color(0xFFB6C6E3),
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(Modifier.width(7.dp))
-                                    Text(
-                                        cat.label,
-                                        color = if (active) ShopNeonYellow else Color.White,
-                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        fontSize = 10.5.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                // 2. Compact Horizontal Category Navigation Bar
+                ShopHorizontalCategories(
+                    activeCategory = activeCategory,
+                    onSelectCategory = { cat ->
+                        activeCategory = cat
+                        activeSubTab = ShopSubTab.NORMAL
+                        searchQuery = ""
                     }
-                }
+                )
 
-                // OPEN CENTER-LEFT 3D VIEWPORT (pointer events pass through to Three.js canvas!)
-                Box(
-                    modifier = Modifier
-                        .weight(1.04f)
-                        .fillMaxHeight()
-                ) {
-                    // Subtle rotate hint button top-right of open 3D zone
-                    Surface(
-                        color = ShopPanelGlass,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.45f)),
+                Spacer(Modifier.height(6.dp))
+
+                if (rm.isPortrait) {
+                    // VERTICAL PHONE LAYOUT (Mobile-First, 2 columns, enlarged preview + sticky COMPRAR)
+                    Column(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp)
                     ) {
-                        IconButton(
-                            onClick = onResetRotation,
-                            modifier = Modifier.testTag("shop_reset_rotation")
-                        ) {
-                            Icon(
-                                Icons.Filled.RotateLeft,
-                                contentDescription = "Resetar rotação 3D",
-                                tint = ShopNeonCyan
-                            )
-                        }
-                    }
-
-                    // Bottom-left selected item summary card (kept compact so gloo walls never clip)
-                    Surface(
-                        color = ShopPanelGlass,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, rarityAccent(selectedItem.rarity).copy(alpha = 0.75f)),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(bottom = 2.dp)
-                    ) {
-                        val realThumb = ShopThumbCache[shopThumbKey(selectedItem)]
-                        val glooExactArt = glooSkinDrawableRes(selectedItem.targetId)
-                        val selectedArtRes = glooExactArt
-                            ?: shopProductDrawableRes(selectedItem.targetId, selectedItem.previewModelId)
-                        val isGlooSel = selectedItem.kind == "GLOO_SKIN"
-                        val isCarSel = selectedItem.kind == "CAR_SKIN"
-                        val isPetSel = selectedItem.kind == "PET_SKIN"
-                        val isGunGlbSel = selectedItem.previewModelId in setOf("awm_cube", "p90_cat_attacc", "mac10_cat_attacc", "tactical_rifle")
-                        val isWepSel = selectedItem.kind == "SKIN" || selectedItem.previewType == "WEAPON" || isGunGlbSel
-                        val selRarityCol = rarityAccent(selectedItem.rarity)
-                        val selPrimary = parseHexColor(selectedItem.swatchHex)
-                        val selSecondary = parseHexColor(selectedItem.secondaryHex)
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = if (isGlooSel) 6.dp else 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            when {
-                                selectedArtRes != null -> {
-                                    Image(
-                                        painter = painterResource(id = selectedArtRes),
-                                        contentDescription = selectedItem.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(width = if (isGlooSel || isCarSel || isWepSel) 60.dp else 46.dp, height = if (isGlooSel || isCarSel || isWepSel) 40.dp else 46.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
-                                    )
-                                }
-                                realThumb != null -> {
-                                    Image(
-                                        bitmap = realThumb,
-                                        contentDescription = selectedItem.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(width = if (isGlooSel || isWepSel || isCarSel) 60.dp else 46.dp, height = if (isGlooSel || isWepSel || isCarSel) 40.dp else 46.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
-                                    )
-                                }
-                                isCarSel -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 62.dp, height = 40.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF060E20))
-                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
-                                    ) {
-                                        CarSkinThumb(
-                                            skinId = selectedItem.targetId,
-                                            primary = selPrimary,
-                                            secondary = selSecondary,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                }
-                                isPetSel -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF060E20))
-                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
-                                    ) {
-                                        PetSkinThumb(
-                                            primary = selPrimary,
-                                            secondary = selSecondary,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                }
-                                isWepSel -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 62.dp, height = 40.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF060E20))
-                                            .border(1.dp, selRarityCol.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
-                                    ) {
-                                        WeaponSkinThumb(
-                                            skinId = if (selectedItem.kind == "SKIN") selectedItem.targetId else "skin_default",
-                                            primary = selPrimary,
-                                            secondary = selSecondary,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                }
-                                selectedItem.kind == "CHARACTER" || selectedItem.kind == "FASHION" -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF0A1428))
-                                            .border(1.dp, selRarityCol.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
-                                    ) {
-                                        CharacterSkinThumb(
-                                            primary = selPrimary,
-                                            secondary = selSecondary,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Surface(
-                                        color = rarityAccent(selectedItem.rarity).copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(4.dp),
-                                        border = BorderStroke(0.8.dp, rarityAccent(selectedItem.rarity).copy(alpha = 0.65f))
-                                    ) {
-                                        Text(
-                                            selectedItem.rarity,
-                                            color = rarityAccent(selectedItem.rarity),
-                                            fontSize = 8.5.sp,
-                                            fontWeight = FontWeight.Black,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                    Surface(
-                                        color = Color(0x55132544),
-                                        shape = RoundedCornerShape(4.dp),
-                                        border = BorderStroke(0.8.dp, ShopNeonCyan.copy(alpha = 0.35f))
-                                    ) {
-                                        Text(
-                                            selectedItem.category.label,
-                                            color = Color(0xFFBAE6FD),
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                    Text(
-                                        if (isMissingModel) "SEM .GLB" else "3D",
-                                        color = if (isMissingModel) Color(0xFFFBBF24) else ShopNeonCyan,
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                                Text(
-                                    selectedItem.name,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 13.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    selectedItem.description,
-                                    color = Color(0xFFCBD5E1),
-                                    fontSize = 9.5.sp,
-                                    lineHeight = 12.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    val statusText = when {
-                                        isEquipped -> "EQUIPADO"
-                                        isOwned -> "NO COFRE"
-                                        selectedItem.priceGems > 0 -> "${selectedItem.priceGems} DIAMANTES"
-                                        selectedItem.priceCoins > 0 -> "${selectedItem.priceCoins} OURO"
-                                        else -> "GRÁTIS"
-                                    }
-                                    val statusCol = when {
-                                        isEquipped -> Color(0xFF34D399)
-                                        isOwned -> ShopNeonCyan
-                                        else -> ShopNeonYellow
-                                    }
-                                    Text(
-                                        statusText,
-                                        color = statusCol,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                    val origPrice = when {
-                                        selectedItem.priceGems > 0 && selectedItem.originalPriceGems > selectedItem.priceGems -> "${selectedItem.originalPriceGems}"
-                                        selectedItem.priceCoins > 0 && selectedItem.originalPriceCoins > selectedItem.priceCoins -> "${selectedItem.originalPriceCoins}"
-                                        else -> null
-                                    }
-                                    if (origPrice != null && !isOwned) {
-                                        Text(
-                                            origPrice,
-                                            color = Color(0xFF94A3B8),
-                                            fontSize = 8.5.sp,
-                                            textDecoration = TextDecoration.LineThrough
-                                        )
-                                    }
-                                }
-                                if (selectedItem.missingModelFile != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0x55EF4444))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.WarningAmber,
-                                            contentDescription = "Modelo ausente",
-                                            tint = Color(0xFFFDE047),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            "Arquivo necessário: ${selectedItem.missingModelFile}",
-                                            color = Color(0xFFFDE047),
-                                            fontSize = 8.5.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // RIGHT PANEL: Sub-tabs + Search + Product Grid + Big Yellow COMPRAR Button
-                Column(
-                    modifier = Modifier
-                        .weight(1.24f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ShopPanelGlass)
-                        .border(1.dp, ShopNeonCyan.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                        .padding(6.dp)
-                ) {
-                    // Category header bar or sub-tabs (sub-tabs shown only on DESTAQUES)
-                    if (activeCategory == ShopCategory.DESTAQUES && searchQuery.isBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            ShopSubTab.entries.forEach { tab ->
-                                val sel = tab == activeSubTab
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (sel) ShopNeonYellow else Color(0x66132544))
-                                        .clickable { activeSubTab = tab }
-                                        .testTag("shop_subtab_${tab.name.lowercase()}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        tab.label,
-                                        color = if (sel) ShopBgNavy else Color(0xFFDBEAFE),
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 10.sp,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x88102242))
-                                .border(1.dp, ShopNeonCyan.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    if (searchQuery.isNotBlank()) Icons.Filled.Search else categoryIcon(activeCategory),
-                                    contentDescription = null,
-                                    tint = ShopNeonYellow,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    if (searchQuery.isNotBlank()) "RESULTADOS DA BUSCA" else activeCategory.label,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.sp
-                                )
-                            }
-                            Surface(
-                                color = ShopNeonYellow.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, ShopNeonYellow.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    "${filteredItems.size} ${if (filteredItems.size == 1) "ITEM" else "ITENS"}",
-                                    color = ShopNeonYellow,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-
-                    // Search bar with clear button
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x99071022))
-                            .border(1.dp, ShopNeonCyan.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-                            .padding(start = 10.dp, end = if (searchQuery.isNotEmpty()) 0.dp else 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Filled.Search,
-                            contentDescription = "Buscar item",
-                            tint = ShopNeonCyan,
-                            modifier = Modifier.size(18.dp)
+                        ShopControlsBlock(
+                            activeCategory = activeCategory,
+                            activeSubTab = activeSubTab,
+                            searchQuery = searchQuery,
+                            resultCount = filteredItems.size,
+                            onSelectSubTab = { activeSubTab = it },
+                            onSearchChange = { searchQuery = it }
                         )
-                        Spacer(Modifier.width(8.dp))
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
-                            cursorBrush = SolidColor(ShopNeonYellow),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("shop_search_input"),
-                            decorationBox = { inner ->
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        "Buscar gelo, skins, roupas, armas...",
-                                        color = Color(0xFF64748B),
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                inner()
-                            }
-                        )
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { searchQuery = "" },
-                                modifier = Modifier.testTag("shop_search_clear")
-                            ) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = "Limpar busca",
-                                    tint = Color(0xFF94A3B8),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
 
-                    Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
 
-                    // 2-column Product Grid so wide 16:9 gloo wall skins show cleanly
-                    if (filteredItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Filled.Search,
-                                    contentDescription = null,
-                                    tint = Color(0xFF64748B),
-                                    modifier = Modifier.size(30.dp)
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    "Nenhum item encontrado para \"$searchQuery\"",
-                                    color = Color(0xFFCBD5E1),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                TextButton(
-                                    onClick = { searchQuery = "" },
-                                    modifier = Modifier.height(48.dp)
-                                ) {
-                                    Text("Limpar busca", color = ShopNeonYellow, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    } else {
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(2),
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 4.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(bottom = 12.dp)
                         ) {
-                            items(filteredItems, key = { it.id }) { item ->
-                                ShopProductCard(
-                                    item = item,
-                                    selected = item.id == selectedItem.id,
-                                    owned = isItemOwned(item),
-                                    equipped = isItemEquipped(item),
-                                    onClick = { selectedItem = item }
+                            // Full-width Enlarged Preview of Selected Product
+                            item(span = { GridItemSpan(2) }, key = "selected_preview_card") {
+                                ShopPreviewCard(
+                                    item = selectedItem,
+                                    isOwned = isOwned,
+                                    isEquipped = isEquipped,
+                                    isMissingModel = isMissingModel,
+                                    compact = false,
+                                    onInspect3D = { inspect3D = true },
+                                    onResetRotation = onResetRotation,
+                                    showBuyButton = false,
+                                    canAfford = canAfford,
+                                    onPrimaryAction = onPrimaryAction
                                 )
                             }
-                        }
-                    }
 
-                    Spacer(Modifier.height(6.dp))
-
-                    // Bottom yellow COMPRAR / EQUIPAR CTA button
-                    Button(
-                        onClick = {
-                            if (isMissingModel) return@Button
-                            if (isOwned) {
-                                onBuy(selectedItem)
+                            if (filteredItems.isEmpty()) {
+                                item(span = { GridItemSpan(2) }, key = "empty_search_state") {
+                                    ShopEmptyState(
+                                        query = searchQuery,
+                                        onClear = { searchQuery = "" }
+                                    )
+                                }
                             } else {
-                                confirmItem = selectedItem
+                                items(filteredItems, key = { it.id }) { item ->
+                                    ShopProductCard(
+                                        item = item,
+                                        selected = item.id == selectedItem.id,
+                                        owned = isItemOwned(item),
+                                        equipped = isItemEquipped(item),
+                                        onClick = { selectedItem = item }
+                                    )
+                                }
                             }
-                        },
-                        enabled = !isMissingModel && !isEquipped && (isOwned || canAfford),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isOwned) ShopNeonCyan else ShopNeonYellow,
-                            contentColor = ShopBgNavy,
-                            disabledContainerColor = if (isEquipped) Color(0x4410B981) else Color(0xFF334155),
-                            disabledContentColor = if (isEquipped) Color(0xFF6EE7B7) else Color(0xFF94A3B8)
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("shop_buy_button")
-                    ) {
-                        val ctaIcon = when {
-                            isMissingModel -> Icons.Filled.WarningAmber
-                            isEquipped -> Icons.Filled.CheckCircle
-                            isOwned && selectedItem.kind == "GLOO_SKIN" -> Icons.Filled.Shield
-                            else -> Icons.Filled.ShoppingCart
                         }
-                        Icon(
-                            ctaIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+
+                        // Sticky Accessible Bottom Buy Bar
+                        ShopStickyBuyFooter(
+                            item = selectedItem,
+                            isOwned = isOwned,
+                            isEquipped = isEquipped,
+                            canAfford = canAfford,
+                            isMissingModel = isMissingModel,
+                            onPrimaryAction = onPrimaryAction
                         )
-                        Spacer(Modifier.width(8.dp))
-                        val label = when {
-                            isMissingModel -> "MODELO .GLB NECESSÁRIO"
-                            isEquipped -> "EQUIPADO"
-                            isOwned && (
-                                selectedItem.kind == "CHARACTER" ||
-                                    selectedItem.kind == "SKIN" ||
-                                    selectedItem.kind == "GLOO_SKIN" ||
-                                    selectedItem.kind == "CAR_SKIN" ||
-                                    selectedItem.kind == "PET_SKIN" ||
-                                    selectedItem.kind == "BACKPACK_SKIN"
-                                ) -> "EQUIPAR"
-                            isOwned -> "JÁ ADQUIRIDO"
-                            !canAfford -> "SALDO INSUFICIENTE"
-                            selectedItem.priceGems > 0 -> "COMPRAR • ${selectedItem.priceGems} 💎"
-                            selectedItem.priceCoins > 0 -> "COMPRAR • ${selectedItem.priceCoins} OURO"
-                            else -> "RESGATAR GRÁTIS"
+                    }
+                } else {
+                    // LANDSCAPE LAYOUT (Responsive split: grid left + enlarged preview & big COMPRAR right)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp)
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Left: Sub-tabs + Full-width Search + Smooth 2/3-col Product Grid
+                        Column(
+                            modifier = Modifier
+                                .weight(if (rm.isCompactWidth) 1.18f else 1.32f)
+                                .fillMaxHeight()
+                        ) {
+                            ShopControlsBlock(
+                                activeCategory = activeCategory,
+                                activeSubTab = activeSubTab,
+                                searchQuery = searchQuery,
+                                resultCount = filteredItems.size,
+                                onSelectSubTab = { activeSubTab = it },
+                                onSearchChange = { searchQuery = it }
+                            )
+
+                            Spacer(Modifier.height(6.dp))
+
+                            if (filteredItems.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ShopEmptyState(
+                                        query = searchQuery,
+                                        onClear = { searchQuery = "" }
+                                    )
+                                }
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(rm.shopGridColumns),
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(bottom = 6.dp)
+                                ) {
+                                    items(filteredItems, key = { it.id }) { item ->
+                                        ShopProductCard(
+                                            item = item,
+                                            selected = item.id == selectedItem.id,
+                                            owned = isItemOwned(item),
+                                            equipped = isItemEquipped(item),
+                                            onClick = { selectedItem = item }
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Text(label, fontWeight = FontWeight.Black, fontSize = 13.sp)
+
+                        // Right: Enlarged Selected Product Showcase + Big Yellow COMPRAR Button
+                        Column(
+                            modifier = Modifier
+                                .weight(0.92f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            ShopPreviewCard(
+                                item = selectedItem,
+                                isOwned = isOwned,
+                                isEquipped = isEquipped,
+                                isMissingModel = isMissingModel,
+                                compact = rm.isCompactHeight,
+                                onInspect3D = { inspect3D = true },
+                                onResetRotation = onResetRotation,
+                                showBuyButton = true,
+                                canAfford = canAfford,
+                                onPrimaryAction = onPrimaryAction,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
             }
@@ -930,7 +474,7 @@ fun ShopScreen(
         }
         AlertDialog(
             onDismissRequest = { confirmItem = null },
-            containerColor = Color(0xFF0F1B33),
+            containerColor = Color(0xFF0C1833),
             title = {
                 Text(
                     "Confirmar compra",
@@ -969,6 +513,810 @@ fun ShopScreen(
 }
 
 @Composable
+private fun ShopTopHeader(
+    profile: UserProfile,
+    onBack: () -> Unit
+) {
+    val rm = LocalResponsiveMetrics.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xF0050B18))
+            .border(width = 0.8.dp, color = ShopNeonCyan.copy(alpha = 0.22f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Surface(
+                color = Color(0xFF0C1936),
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable(onClick = onBack)
+                    .testTag("shop_back_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar ao Lobby",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Profile chip with compact level
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_lbr_logo),
+                    contentDescription = "Perfil",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .border(1.1.dp, ShopNeonYellow.copy(alpha = 0.85f), RoundedCornerShape(7.dp))
+                )
+                Column {
+                    Text(
+                        profile.displayName,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = if (rm.isCompactWidth) 11.5.sp else 12.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            "Nv. ${profile.level}",
+                            color = ShopNeonYellow,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            "• LOJA",
+                            color = ShopNeonCyan,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Live currency pills
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            CurrencyPill(
+                icon = Icons.Filled.MonetizationOn,
+                iconTint = ShopNeonYellow,
+                value = profile.coins.toString(),
+                borderColor = ShopNeonYellow.copy(alpha = 0.6f)
+            )
+            CurrencyPill(
+                icon = Icons.Filled.Diamond,
+                iconTint = ShopNeonCyan,
+                value = profile.gems.toString(),
+                borderColor = ShopNeonCyan.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShopHorizontalCategories(
+    activeCategory: ShopCategory,
+    onSelectCategory: (ShopCategory) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xD8081227))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ShopCategory.entries.forEach { cat ->
+            val active = cat == activeCategory
+            Surface(
+                color = if (active) ShopNeonYellow else Color(0xFF0E1D3D),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(
+                    width = if (active) 1.4.dp else 0.9.dp,
+                    color = if (active) Color(0xFFFEF08A) else ShopNeonCyan.copy(alpha = 0.25f)
+                ),
+                modifier = Modifier
+                    .height(34.dp)
+                    .clickable { onSelectCategory(cat) }
+                    .testTag("shop_cat_${cat.name.lowercase()}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        categoryIcon(cat),
+                        contentDescription = cat.label,
+                        tint = if (active) ShopBgNavy else ShopNeonCyan,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        cat.label,
+                        color = if (active) ShopBgNavy else Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = if (active) FontStyle.Italic else FontStyle.Normal,
+                        fontSize = 10.5.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopControlsBlock(
+    activeCategory: ShopCategory,
+    activeSubTab: ShopSubTab,
+    searchQuery: String,
+    resultCount: Int,
+    onSelectSubTab: (ShopSubTab) -> Unit,
+    onSearchChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (activeCategory == ShopCategory.DESTAQUES && searchQuery.isBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                ShopSubTab.entries.forEach { tab ->
+                    val sel = tab == activeSubTab
+                    Surface(
+                        color = if (sel) ShopNeonCyan.copy(alpha = 0.22f) else Color(0xFF0A1630),
+                        shape = RoundedCornerShape(7.dp),
+                        border = BorderStroke(1.dp, if (sel) ShopNeonCyan else Color(0x3338BDF8)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                            .clickable { onSelectSubTab(tab) }
+                            .testTag("shop_subtab_${tab.name.lowercase()}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                tab.label,
+                                color = if (sel) ShopNeonCyan else Color(0xFFCBD5E1),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 9.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xFF0A1630))
+                    .border(1.dp, ShopNeonCyan.copy(alpha = 0.25f), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        if (searchQuery.isNotBlank()) Icons.Filled.Search else categoryIcon(activeCategory),
+                        contentDescription = null,
+                        tint = ShopNeonYellow,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        if (searchQuery.isNotBlank()) "BUSCA: \"$searchQuery\"" else activeCategory.label,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    "$resultCount ${if (resultCount == 1) "ITEM" else "ITENS"}",
+                    color = ShopNeonYellow,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+
+        // Responsive Search Field
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFF071024))
+                .border(1.dp, ShopNeonCyan.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                .padding(start = 10.dp, end = if (searchQuery.isNotEmpty()) 2.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Search,
+                contentDescription = "Buscar item",
+                tint = ShopNeonCyan,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(Modifier.width(7.dp))
+            BasicTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                cursorBrush = SolidColor(ShopNeonYellow),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("shop_search_input"),
+                decorationBox = { inner ->
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            "Buscar skins, armas, gelos, roupas...",
+                            color = Color(0xFF64748B),
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    inner()
+                }
+            )
+            if (searchQuery.isNotEmpty()) {
+                IconButton(
+                    onClick = { onSearchChange("") },
+                    modifier = Modifier.size(36.dp).testTag("shop_search_clear")
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Limpar busca",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopPreviewCard(
+    item: ShopItemDef,
+    isOwned: Boolean,
+    isEquipped: Boolean,
+    isMissingModel: Boolean,
+    compact: Boolean,
+    canAfford: Boolean,
+    showBuyButton: Boolean,
+    onInspect3D: () -> Unit,
+    onResetRotation: () -> Unit,
+    onPrimaryAction: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = rarityAccent(item.rarity)
+    val swatch = parseHexColor(item.swatchHex)
+    val secondary = parseHexColor(item.secondaryHex)
+    val isGems = item.priceGems > 0
+    val price = if (isGems) item.priceGems else item.priceCoins
+    val orig = if (isGems) item.originalPriceGems else item.originalPriceCoins
+
+    Surface(
+        color = ShopPanelGlass,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.85f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .then(if (showBuyButton) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                .padding(if (compact) 8.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+        ) {
+            // Enlarged Product Artwork Showcase
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (showBuyButton) Modifier.weight(1f)
+                        else Modifier.aspectRatio(16f / 10f)
+                    )
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(swatch.copy(alpha = 0.45f), Color(0xFF060E20))
+                        )
+                    )
+                    .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            ) {
+                ShopArtwork(
+                    item = item,
+                    swatchCol = swatch,
+                    secondaryCol = secondary,
+                    modifier = Modifier.fillMaxSize(),
+                    iconSize = 52
+                )
+
+                // Discount Badge Top-Left
+                if (item.discountPercent > 0 && !isOwned) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .clip(RoundedCornerShape(bottomEnd = 10.dp))
+                            .background(ShopNeonYellow)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            "-${item.discountPercent}%",
+                            color = ShopBgNavy,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                }
+
+                // Category + 3D inspect buttons Top-Right
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!isMissingModel) {
+                        Surface(
+                            color = Color(0xCC060E20),
+                            shape = RoundedCornerShape(7.dp),
+                            border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .clickable(onClick = onInspect3D)
+                                .testTag("shop_inspect_3d_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Filled.ViewInAr, "Ver em 3D", tint = ShopNeonCyan, modifier = Modifier.size(13.dp))
+                                Text("3D", color = ShopNeonCyan, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        Surface(
+                            color = Color(0xCC060E20),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clickable(onClick = onResetRotation)
+                                .testTag("shop_reset_rotation")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.RotateLeft, "Resetar rotação 3D", tint = ShopNeonCyan, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+
+                // Status Pill Bottom-Left
+                Surface(
+                    color = when {
+                        isMissingModel -> ShopDanger.copy(alpha = 0.9f)
+                        isEquipped -> ShopEmerald
+                        isOwned -> Color(0xEE0891B2)
+                        else -> Color(0xCC050C1B)
+                    },
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                ) {
+                    Text(
+                        when {
+                            isMissingModel -> "SEM .GLB"
+                            isEquipped -> "EQUIPADO"
+                            isOwned -> "NO COFRE"
+                            else -> item.category.label
+                        },
+                        color = if (isEquipped) ShopBgNavy else Color.White,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            // Item Info
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (compact && showBuyButton) Modifier else Modifier.verticalScroll(rememberScrollState(), enabled = false)),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        item.name,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = if (compact) 13.5.sp else 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        color = accent.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(5.dp),
+                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.7f))
+                    ) {
+                        Text(
+                            item.rarity,
+                            color = accent,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    item.description,
+                    color = Color(0xFFCBD5E1),
+                    fontSize = if (compact) 9.5.sp else 11.sp,
+                    lineHeight = if (compact) 12.sp else 14.5.sp,
+                    maxLines = if (compact) 2 else 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (item.missingModelFile != null) {
+                    Text(
+                        "Arquivo necessário: ${item.missingModelFile}",
+                        color = Color(0xFFFDE047),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Price + Discount row
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    if (isOwned) {
+                        Text(
+                            if (isEquipped) "EQUIPADO ATUALMENTE" else "DISPONÍVEL NO SEU COFRE",
+                            color = if (isEquipped) Color(0xFF34D399) else ShopNeonCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    } else if (price == 0) {
+                        Text("GRÁTIS", color = Color(0xFF6EE7B7), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    } else {
+                        Icon(
+                            if (isGems) Icons.Filled.Diamond else Icons.Filled.MonetizationOn,
+                            contentDescription = null,
+                            tint = if (isGems) ShopNeonCyan else ShopNeonYellow,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            price.toString(),
+                            color = if (isGems) ShopNeonCyan else ShopNeonYellow,
+                            fontSize = if (compact) 16.sp else 19.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        if (orig > price) {
+                            Text(
+                                orig.toString(),
+                                color = Color(0xFF94A3B8),
+                                fontSize = 11.5.sp,
+                                textDecoration = TextDecoration.LineThrough
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showBuyButton) {
+                ShopPrimaryCtaButton(
+                    item = item,
+                    isOwned = isOwned,
+                    isEquipped = isEquipped,
+                    canAfford = canAfford,
+                    isMissingModel = isMissingModel,
+                    onClick = onPrimaryAction
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopStickyBuyFooter(
+    item: ShopItemDef,
+    isOwned: Boolean,
+    isEquipped: Boolean,
+    canAfford: Boolean,
+    isMissingModel: Boolean,
+    onPrimaryAction: () -> Unit
+) {
+    val isGems = item.priceGems > 0
+    val price = if (isGems) item.priceGems else item.priceCoins
+    val orig = if (isGems) item.originalPriceGems else item.originalPriceCoins
+    Surface(
+        color = Color(0xF5050B18),
+        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
+        border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(0.85f)) {
+                Text(
+                    item.name,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isOwned) {
+                        Text(
+                            if (isEquipped) "EQUIPADO" else "NO COFRE",
+                            color = if (isEquipped) Color(0xFF34D399) else ShopNeonCyan,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    } else if (price == 0) {
+                        Text("GRÁTIS", color = Color(0xFF6EE7B7), fontSize = 13.sp, fontWeight = FontWeight.Black)
+                    } else {
+                        Icon(
+                            if (isGems) Icons.Filled.Diamond else Icons.Filled.MonetizationOn,
+                            contentDescription = null,
+                            tint = if (isGems) ShopNeonCyan else ShopNeonYellow,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            price.toString(),
+                            color = if (isGems) ShopNeonCyan else ShopNeonYellow,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        if (orig > price) {
+                            Text(
+                                orig.toString(),
+                                color = Color(0xFF64748B),
+                                fontSize = 10.5.sp,
+                                textDecoration = TextDecoration.LineThrough
+                            )
+                        }
+                    }
+                }
+            }
+            Box(modifier = Modifier.weight(1.15f)) {
+                ShopPrimaryCtaButton(
+                    item = item,
+                    isOwned = isOwned,
+                    isEquipped = isEquipped,
+                    canAfford = canAfford,
+                    isMissingModel = isMissingModel,
+                    onClick = onPrimaryAction
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopPrimaryCtaButton(
+    item: ShopItemDef,
+    isOwned: Boolean,
+    isEquipped: Boolean,
+    canAfford: Boolean,
+    isMissingModel: Boolean,
+    onClick: () -> Unit
+) {
+    val label = when {
+        isMissingModel -> "MODELO .GLB NECESSÁRIO"
+        isEquipped -> "EQUIPADO"
+        isOwned && (
+            item.kind == "CHARACTER" ||
+                item.kind == "SKIN" ||
+                item.kind == "GLOO_SKIN" ||
+                item.kind == "CAR_SKIN" ||
+                item.kind == "PET_SKIN" ||
+                item.kind == "BACKPACK_SKIN"
+            ) -> "EQUIPAR"
+        isOwned -> "JÁ ADQUIRIDO"
+        !canAfford -> "SALDO INSUFICIENTE"
+        item.priceGems > 0 -> "COMPRAR"
+        item.priceCoins > 0 -> "COMPRAR"
+        else -> "RESGATAR GRÁTIS"
+    }
+    val ctaIcon = when {
+        isMissingModel -> Icons.Filled.WarningAmber
+        isEquipped -> Icons.Filled.CheckCircle
+        isOwned && item.kind == "GLOO_SKIN" -> Icons.Filled.Shield
+        else -> Icons.Filled.ShoppingCart
+    }
+    Button(
+        onClick = onClick,
+        enabled = !isMissingModel && !isEquipped && (isOwned || canAfford),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isOwned) ShopNeonCyan else ShopNeonYellow,
+            contentColor = ShopBgNavy,
+            disabledContainerColor = if (isEquipped) Color(0x4410B981) else Color(0xFF1E293B),
+            disabledContentColor = if (isEquipped) Color(0xFF6EE7B7) else Color(0xFF94A3B8)
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("shop_buy_button")
+    ) {
+        Icon(ctaIcon, contentDescription = null, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(
+            label,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            fontSize = 14.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ShopInspect3DOverlay(
+    item: ShopItemDef,
+    isOwned: Boolean,
+    isEquipped: Boolean,
+    canAfford: Boolean,
+    isMissingModel: Boolean,
+    onResetRotation: () -> Unit,
+    onClose3D: () -> Unit,
+    onPrimaryAction: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = ShopPanelGlass,
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.6f)),
+                modifier = Modifier.clickable(onClick = onClose3D)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar para loja", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text("VOLTAR À LOJA", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                }
+            }
+            Surface(
+                color = ShopPanelGlass,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clickable(onClick = onResetRotation)
+                    .testTag("shop_reset_rotation")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.RotateLeft, "Resetar rotação 3D", tint = ShopNeonCyan, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        Surface(
+            color = ShopPanelGlass,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.2.dp, rarityAccent(item.rarity).copy(alpha = 0.8f)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.name, color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Arraste na tela para girar o modelo 3D", color = ShopNeonCyan, fontSize = 10.sp)
+                }
+                Box(modifier = Modifier.width(168.dp)) {
+                    ShopPrimaryCtaButton(
+                        item = item,
+                        isOwned = isOwned,
+                        isEquipped = isEquipped,
+                        canAfford = canAfford,
+                        isMissingModel = isMissingModel,
+                        onClick = onPrimaryAction
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopEmptyState(
+    query: String,
+    onClear: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(vertical = 28.dp, horizontal = 16.dp)
+    ) {
+        Icon(
+            Icons.Filled.Search,
+            contentDescription = null,
+            tint = Color(0xFF64748B),
+            modifier = Modifier.size(34.dp)
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Nenhum item encontrado para \"$query\"",
+            color = Color(0xFFCBD5E1),
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(6.dp))
+        TextButton(onClick = onClear, modifier = Modifier.height(48.dp)) {
+            Text("Limpar busca", color = ShopNeonYellow, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+@Composable
 private fun CurrencyPill(
     icon: ImageVector,
     iconTint: Color,
@@ -976,22 +1324,102 @@ private fun CurrencyPill(
     borderColor: Color
 ) {
     Surface(
-        color = ShopPanelGlass,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, borderColor)
+        color = Color(0xFF0A152E),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.1.dp, borderColor)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(5.dp))
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 value,
                 color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 12.sp
+                fontWeight = FontWeight.Black,
+                fontSize = 11.5.sp,
+                maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+private fun ShopArtwork(
+    item: ShopItemDef,
+    swatchCol: Color,
+    secondaryCol: Color,
+    modifier: Modifier = Modifier,
+    iconSize: Int = 22
+) {
+    val realThumb = ShopThumbCache[shopThumbKey(item)]
+    val glooExactArt = glooSkinDrawableRes(item.targetId)
+    val productArtRes = shopProductDrawableRes(item.targetId, item.previewModelId)
+    val isGunGlbCard = item.previewModelId in setOf("awm_cube", "p90_cat_attacc", "mac10_cat_attacc", "tactical_rifle")
+    when {
+        glooExactArt != null -> Image(
+            painter = painterResource(id = glooExactArt),
+            contentDescription = item.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+        productArtRes != null -> Image(
+            painter = painterResource(id = productArtRes),
+            contentDescription = item.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+        realThumb != null -> Image(
+            bitmap = realThumb,
+            contentDescription = item.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+        item.kind == "CAR_SKIN" -> CarSkinThumb(
+            skinId = item.targetId,
+            primary = swatchCol,
+            secondary = secondaryCol,
+            modifier = modifier
+        )
+        item.kind == "PET_SKIN" -> PetSkinThumb(
+            primary = swatchCol,
+            secondary = secondaryCol,
+            modifier = modifier
+        )
+        item.kind == "SKIN" || item.previewType == "WEAPON" || isGunGlbCard -> WeaponSkinThumb(
+            skinId = if (item.kind == "SKIN") item.targetId else "skin_default",
+            primary = swatchCol,
+            secondary = secondaryCol,
+            modifier = modifier
+        )
+        item.kind == "BACKPACK_SKIN" || item.previewModelId == "mochila_militar" -> BackpackShapeThumb(
+            backpackId = if (item.kind == "BACKPACK_SKIN") item.targetId else "vault_pack_default",
+            primary = swatchCol,
+            secondary = secondaryCol,
+            modifier = modifier
+        )
+        item.kind == "CHARACTER" || item.kind == "FASHION" -> CharacterSkinThumb(
+            primary = swatchCol,
+            secondary = secondaryCol,
+            modifier = modifier
+        )
+        else -> Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size((iconSize + 24).dp)
+                    .clip(CircleShape)
+                    .background(Color(0x66060C1A))
+                    .border(1.dp, swatchCol.copy(alpha = 0.7f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    itemKindIcon(item),
+                    contentDescription = item.name,
+                    tint = if (item.missingModelFile != null) Color(0xFFFDE047) else swatchCol,
+                    modifier = Modifier.size(iconSize.dp)
+                )
+            }
         }
     }
 }
@@ -1007,121 +1435,41 @@ private fun ShopProductCard(
     val accentCol = rarityAccent(item.rarity)
     val borderCol = when {
         selected -> ShopNeonYellow
-        equipped -> Color(0xFF10B981)
-        else -> accentCol.copy(alpha = 0.65f)
+        equipped -> ShopEmerald
+        else -> accentCol.copy(alpha = 0.55f)
     }
     val swatchCol = parseHexColor(item.swatchHex)
-    val realThumb = ShopThumbCache[shopThumbKey(item)]
-    val glooExactArt = glooSkinDrawableRes(item.targetId)
-    val productArtRes = shopProductDrawableRes(item.targetId, item.previewModelId)
-
+    val secondaryCol = parseHexColor(item.secondaryHex)
     val rm = LocalResponsiveMetrics.current
+
     Surface(
         color = ShopCardBg,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, borderCol),
+        shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(if (selected) 2.2.dp else 1.dp, borderCol),
         modifier = Modifier
             .fillMaxWidth()
             .height(rm.shopCardHeight)
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .testTag("shop_item_${item.id}")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top artwork showcase area
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(swatchCol.copy(alpha = 0.42f), Color(0xFF0A1428))
+                            colors = listOf(swatchCol.copy(alpha = 0.42f), Color(0xFF071022))
                         )
                     )
             ) {
-                val secondaryCol = parseHexColor(item.secondaryHex)
-                val isGunGlbCard = item.previewModelId in setOf("awm_cube", "p90_cat_attacc", "mac10_cat_attacc", "tactical_rifle")
-                when {
-                    glooExactArt != null -> {
-                        Image(
-                            painter = painterResource(id = glooExactArt),
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    productArtRes != null -> {
-                        Image(
-                            painter = painterResource(id = productArtRes),
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    realThumb != null -> {
-                        Image(
-                            bitmap = realThumb,
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    item.kind == "CAR_SKIN" -> {
-                        CarSkinThumb(
-                            skinId = item.targetId,
-                            primary = swatchCol,
-                            secondary = secondaryCol,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    item.kind == "PET_SKIN" -> {
-                        PetSkinThumb(
-                            primary = swatchCol,
-                            secondary = secondaryCol,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    item.kind == "SKIN" || item.previewType == "WEAPON" || isGunGlbCard -> {
-                        WeaponSkinThumb(
-                            skinId = if (item.kind == "SKIN") item.targetId else "skin_default",
-                            primary = swatchCol,
-                            secondary = secondaryCol,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    item.kind == "BACKPACK_SKIN" || item.previewModelId == "mochila_militar" -> {
-                        BackpackShapeThumb(
-                            backpackId = if (item.kind == "BACKPACK_SKIN") item.targetId else "vault_pack_default",
-                            primary = swatchCol,
-                            secondary = secondaryCol,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    item.kind == "CHARACTER" || item.kind == "FASHION" -> {
-                        CharacterSkinThumb(
-                            primary = swatchCol,
-                            secondary = secondaryCol,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    else -> {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0x66060C1A))
-                                .border(1.dp, swatchCol.copy(alpha = 0.65f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                itemKindIcon(item),
-                                contentDescription = item.name,
-                                tint = if (item.missingModelFile != null) Color(0xFFFDE047) else swatchCol,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                }
+                ShopArtwork(
+                    item = item,
+                    swatchCol = swatchCol,
+                    secondaryCol = secondaryCol,
+                    modifier = Modifier.fillMaxSize(),
+                    iconSize = 24
+                )
 
                 // Discount tag top-left
                 if (item.discountPercent > 0) {
@@ -1149,10 +1497,10 @@ private fun ShopProductCard(
                         .clip(RoundedCornerShape(5.dp))
                         .background(
                             when {
-                                item.missingModelFile != null -> ShopDanger.copy(alpha = 0.88f)
-                                equipped -> Color(0xEE10B981)
-                                owned -> Color(0xDD0891B2)
-                                else -> Color(0xBB060C1A)
+                                item.missingModelFile != null -> ShopDanger.copy(alpha = 0.9f)
+                                equipped -> ShopEmerald
+                                owned -> Color(0xEE0891B2)
+                                else -> Color(0xCC060C1A)
                             }
                         )
                         .padding(horizontal = 5.dp, vertical = 2.dp)
@@ -1163,11 +1511,11 @@ private fun ShopProductCard(
                             equipped -> "EQUIP."
                             owned -> "OK"
                             item.shapeTag != null -> item.shapeTag
-                            item.kind == "GLOO_SKIN" -> com.example.data.GlooSkinCatalog.byId(item.targetId).shapeLabel
+                            item.kind == "GLOO_SKIN" -> GlooSkinCatalog.byId(item.targetId).shapeLabel
                             else -> "3D"
                         },
                         color = if (equipped) ShopBgNavy else Color.White,
-                        fontSize = 8.sp,
+                        fontSize = 7.8.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -1177,22 +1525,22 @@ private fun ShopProductCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.5.dp)
-                    .background(accentCol.copy(alpha = 0.85f))
+                    .height(2.dp)
+                    .background(if (selected) ShopNeonYellow else accentCol.copy(alpha = 0.85f))
             )
 
-            // Solid dark bottom info strip for high legibility
+            // Dark crisp info strip
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF091326))
+                    .background(Color(0xFF071126))
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Text(
                     item.name,
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.5.sp,
+                    fontSize = if (rm.isPortrait) 11.5.sp else 10.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1220,7 +1568,7 @@ private fun ShopProductCard(
                             Text(
                                 orig.toString(),
                                 color = Color(0xFF64748B),
-                                fontSize = 8.sp,
+                                fontSize = 8.5.sp,
                                 textDecoration = TextDecoration.LineThrough
                             )
                         }
@@ -1240,7 +1588,7 @@ private fun ShopProductCard(
                                 else -> ShopNeonYellow
                             },
                             fontWeight = FontWeight.Black,
-                            fontSize = 10.sp
+                            fontSize = if (rm.isPortrait) 11.sp else 10.sp
                         )
                     }
                 }

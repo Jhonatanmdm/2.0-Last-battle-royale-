@@ -383,7 +383,8 @@ fun AuthScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 8.dp else 12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp),
+                    modifier = Modifier.widthIn(max = 640.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -403,10 +404,11 @@ fun AuthScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = rm.entryTitleSp,
+                                fontSize = (26f * rm.fontScale).coerceIn(17f, 30f).sp,
+                                lineHeight = (29f * rm.fontScale).coerceIn(19f, 34f).sp,
                                 fontWeight = FontWeight.Black,
                                 fontStyle = FontStyle.Italic,
-                                letterSpacing = if (rm.isCompactWidth) 1.0.sp else 1.6.sp,
+                                letterSpacing = if (rm.isCompactWidth) 0.7.sp else 1.4.sp,
                                 brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE590), SunsetGold))
                             )
                         )
@@ -415,8 +417,9 @@ fun AuthScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = rm.sp(11.5f),
-                                letterSpacing = 0.4.sp
+                                fontSize = rm.sp(11f),
+                                lineHeight = rm.sp(13.5f),
+                                letterSpacing = 0.35.sp
                             ),
                             color = TextSecondary
                         )
@@ -425,7 +428,7 @@ fun AuthScreen(
                 Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
 
                 Row(
-                    modifier = Modifier.widthIn(max = 500.dp).fillMaxWidth(0.94f),
+                    modifier = Modifier.widthIn(max = 510.dp).fillMaxWidth(0.92f),
                     horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

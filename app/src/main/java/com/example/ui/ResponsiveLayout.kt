@@ -26,6 +26,7 @@ data class ResponsiveMetrics(
     val heightDp: Float
 ) {
     val aspectRatio: Float = widthDp / heightDp.coerceAtLeast(1f)
+    val isPortrait: Boolean = heightDp > widthDp
     val isCompactWidth: Boolean = widthDp < 720f
     val isCompactHeight: Boolean = heightDp < 382f
     val isUltraWide: Boolean = aspectRatio >= 2.02f
@@ -37,21 +38,34 @@ data class ResponsiveMetrics(
     val fontScale: Float = minOf(widthScale, heightScale).coerceIn(0.84f, 1.16f)
     val controlScale: Float = (heightDp / 400f).coerceIn(0.82f, 1.16f)
 
-    // Lobby layout dimensions (prevents top/right/bottom collisions on 640x360 dp phones)
-    val lobbyLeftWidth: Dp = (widthDp * 0.205f).coerceIn(134f, 172f).dp
-    val lobbyRightWidth: Dp = (widthDp * 0.215f).coerceIn(142f, 180f).dp
-    val lobbyStartWidth: Dp = (widthDp * 0.285f).coerceIn(194f, 246f).dp
-    val lobbyProfileNameWidth: Dp = (widthDp * 0.125f).coerceIn(74f, 114f).dp
-    val lobbyTopBarClearance: Dp = if (isCompactHeight) 52.dp else 56.dp
-    val lobbyBottomClearance: Dp = if (isCompactHeight) 66.dp else 78.dp
+    // Lobby layout dimensions (matches new sleek slanted Battle Royale menu, zero overlap on 640x360 dp)
+    val lobbyLeftWidth: Dp = (widthDp * 0.255f).coerceIn(168f, 224f).dp
+    val lobbyRightWidth: Dp = (widthDp * 0.22f).coerceIn(148f, 192f).dp
+    val lobbyStartWidth: Dp = (widthDp * 0.275f).coerceIn(186f, 242f).dp
+    val lobbyProfileNameWidth: Dp = (widthDp * 0.125f).coerceIn(72f, 112f).dp
+    val lobbyTopBarClearance: Dp = if (isCompactHeight) 49.dp else 54.dp
+    val lobbyBottomClearance: Dp = if (isCompactHeight) 36.dp else 44.dp
+    val lobbyRightBottomClearance: Dp = if (isCompactHeight) 60.dp else 68.dp
+    val lobbyPromoHeight: Dp = if (isCompactHeight) 54.dp else 64.dp
+    val lobbyBannerHeight: Dp = if (isCompactHeight) 36.dp else 46.dp
+    val lobbyMenuRowHeight: Dp = if (isCompactHeight) 29.dp else 34.dp
+    val lobbyRightHeroHeight: Dp = if (isCompactHeight) 52.dp else 58.dp
     val lobbyRightCardHeight: Dp = if (isCompactHeight) 42.dp else 48.dp
-    val lobbyRightHeroHeight: Dp = if (isCompactHeight) 46.dp else 52.dp
-    val lobbyMenuRowHeight: Dp = if (isCompactHeight) 33.dp else 37.dp
+    val lobbyRightEventHeight: Dp = if (isCompactHeight) 46.dp else 52.dp
 
-    // Shop & Vault split proportions
+    // Shop & Vault responsive proportions
     val shopRailWidth: Dp = (widthDp * 0.148f).coerceIn(96f, 134f).dp
     val vaultGridColumns: Int = if (widthDp < 700f) 2 else 3
-    val shopCardHeight: Dp = (heightDp * 0.305f).coerceIn(96f, 128f).dp
+    val shopGridColumns: Int = when {
+        isPortrait -> 2
+        widthDp >= 1040f -> 3
+        else -> 2
+    }
+    val shopCardHeight: Dp = when {
+        isPortrait -> 182.dp
+        isCompactHeight -> 120.dp
+        else -> (heightDp * 0.34f).coerceIn(124f, 168f).dp
+    }
     val vaultCardHeight: Dp = (heightDp * 0.265f).coerceIn(88f, 114f).dp
 
     // Elite Pass proportional sizing

@@ -222,6 +222,12 @@ export function buildLobbyScene(isSoftwareGl = false) {
     else if (wId === "lmg_stoner") scale = 2.25;
     else if (wId === "ar_scifi") scale = 2.62;
     else if (wId === "ar_qbz95") scale = 2.68;
+    else if (wId === "ar_as3") scale = 2.64;
+    else if (wId === "ar_ef88") scale = 2.68;
+    else if (wId === "ar_fn_arka") scale = 2.58;
+    else if (wId === "smg_msmc") scale = 3.12;
+    else if (wId === "ar_sak21") scale = 2.66;
+    else if (wId === "dmr_sks_sage") scale = 2.38;
     else if (wId === "sniper_kar98k") scale = 2.22;
     else if (wId === "sniper_awm_cube") scale = 2.18;
     else if (wId === "smg_p90_cat") scale = 3.05;
@@ -385,6 +391,42 @@ export function buildLobbyScene(isSoftwareGl = false) {
       built.group.rotation.y = Math.PI * 0.5;
       built.group.userData.isProceduralPreview = true;
       handleLoaded(built.group, 2.0, false);
+    } else if (modelId === "as3") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_as3", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.02, false);
+    } else if (modelId === "ef88_austeyr") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_ef88", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 1.98, false);
+    } else if (modelId === "fn_arka") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_fn_arka", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.06, false);
+    } else if (modelId === "msmc") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("smg_msmc", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 1.82, false);
+    } else if (modelId === "sak21") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("ar_sak21", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.02, false);
+    } else if (modelId === "sks_sage") {
+      itemShowcase.position.y = 1.24;
+      const built = buildWeaponMesh("dmr_sks_sage", "skin_default");
+      built.group.rotation.y = Math.PI * 0.5;
+      built.group.userData.isProceduralPreview = true;
+      handleLoaded(built.group, 2.14, false);
     } else if (modelId === "kar98k") {
       itemShowcase.position.y = 1.24;
       const built = buildWeaponMesh("sniper_kar98k", "skin_default");
@@ -951,11 +993,11 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
   const placeSoAlteradosScenery = (fileName, targetSize, byHeight, baseRadius, turnOffset, maxSlope = 0.75) => {
     const cacheTag = fileName.replace(/[^a-z0-9]/gi, "_");
     loadClampedGlbModel("./models/" + fileName, {
-      maxTexDim: isSoftwareGl ? 128 : 256,
+      maxTexDim: isSoftwareGl ? 256 : 512,
       castShadow: !isSoftwareGl,
       receiveShadow: true,
       doubleSide: true,
-      cacheKey: `${cacheTag}_${isSoftwareGl ? 128 : 256}`,
+      cacheKey: `${cacheTag}_${isSoftwareGl ? 256 : 512}`,
     }).then((raw) => {
       if (!raw || raw.children.length === 0) return;
       raw.updateMatrixWorld(true);
@@ -1002,6 +1044,9 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
   placeSoAlteradosScenery("free_fire_building__-_home.glb", 13.5, false, 16, 0, 1.1);
   placeSoAlteradosScenery("free_fire_house.glb", 11.0, false, 20, 0.4, 1.1);
   placeSoAlteradosScenery("free_fire_solo_house_by_no_rules_yt.glb", 10.5, false, 24, Math.PI * 0.5, 1.1);
+  placeSoAlteradosScenery("casa_a.glb", 12.5, false, 18, 0.2, 1.2);
+  placeSoAlteradosScenery("casa_b.glb", 11.5, false, 22, -0.35, 1.2);
+  placeSoAlteradosScenery("casa_fazenda.glb", 12.0, false, 26, Math.PI * 0.25, 1.3);
   placeSoAlteradosScenery("free_fire_rock.glb", 2.4, true, 32, 0, 1.6);
   placeSoAlteradosScenery("free-fire-smoke-drum.glb", 1.25, true, 10, 0, 1.1);
 
@@ -1018,6 +1063,12 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     lmg_stoner:     { name: "STONER LMG",     color: 0x84cc16, beam: 0xa3e635 },
     ar_scifi:       { name: "PULSE SCI-FI",   color: 0x22d3ee, beam: 0x67e8f9 },
     ar_qbz95:       { name: "QBZ-95",         color: 0x34d399, beam: 0x6ee7b7 },
+    ar_as3:         { name: "AS-3",           color: 0x38bdf8, beam: 0x7dd3fc },
+    ar_ef88:        { name: "EF88 AUSTEYR",   color: 0x10b981, beam: 0x34d399 },
+    ar_fn_arka:     { name: "FN ARKA",        color: 0xf59e0b, beam: 0xfbbf24 },
+    smg_msmc:       { name: "MSMC",           color: 0x22d3ee, beam: 0x67e8f9 },
+    ar_sak21:       { name: "SAK-21",         color: 0xa855f7, beam: 0xc084fc },
+    dmr_sks_sage:   { name: "SKS SAGE",       color: 0x84cc16, beam: 0xa3e635 },
     sniper_kar98k:  { name: "KAR98K",         color: 0xfbbf24, beam: 0xfde68a },
     sniper_awm_cube:{ name: "AWM CUBE",       color: 0xf59e0b, beam: 0xfcd34d },
     smg_p90_cat:    { name: "P90 CAT ATTACC", color: 0xec4899, beam: 0xf472b6 },
@@ -1032,27 +1083,27 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     // SOLARIS CITY
     [-106, -34, "ar_valkyrie"], [-98, -40, "sg_titan"], [-114, -46, "smg_pulse"],
     [-102, -52, "pistol_viper"], [-112, -26, "AMMO"], [-96, -28, "MED"], [-109, -39, "dmr_woodpecker"],
-    [-94, -46, "ar_qbz95"], [-100, -32, "smg_p90_cat"], [-104, -44, "ar_custom_mk"],
+    [-94, -46, "ar_qbz95"], [-100, -32, "smg_p90_cat"], [-104, -44, "ar_custom_mk"], [-110, -49, "ar_as3"],
     // FORTE MILITAR
     [6, -118, "ar_valkyrie"], [18, -122, "sniper_apex"], [-12, -130, "dmr_solaris"],
     [22, -114, "sg_titan"], [0, -126, "AMMO"], [-6, -114, "MED"], [12, -128, "lmg_stoner"],
-    [28, -120, "sniper_kar98k"], [10, -112, "sniper_awm_cube"], [14, -120, "melee_katana_cobra"],
+    [28, -120, "sniper_kar98k"], [10, -112, "sniper_awm_cube"], [14, -120, "melee_katana_cobra"], [-4, -122, "ar_fn_arka"],
     // VILA NOVA (now featuring Favela houses, Choto Ghar & São João flags!)
     [108, -40, "ar_valkyrie"], [118, -48, "smg_pulse"], [102, -52, "sg_m1887"],
     [122, -34, "pistol_viper"], [112, -54, "AMMO"], [106, -32, "MED"], [94, -76, "ar_scifi"],
-    [102, -62, "ar_qbz95"], [116, -38, "smg_mac10_cat"], [120, -56, "melee_katana_cobra"],
+    [102, -62, "ar_qbz95"], [116, -38, "smg_mac10_cat"], [120, -56, "melee_katana_cobra"], [110, -46, "ar_ef88"],
     // PORTO SOLARIS
     [-122, 66, "ar_valkyrie"], [-134, 58, "sg_m1887"], [-118, 82, "smg_pulse"],
     [-136, 76, "dmr_solaris"], [-126, 60, "AMMO"], [-114, 70, "MED"], [-130, 68, "lmg_stoner"],
-    [-138, 66, "sniper_kar98k"], [-124, 76, "ar_tactical"], [-118, 64, "ar_custom_mk"],
+    [-138, 66, "sniper_kar98k"], [-124, 76, "ar_tactical"], [-118, 64, "ar_custom_mk"], [-128, 72, "smg_msmc"],
     // VALE SOMBRIO
     [2, 120, "ar_valkyrie"], [14, 128, "sniper_apex"], [-10, 132, "sg_titan"],
     [6, 138, "smg_pulse"], [-4, 114, "AMMO"], [12, 116, "MED"], [10, 120, "dmr_woodpecker"],
-    [-12, 122, "ar_qbz95"], [20, 124, "smg_p90_cat"],
+    [-12, 122, "ar_qbz95"], [20, 124, "smg_p90_cat"], [8, 128, "ar_sak21"],
     // COSTA DOURADA
     [120, 68, "ar_valkyrie"], [132, 78, "smg_pulse"], [114, 86, "dmr_solaris"],
     [128, 90, "pistol_viper"], [124, 62, "AMMO"], [112, 74, "MED"], [122, 80, "ar_scifi"],
-    [134, 66, "sniper_kar98k"], [118, 76, "smg_mac10_cat"],
+    [134, 66, "sniper_kar98k"], [118, 76, "smg_mac10_cat"], [126, 72, "dmr_sks_sage"],
     // Central island crossroads & peaks (easy early pickup right after drop!)
     [-16, 18, "sniper_apex"], [-22, 54, "ar_valkyrie"], [28, 14, "sg_m1887"],
     [34, 58, "smg_pulse"], [-54, 4, "ar_scifi"], [0, 0, "dmr_woodpecker"],
@@ -1096,6 +1147,12 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
       sg_titan: 1.34,
       ar_valkyrie: 1.32,
       ar_qbz95: 1.28,
+      ar_as3: 1.30,
+      ar_ef88: 1.28,
+      ar_fn_arka: 1.34,
+      smg_msmc: 1.02,
+      ar_sak21: 1.30,
+      dmr_sks_sage: 1.46,
       ar_scifi: 1.30,
       ar_tactical: 1.32,
       ar_custom_mk: 1.30,

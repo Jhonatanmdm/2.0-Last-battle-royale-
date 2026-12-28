@@ -15,6 +15,12 @@ const WEAPON_STATS = {
   lmg_stoner:     { dmg: 29, rateMs: 125, mag: 60, reloadMs: 2250, spread: 0.023, range: 185 },
   ar_scifi:       { dmg: 27, rateMs: 98,  mag: 32, reloadMs: 1400, spread: 0.012, range: 205 },
   ar_qbz95:       { dmg: 26, rateMs: 106, mag: 30, reloadMs: 1480, spread: 0.015, range: 198 },
+  ar_as3:         { dmg: 25, rateMs: 96,  mag: 32, reloadMs: 1420, spread: 0.014, range: 200 },
+  ar_ef88:        { dmg: 26, rateMs: 108, mag: 30, reloadMs: 1460, spread: 0.013, range: 202 },
+  ar_fn_arka:     { dmg: 29, rateMs: 118, mag: 28, reloadMs: 1580, spread: 0.015, range: 208 },
+  smg_msmc:       { dmg: 19, rateMs: 68,  mag: 35, reloadMs: 1220, spread: 0.025, range: 142 },
+  ar_sak21:       { dmg: 27, rateMs: 112, mag: 30, reloadMs: 1500, spread: 0.016, range: 196 },
+  dmr_sks_sage:   { dmg: 52, rateMs: 380, mag: 15, reloadMs: 1720, spread: 0.003, range: 240 },
   sniper_kar98k:  { dmg: 88, rateMs: 960, mag: 5,  reloadMs: 2100, spread: 0.001, range: 280 },
   sniper_awm_cube:{ dmg: 94, rateMs: 940, mag: 5,  reloadMs: 2150, spread: 0.001, range: 292 },
   smg_p90_cat:    { dmg: 18, rateMs: 70,  mag: 50, reloadMs: 1420, spread: 0.026, range: 145 },
@@ -34,7 +40,7 @@ const BOT_NAMES = [
 
 const BOT_ACCENTS = [0xf59e0b, 0x22d3ee, 0xef4444, 0x10b981, 0xa855f7, 0xf97316, 0xec4899];
 const BOT_SKINS = ["skin_default", "skin_solar_amber", "skin_cyber_cyan", "skin_crimson_apex"];
-const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex", "dmr_woodpecker", "sg_m1887", "lmg_stoner", "ar_scifi", "ar_qbz95", "sniper_kar98k", "sniper_awm_cube", "smg_p90_cat", "smg_mac10_cat", "ar_tactical", "ar_custom_mk"];
+const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex", "dmr_woodpecker", "sg_m1887", "lmg_stoner", "ar_scifi", "ar_qbz95", "ar_as3", "ar_ef88", "ar_fn_arka", "smg_msmc", "ar_sak21", "dmr_sks_sage", "sniper_kar98k", "sniper_awm_cube", "smg_p90_cat", "smg_mac10_cat", "ar_tactical", "ar_custom_mk"];
 
 const canvas = document.getElementById("gameCanvas");
 const hitFlash = document.getElementById("hitFlash");
@@ -2158,6 +2164,9 @@ function animate(now) {
   // Spin transport plane propellers across full 520m tropical island
   if (planeObj) {
     planeObj.props.forEach((p, idx) => { p.rotation.z += dt * (idx % 2 === 0 ? 28 : -28); });
+    if (planeObj.rotors) {
+      planeObj.rotors.forEach((r) => { r.obj.rotation[r.axis] += dt * r.speed; });
+    }
     planeObj.strobes.forEach((s) => { s.visible = Math.floor(t * 4) % 2 === 0; });
 
     player.planeProgress += dt * 0.024;
@@ -2812,7 +2821,7 @@ function captureLobbyThumb(key, kind, explicitModelId = "") {
       const isGloo = kind === "GLOO" || activeId.startsWith("gloo_wall_");
       const isCar = activeId === "opala_coupe";
       const isPet = activeId === "chicken_pet";
-      const isGunGlb = activeId === "awm_cube" || activeId === "p90_cat_attacc" || activeId === "mac10_cat_attacc" || activeId === "tactical_rifle" || activeId === "woodpecker" || activeId === "m1887" || activeId === "stoner_lmg" || activeId === "sci_fi_gun" || activeId === "qbz95" || activeId === "kar98k" || activeId === "gun_mk20" || activeId === "katana_cobra";
+      const isGunGlb = activeId === "awm_cube" || activeId === "p90_cat_attacc" || activeId === "mac10_cat_attacc" || activeId === "tactical_rifle" || activeId === "woodpecker" || activeId === "m1887" || activeId === "stoner_lmg" || activeId === "sci_fi_gun" || activeId === "qbz95" || activeId === "as3" || activeId === "ef88_austeyr" || activeId === "fn_arka" || activeId === "msmc" || activeId === "sak21" || activeId === "sks_sage" || activeId === "kar98k" || activeId === "gun_mk20" || activeId === "katana_cobra";
       thumbCam.fov = isCar ? 38 : (isPet ? 36 : (isGunGlb ? 35 : 38));
       thumbCam.updateProjectionMatrix();
       if (isGloo) {
@@ -3047,7 +3056,7 @@ window.LBR = {
         lobbyRig.setFashionStyle(savedVaultLoadout);
       }
       if (typeof lobbyRig.playEmote === "function") {
-        lobbyRig.playEmote(p.emoteId || "emote_aura", 4.5);
+        lobbyRig.playEmote(p.emoteId || "emote_aura", 0);
       }
       lobbyYaw = 0.12;
     } else if (vaultPreviewType === "PARACHUTE") {
@@ -3081,7 +3090,7 @@ window.LBR = {
   },
   playEmote(emoteId) {
     if (lobbyRig && typeof lobbyRig.playEmote === "function") {
-      lobbyRig.playEmote(emoteId || "emote_aura", 4.2);
+      lobbyRig.playEmote(emoteId || "emote_aura", 0);
     }
   },
   playMatchEmote(emoteId) {
@@ -3090,7 +3099,7 @@ window.LBR = {
       player.aiming = false;
       player.crouching = false;
       player.proning = false;
-      matchRig.playEmote(emoteId || "emote_aura", 4.2);
+      matchRig.playEmote(emoteId || "emote_aura", 0);
     }
   },
   setFashionStyle(json) {

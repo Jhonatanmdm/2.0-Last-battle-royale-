@@ -166,7 +166,11 @@ data class VaultLoadout(
             "emote_panther_move",
             "emote_criss_cross"
         )
-        val VALID_EMOTE_IDS = DEFAULT_EQUIPPED_EMOTES.toSet()
+        val VALID_EMOTE_IDS = (DEFAULT_EQUIPPED_EMOTES + listOf(
+            "emote_chicken",
+            "emote_clap",
+            "emote_laugh"
+        )).toSet()
 
         fun fromJsonString(raw: String?): VaultLoadout {
             if (raw.isNullOrBlank()) return VaultLoadout()
