@@ -199,11 +199,13 @@ private fun AppRoot() {
 
     // Mandatory nickname creation BEFORE account creation/login (applies to Guests too)
     if (!nicknameConfirmed) {
+        val claimedKeys by localStore.claimedNickKeys.collectAsStateWithLifecycle()
         val suggested = localProfile.displayName.takeIf {
             it != "Convidado" && it != "Operador"
         }.orEmpty()
         NicknameSetupScreen(
             initialValue = suggested,
+            takenKeys = claimedKeys,
             onConfirm = { chosen ->
                 localStore.setInitialNickname(chosen)
             }
@@ -774,6 +776,7 @@ private fun GameHostScreen(
                     }
                     res
                 },
+                onCheckTaken = { candidate -> vm.checkNicknameTakenOnline(candidate) },
                 onGoEvents = { vm.navigate(AppScreen.EVENTS) },
                 onDismiss = { showRenameDialog = false }
             )

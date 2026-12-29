@@ -203,22 +203,51 @@ class GameRepository(
                     validPreferred != null
                 ) {
                     val nextOwned = (existing.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
-                    docRef.update(
-                        mapOf(
-                            "displayName" to validPreferred,
-                            "ownedSkinIds" to nextOwned,
-                            "updatedAt" to FieldValue.serverTimestamp()
+                    val claimed = claimNicknameAtomically(
+                        newName = validPreferred,
+                        oldName = existing.displayName,
+                        extraProfileFields = mapOf("ownedSkinIds" to nextOwned)
+                    )
+                    if (claimed.isSuccess) {
+                        existing.copy(displayName = claimed.getOrThrow(), ownedSkinIds = nextOwned)
+                    } else {
+                        val fallbackUnique = buildUniqueFallbackName(validPreferred, buildCallsign(uid))
+                        val retry = claimNicknameAtomically(
+                            newName = fallbackUnique,
+                            oldName = existing.displayName,
+                            extraProfileFields = mapOf("ownedSkinIds" to nextOwned)
                         )
-                    ).await()
-                    existing.copy(displayName = validPreferred, ownedSkinIds = nextOwned)
+                        val chosen = retry.getOrNull() ?: existing.displayName
+                        existing.copy(displayName = chosen, ownedSkinIds = nextOwned)
+                    }
                 } else {
+                    // Best-effort reservation for legacy profiles created before /nicknames registry
+                    val existingKey = NicknameValidator.toUniqueKey(existing.displayName)
+                    if (existingKey.length >= 2) {
+                        runCatching {
+                            val nickRef = db.collection("nicknames").document(existingKey)
+                            val nickSnap = nickRef.get().await()
+                            if (!nickSnap.exists()) {
+                                nickRef.set(
+                                    mapOf(
+                                        "nickKey" to existingKey,
+                                        "displayName" to existing.displayName.take(NicknameValidator.MAX_NICKNAME_LENGTH),
+                                        "ownerUid" to uid,
+                                        "createdAt" to FieldValue.serverTimestamp()
+                                    )
+                                ).await()
+                            }
+                        }
+                    }
                     existing
                 }
                 syncPublicPlayer(finalProfile, "LOBBY")
                 Result.success(finalProfile)
             } else {
-                val displayName = validPreferred ?: sanitizeDisplayName(auth.currentUser?.displayName)
                 val callsign = buildCallsign(uid)
+                val baseName = validPreferred ?: sanitizeDisplayName(auth.currentUser?.displayName)
+                val displayName = resolveAvailableName(baseName, callsign, uid)
+                val nickKey = NicknameValidator.toUniqueKey(displayName)
                 val initialSkins = if (validPreferred != null) {
                     listOf("skin_default", NicknameValidator.MARKER_NICK_CONFIRMED)
                 } else {
@@ -247,7 +276,24 @@ class GameRepository(
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-                docRef.set(payload).await()
+                db.runTransaction { tx ->
+                    if (nickKey.length >= 2) {
+                        val nickRef = db.collection("nicknames").document(nickKey)
+                        val nickSnap = tx.get(nickRef)
+                        if (!nickSnap.exists()) {
+                            tx.set(
+                                nickRef,
+                                mapOf(
+                                    "nickKey" to nickKey,
+                                    "displayName" to displayName,
+                                    "ownerUid" to uid,
+                                    "createdAt" to FieldValue.serverTimestamp()
+                                )
+                            )
+                        }
+                    }
+                    tx.set(docRef, payload)
+                }.await()
                 val created = UserProfile(
                     id = uid,
                     userId = uid,
@@ -265,6 +311,115 @@ class GameRepository(
             Result.failure(e)
         }
     }
+
+    private fun buildUniqueFallbackName(base: String, callsign: String): String {
+        val suffix = callsign.takeLast(3)
+        val cleanBase = base.trim().replace(Regex("[^A-Za-z0-9._-]"), "").take(NicknameValidator.MAX_NICKNAME_LENGTH - suffix.length)
+        return "${cleanBase.ifBlank { "LBR" }}$suffix".take(NicknameValidator.MAX_NICKNAME_LENGTH)
+    }
+
+    private suspend fun resolveAvailableName(baseName: String, callsign: String, uid: String): String {
+        val safeBase = baseName.trim().take(NicknameValidator.MAX_NICKNAME_LENGTH).ifBlank { "Operador" }
+        val baseKey = NicknameValidator.toUniqueKey(safeBase)
+        if (baseKey.length >= 2 && !NicknameValidator.isReservedKey(baseKey) && !isNicknameTaken(safeBase, uid)) {
+            return safeBase
+        }
+        val alt1 = buildUniqueFallbackName(safeBase, callsign)
+        if (!isNicknameTaken(alt1, uid)) return alt1
+        return buildUniqueFallbackName(safeBase, "${Random.nextInt(100, 999)}")
+    }
+
+    /**
+     * Checks Firestore /nicknames/{nickKey} to verify whether another account owns this nickname.
+     */
+    suspend fun isNicknameTaken(raw: String, excludeUid: String? = null): Boolean {
+        val nickKey = NicknameValidator.toUniqueKey(raw)
+        if (nickKey.length < 2) return false
+        if (NicknameValidator.isReservedKey(nickKey)) return true
+        return try {
+            val uid = excludeUid ?: auth.currentUser?.uid ?: return false
+            val snap = db.collection("nicknames").document(nickKey).get().await()
+            snap.exists() && snap.getString("ownerUid") != uid
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, "nicknames/$nickKey")
+            false
+        }
+    }
+
+    /**
+     * Atomically reserves /nicknames/{newKey}, releases /nicknames/{oldKey} if owned by this user,
+     * and updates users/{uid} in a single Firestore transaction so duplicate nicknames are impossible.
+     */
+    suspend fun claimNicknameAtomically(
+        newName: String,
+        oldName: String? = null,
+        extraProfileFields: Map<String, Any> = emptyMap()
+    ): Result<String> {
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        val validation = NicknameValidator.validate(newName)
+        if (validation is NicknameValidationResult.Invalid) {
+            return Result.failure(IllegalArgumentException(validation.message))
+        }
+        val cleanNew = (validation as NicknameValidationResult.Valid).clean
+        val newKey = NicknameValidator.toUniqueKey(cleanNew)
+        val oldKey = oldName?.let { NicknameValidator.toUniqueKey(it) }?.takeIf { it.length >= 2 }
+
+        return try {
+            val newNickRef = db.collection("nicknames").document(newKey)
+            val oldNickRef = if (oldKey != null && oldKey != newKey) {
+                db.collection("nicknames").document(oldKey)
+            } else null
+            val userRef = db.collection("users").document(uid)
+
+            db.runTransaction { tx ->
+                // All reads MUST come before writes in Firestore transactions
+                val newNickSnap = tx.get(newNickRef)
+                val oldNickSnap = oldNickRef?.let { tx.get(it) }
+
+                if (newNickSnap.exists() && newNickSnap.getString("ownerUid") != uid) {
+                    throw NicknameAlreadyTakenException("Esse nick já está em uso por outro jogador!")
+                }
+
+                if (!newNickSnap.exists()) {
+                    tx.set(
+                        newNickRef,
+                        mapOf(
+                            "nickKey" to newKey,
+                            "displayName" to cleanNew,
+                            "ownerUid" to uid,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+
+                if (oldNickRef != null && oldNickSnap != null && oldNickSnap.exists() && oldNickSnap.getString("ownerUid") == uid) {
+                    tx.delete(oldNickRef)
+                }
+
+                val updatePayload = extraProfileFields.toMutableMap()
+                updatePayload["displayName"] = cleanNew
+                updatePayload["updatedAt"] = FieldValue.serverTimestamp()
+                tx.update(userRef, updatePayload)
+            }.await()
+
+            Result.success(cleanNew)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: NicknameAlreadyTakenException) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "nicknames/$newKey")
+            Result.failure(e)
+        }
+    }
+
+    class NicknameAlreadyTakenException(message: String) : Exception(message)
 
     suspend fun syncPublicPlayer(profile: UserProfile, presence: String): Result<Unit> {
         var docPath = "public_players/unauthenticated"

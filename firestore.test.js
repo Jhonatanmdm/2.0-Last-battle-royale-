@@ -259,3 +259,53 @@ test("Multiplayer rooms: create, join, player sync, combat damage, and terminal 
     })
   );
 });
+
+test("Unique nickname registry blocks duplicates, hijack updates, and unauthorized deletes", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const ts = new Date(Date.now() - 2000);
+  const nickKey = "ghostbr07";
+
+  // Unauthenticated denied everywhere
+  await assertFails(unauthDb.collection("nicknames").doc(nickKey).get());
+  await assertFails(unauthDb.collection("nicknames").doc(nickKey).set({
+    nickKey,
+    displayName: "GhostBR_07",
+    ownerUid: ALICE,
+    createdAt: ts,
+  }));
+
+  // Alice reserves the unique nick
+  await assertSucceeds(aliceDb.collection("nicknames").doc(nickKey).set({
+    nickKey,
+    displayName: "GhostBR_07",
+    ownerUid: ALICE,
+    createdAt: ts,
+  }));
+
+  // Bob can check existence via get, cannot list/scrape, cannot overwrite/steal, cannot delete
+  await assertSucceeds(bobDb.collection("nicknames").doc(nickKey).get());
+  await assertFails(bobDb.collection("nicknames").get());
+  await assertFails(bobDb.collection("nicknames").doc(nickKey).set({
+    nickKey,
+    displayName: "ghost.br07",
+    ownerUid: BOB,
+    createdAt: ts,
+  }));
+  await assertFails(bobDb.collection("nicknames").doc(nickKey).update({
+    ownerUid: BOB,
+  }));
+  await assertFails(bobDb.collection("nicknames").doc(nickKey).delete());
+
+  // Invalid keys/extra fields denied
+  await assertFails(bobDb.collection("nicknames").doc("BAD_KEY!").set({
+    nickKey: "BAD_KEY!",
+    displayName: "BadKey",
+    ownerUid: BOB,
+    createdAt: ts,
+  }));
+
+  // Alice releases her own old nick
+  await assertSucceeds(aliceDb.collection("nicknames").doc(nickKey).delete());
+});

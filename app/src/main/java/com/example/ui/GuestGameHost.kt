@@ -629,6 +629,7 @@ fun GuestGameHostScreen(
                     }
                     res
                 },
+                onCheckTaken = { candidate -> localStore.isNicknameTakenLocally(candidate, excludeCurrent = true) },
                 onGoEvents = { screen = AppScreen.EVENTS },
                 onDismiss = { showRenameDialog = false }
             )

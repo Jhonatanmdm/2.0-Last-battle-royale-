@@ -155,7 +155,61 @@ object NicknameValidator {
             }
         }
 
+        val uniqueKey = toUniqueKey(clean)
+        if (uniqueKey in RESERVED_SYSTEM_KEYS) {
+            return NicknameValidationResult.Invalid("Esse nick é reservado pelo jogo. Escolha outro.")
+        }
+
         return NicknameValidationResult.Valid(clean)
+    }
+
+    private val RESERVED_SYSTEM_KEYS = setOf(
+        "admin", "administrador", "moderator", "moderador", "suporte", "support",
+        "oficial", "official", "sistema", "system", "convidado", "guest",
+        "operador", "operator", "laststand", "staff", "owner", "dev", "developer",
+        "gm", "bot", "null", "undefined"
+    )
+
+    /**
+     * Canonical uniqueness key: lowercased, accent-stripped, punctuation-stripped.
+     * Treats "Ghost_BR", "ghost.br", and "GHOSTBR" as identical so players can never impersonate each other.
+     */
+    fun toUniqueKey(raw: String): String {
+        val noAccents = Normalizer.normalize(raw.trim().lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return noAccents.replace(Regex("[^a-z0-9]"), "").take(MAX_NICKNAME_LENGTH)
+    }
+
+    fun isReservedKey(uniqueKey: String): Boolean = uniqueKey in RESERVED_SYSTEM_KEYS
+
+    /**
+     * Generates up to 3 valid, unique-key-safe nickname alternatives when a nick is taken or empty.
+     */
+    fun suggestAlternatives(raw: String, takenKeys: Set<String> = emptySet()): List<String> {
+        val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9._-]"), "")
+        val base = cleaned.take(10).ifBlank {
+            listOf("LoboBR", "FenixX", "KobraBR", "Vortex").random()
+        }
+        val candidates = listOf(
+            "${base}_${(11..99).random()}",
+            "${base}BR${(1..9).random()}",
+            "${base}X${(10..89).random()}",
+            "LBR_${base.take(8)}${(1..9).random()}",
+            "SombraBR${(10..99).random()}",
+            "FalcaoX${(10..99).random()}"
+        )
+        val picked = mutableListOf<String>()
+        val usedKeys = takenKeys.toMutableSet()
+        for (c in candidates) {
+            val truncated = c.take(MAX_NICKNAME_LENGTH)
+            val key = toUniqueKey(truncated)
+            if (key.length >= 2 && key !in usedKeys && validate(truncated) is NicknameValidationResult.Valid) {
+                usedKeys.add(key)
+                picked.add(truncated)
+                if (picked.size >= 3) break
+            }
+        }
+        return picked
     }
 
     private fun normalizeForFilter(input: String): String {

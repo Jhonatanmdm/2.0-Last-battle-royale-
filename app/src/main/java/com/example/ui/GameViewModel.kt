@@ -444,6 +444,11 @@ class GameViewModel(
         }
     }
 
+    suspend fun checkNicknameTakenOnline(raw: String): Boolean {
+        val profile = currentProfile() ?: return false
+        return repository.isNicknameTaken(raw, excludeUid = profile.userId)
+    }
+
     fun updateDisplayName(newName: String) {
         val validation = NicknameValidator.validate(newName)
         if (validation is NicknameValidationResult.Invalid) {
@@ -454,11 +459,15 @@ class GameViewModel(
         val profile = currentProfile() ?: return
         viewModelScope.launch {
             val nextOwned = (profile.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
-            repository.updateProfileFields(
-                mapOf("displayName" to clean, "ownedSkinIds" to nextOwned)
-            ).onSuccess {
-                repository.syncPublicPlayer(profile.copy(displayName = clean, ownedSkinIds = nextOwned), "LOBBY")
+            repository.claimNicknameAtomically(
+                newName = clean,
+                oldName = profile.displayName,
+                extraProfileFields = mapOf("ownedSkinIds" to nextOwned)
+            ).onSuccess { savedName ->
+                repository.syncPublicPlayer(profile.copy(displayName = savedName, ownedSkinIds = nextOwned), "LOBBY")
                 showToast("Nick salvo!")
+            }.onFailure { err ->
+                showToast(err.message ?: "Esse nick já está em uso!")
             }
         }
     }
@@ -470,7 +479,7 @@ class GameViewModel(
         }
         val clean = (validation as NicknameValidationResult.Valid).clean
         val profile = currentProfile() ?: return false to "Perfil ainda carregando..."
-        if (clean == profile.displayName) {
+        if (NicknameValidator.toUniqueKey(clean) == NicknameValidator.toUniqueKey(profile.displayName)) {
             return false to "Digite um nick diferente do atual."
         }
         return if (useCard) {
@@ -478,16 +487,18 @@ class GameViewModel(
                 ?: return false to "Você não possui Cartão Troca Nick. Resgate nos Eventos!"
             val nextOwned = (profile.ownedSkinIds + cardEvent.usedMarker + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
             viewModelScope.launch {
-                repository.updateProfileFields(
-                    mapOf("displayName" to clean, "ownedSkinIds" to nextOwned)
-                ).onSuccess {
-                    repository.syncPublicPlayer(profile.copy(displayName = clean, ownedSkinIds = nextOwned), "LOBBY")
-                    showToast("Nick alterado para $clean usando 1 Cartão!")
-                }.onFailure {
-                    showToast("Falha ao alterar nick")
+                repository.claimNicknameAtomically(
+                    newName = clean,
+                    oldName = profile.displayName,
+                    extraProfileFields = mapOf("ownedSkinIds" to nextOwned)
+                ).onSuccess { savedName ->
+                    repository.syncPublicPlayer(profile.copy(displayName = savedName, ownedSkinIds = nextOwned), "LOBBY")
+                    showToast("Nick alterado para $savedName usando 1 Cartão!")
+                }.onFailure { err ->
+                    showToast(err.message ?: "Esse nick já está em uso por outro jogador!")
                 }
             }
-            true to "Alterando nick com 1 Cartão..."
+            true to "Verificando e alterando nick..."
         } else {
             if (profile.gems < NicknameValidator.NICKNAME_CHANGE_COST_GEMS) {
                 return false to "Você precisa de ${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes ou 1 Cartão Troca Nick (nos Eventos)."
@@ -495,20 +506,21 @@ class GameViewModel(
             val nextGems = (profile.gems - NicknameValidator.NICKNAME_CHANGE_COST_GEMS).coerceAtLeast(0L)
             val nextOwned = (profile.ownedSkinIds + NicknameValidator.MARKER_NICK_CONFIRMED).distinct()
             viewModelScope.launch {
-                repository.updateProfileFields(
-                    mapOf(
-                        "displayName" to clean,
+                repository.claimNicknameAtomically(
+                    newName = clean,
+                    oldName = profile.displayName,
+                    extraProfileFields = mapOf(
                         "gems" to nextGems,
                         "ownedSkinIds" to nextOwned
                     )
-                ).onSuccess {
-                    repository.syncPublicPlayer(profile.copy(displayName = clean, gems = nextGems, ownedSkinIds = nextOwned), "LOBBY")
-                    showToast("Nick alterado para $clean (-${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes)!")
-                }.onFailure {
-                    showToast("Falha ao alterar nick")
+                ).onSuccess { savedName ->
+                    repository.syncPublicPlayer(profile.copy(displayName = savedName, gems = nextGems, ownedSkinIds = nextOwned), "LOBBY")
+                    showToast("Nick alterado para $savedName (-${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes)!")
+                }.onFailure { err ->
+                    showToast(err.message ?: "Esse nick já está em uso por outro jogador!")
                 }
             }
-            true to "Alterando nick (-${NicknameValidator.NICKNAME_CHANGE_COST_GEMS} diamantes)..."
+            true to "Verificando e alterando nick..."
         }
     }
 

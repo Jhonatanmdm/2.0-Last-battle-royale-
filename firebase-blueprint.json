@@ -127,6 +127,18 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["roomId", "senderId", "eventType", "damage", "visibility", "message", "createdAt"]
+    },
+    "NicknameReservation": {
+      "title": "NicknameReservation",
+      "description": "Canonical unique nickname lock enforcing no duplicate player nicknames across accounts.",
+      "type": "object",
+      "properties": {
+        "nickKey": { "type": "string", "description": "Lowercase alphanumeric canonical key (2-15 chars)." },
+        "displayName": { "type": "string", "description": "Original display casing of the reserved nickname." },
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID that owns this nickname." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of reservation." }
+      },
+      "required": ["nickKey", "displayName", "ownerUid", "createdAt"]
     }
   },
   "firestore": {
@@ -153,6 +165,10 @@
     "/rooms/{roomId}/events/{eventId}": {
       "schema": { "$ref": "CombatEvent" },
       "description": "Synchronized combat hits, eliminations, and pings."
+    },
+    "/nicknames/{nickKey}": {
+      "schema": { "$ref": "NicknameReservation" },
+      "description": "Atomic unique nickname registry preventing duplicate player nicknames."
     }
   }
 }
