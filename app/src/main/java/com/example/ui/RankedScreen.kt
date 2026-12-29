@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -39,9 +40,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,10 +60,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.FriendEntry
+import com.example.data.PublicPlayer
 import com.example.data.RankedCatalog
 import com.example.data.RankedTierDef
 import com.example.data.UserProfile
@@ -77,6 +86,8 @@ fun RankedScreen(
     profile: UserProfile,
     selectedTeamMode: String = "SOLO",
     onSelectTeamMode: (String) -> Unit = {},
+    friends: List<FriendEntry> = emptyList(),
+    globalPlayers: List<PublicPlayer> = emptyList(),
     onPlayRanked: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -86,29 +97,43 @@ fun RankedScreen(
     }
     val tierColor = remember(status.tier.accentHex) { parseHexColor(status.tier.accentHex, SunsetGold) }
     val tierSecondary = remember(status.tier.secondaryHex) { parseHexColor(status.tier.secondaryHex, Color(0xFF1E293B)) }
+    val currentTierIdx = remember(status.tier.id) { RankedCatalog.tiers.indexOf(status.tier).coerceAtLeast(0) }
+    val nextTier = remember(currentTierIdx) { RankedCatalog.tiers.getOrNull(currentTierIdx + 1) }
+    val kdRatio = remember(profile.matchesPlayed, profile.wins, profile.eliminations) {
+        val deaths = (profile.matchesPlayed - profile.wins).coerceAtLeast(1L)
+        if (profile.matchesPlayed == 0L) "0.00" else String.format("%.2f", profile.eliminations.toFloat() / deaths.toFloat())
+    }
+    val numericId = remember(profile.userId, profile.callsign) {
+        computeNumericPlayerId(profile.userId, profile.callsign)
+    }
+
+    var rankTab by remember { mutableIntStateOf(0) } // 0 = Amigos, 1 = Global
+    var showAllTiersDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF0050A14), Color(0xEC091529), Color(0xF404070E))
+                    listOf(Color(0xF4060A14), Color(0xF00B162B), Color(0xF804070E))
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("ranked_screen_root")
     ) {
         val rm = LocalResponsiveMetrics.current
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // TOP BAR: Back + Nick/ID + Season badge + RP Counter
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier.weight(1f).padding(end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(modifier = Modifier.clip(TacticalChamferSm)) {
                         Canvas(modifier = Modifier.matchParentSize()) {
@@ -128,283 +153,539 @@ fun RankedScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "RANQUEADA • TEMPORADA 1",
+                            text = profile.displayName,
                             fontFamily = BarlowCondensedFont,
-                            fontSize = rm.sp(21f),
+                            fontSize = rm.sp(20f),
                             fontWeight = FontWeight.ExtraBold,
-                            fontStyle = FontStyle.Italic,
-                            letterSpacing = 0.8.sp,
-                            color = TacticalGoldBright,
+                            color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "50 jogadores em todas as partidas • Suba de patente vencendo!",
-                            fontFamily = RajdhaniFont,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            text = "ID: $numericId  •  RANQUEADA 50 JOGADORES",
+                            fontFamily = JetBrainsMonoFont,
+                            fontSize = 9.5.sp,
                             color = CyberCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 1
                         )
                     }
                 }
 
-                TacticalStartButton(
-                    label = "JOGAR AGORA »",
-                    modifier = Modifier.width(168.dp),
-                    tag = "ranked_play_button",
-                    onClick = onPlayRanked
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = Color(0x40FACC15),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, TacticalGoldBright.copy(alpha = 0.7f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Filled.EmojiEvents, null, tint = TacticalGoldBright, modifier = Modifier.size(15.dp))
+                            Text(
+                                text = "${status.currentRp} RP",
+                                fontFamily = JetBrainsMonoFont,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TacticalGoldBright
+                            )
+                        }
+                    }
+
+                    TacticalStartButton(
+                        label = "JOGAR »",
+                        modifier = Modifier.width(138.dp),
+                        tag = "ranked_play_button",
+                        onClick = onPlayRanked
+                    )
+                }
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            // Horizontal split layout for mobile landscape
+            // 3-COLUMN FREE FIRE RANKED LAYOUT
             Row(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // LEFT: Player current tier hero card
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xCC09162B),
-                    border = BorderStroke(1.5.dp, tierColor.copy(alpha = 0.8f)),
-                    modifier = Modifier.weight(0.95f).fillMaxHeight()
+                // LEFT: Tabela de Rank (Amigos / Global)
+                Column(
+                    modifier = Modifier
+                        .weight(0.76f)
+                        .fillMaxHeight()
+                        .clip(TacticalChamferSm)
+                        .background(Color(0xD8080F1D))
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(tierColor.copy(alpha = 0.18f), Color.Transparent),
-                                    center = Offset(300f, 160f),
-                                    radius = 420f
-                                )
-                            )
-                            .padding(if (rm.isCompactHeight) 10.dp else 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(TacticalGoldBright, TacticalGoldMid)))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Filled.EmojiEvents, null, tint = TacticalGoldInk, modifier = Modifier.size(15.dp))
                             Text(
-                                text = "SUA PATENTE ATUAL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp
-                                ),
-                                color = CyberCyan
+                                text = "TABELA DE RANK",
+                                fontFamily = BarlowCondensedFont,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TacticalGoldInk
                             )
-                            Spacer(Modifier.height(6.dp))
-                            RankEmblemCanvas(
-                                primary = tierColor,
-                                secondary = tierSecondary,
-                                division = status.divisionLabel,
-                                tierIndex = RankedCatalog.tiers.indexOf(status.tier),
-                                sizeDp = if (rm.isCompactHeight) 74.dp else 96.dp
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = status.fullTitle.uppercase(),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Black
-                                ),
-                                color = tierColor
-                            )
-                            Text(
-                                text = "${status.currentRp} PONTOS DE PATENTE",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                ),
-                                color = TextPrimary
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        // Current player row always pinned at top
+                        item(key = "self_row") {
+                            RankedTableRow(
+                                rank = 1,
+                                name = profile.displayName,
+                                subtitle = "${status.fullTitle} • ${status.currentRp} RP",
+                                isSelf = true,
+                                accent = tierColor
                             )
                         }
 
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = if (status.nextTierRp != null) "Próxima patente" else "Patente máxima!",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                                Text(
-                                    text = if (status.nextTierRp != null) "${status.currentRp}/${status.nextTierRp} RP" else "TOPO",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = tierColor
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            TacticalSegmentedProgressBar(
-                                progress = status.progressFraction,
-                                fillColor = tierColor,
-                                trackColor = Color(0xFF1E293B),
-                                segments = 12,
-                                heightDp = 7.dp
-                            )
-                        }
-
-                        // Mini stats row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            RankStatChip("PARTIDAS", "${profile.matchesPlayed}", CyberCyan, Modifier.weight(1f))
-                            RankStatChip("VITÓRIAS", "${profile.wins}", HudStartYellow, Modifier.weight(1f))
-                            RankStatChip("ABATES", "${profile.eliminations}", Color(0xFFF87171), Modifier.weight(1f))
-                        }
-
-                        // SOLO / DUO / SQUAD selector — 50 players total in every mode
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "MODO DA RANQUEADA",
-                                    color = CyberCyan,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                Surface(
-                                    color = Color(0x33FACC15),
-                                    shape = RoundedCornerShape(4.dp),
-                                    border = BorderStroke(0.8.dp, HudStartYellow.copy(alpha = 0.7f))
-                                ) {
+                        if (rankTab == 0) {
+                            if (friends.isEmpty()) {
+                                item(key = "empty_friends") {
                                     Text(
-                                        text = "50 JOGADORES",
-                                        color = HudStartYellow,
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.Black,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        text = "Adicione amigos para comparar patentes nesta temporada.",
+                                        fontFamily = RajdhaniFont,
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp)
+                                    )
+                                }
+                            } else {
+                                items(friends.size) { idx ->
+                                    val f = friends[idx]
+                                    RankedTableRow(
+                                        rank = idx + 2,
+                                        name = f.displayName,
+                                        subtitle = f.callsign,
+                                        isSelf = false,
+                                        accent = CyberCyan
                                     )
                                 }
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    Triple("SOLO", "SOLO", "1"),
-                                    Triple("DUO", "DUO", "2"),
-                                    Triple("SQUAD", "SQUAD", "4")
-                                ).forEach { (id, label, count) ->
-                                    val selected = activeTeamMode == id
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .clip(TacticalChamferSm)
-                                            .clickable { onSelectTeamMode(id) }
-                                            .testTag("ranked_mode_${id.lowercase()}"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Canvas(modifier = Modifier.matchParentSize()) {
-                                            drawChamferPlate(
-                                                cutPx = 7f,
-                                                topColor = if (selected) TacticalGoldBright else TacticalCarbonTop,
-                                                bottomColor = if (selected) TacticalGoldMid else TacticalCarbonBottom,
-                                                borderColor = if (selected) TacticalGoldDeep else TacticalSteelBorder,
-                                                strokePx = if (selected) 2f else 1.5f,
-                                                cornerAccent = if (selected) null else CyberCyan.copy(alpha = 0.5f)
-                                            )
-                                        }
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                fontFamily = BarlowCondensedFont,
-                                                color = if (selected) TacticalGoldInk else Color.White,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontStyle = FontStyle.Italic,
-                                                letterSpacing = 0.6.sp
-                                            )
-                                            Text(
-                                                text = "$count/EQUIPE • 50",
-                                                fontFamily = JetBrainsMonoFont,
-                                                color = if (selected) TacticalGoldInk.copy(alpha = 0.8f) else CyberCyan,
-                                                fontSize = 7.2.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
+                        } else {
+                            if (globalPlayers.isEmpty()) {
+                                item(key = "empty_global") {
+                                    Text(
+                                        text = "Conecte-se com Google para ver o ranking global em tempo real.",
+                                        fontFamily = RajdhaniFont,
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp)
+                                    )
+                                }
+                            } else {
+                                val others = globalPlayers.filter { it.userId != profile.userId }.take(15)
+                                items(others.size) { idx ->
+                                    val p = others[idx]
+                                    RankedTableRow(
+                                        rank = idx + 2,
+                                        name = p.displayName,
+                                        subtitle = "Nv.${p.level} • ${p.callsign}",
+                                        isSelf = false,
+                                        accent = SunsetGold
+                                    )
                                 }
                             }
                         }
+                    }
 
-                        Text(
-                            text = "+120 RP Vitória • +18 RP Abate • +25 RP Partida",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            color = TextSecondary
-                        )
+                    // Amigos / Global bottom tab bar
+                    Row(modifier = Modifier.fillMaxWidth().height(38.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(if (rankTab == 0) Color(0xFFF1F5F9) else Color(0xFF141E30))
+                                .clickable { rankTab = 0 },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "AMIGOS",
+                                fontFamily = BarlowCondensedFont,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (rankTab == 0) Color(0xFF0F172A) else TextSecondary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(if (rankTab == 1) Color(0xFFF1F5F9) else Color(0xFF141E30))
+                                .clickable { rankTab = 1 },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "GLOBAL",
+                                fontFamily = BarlowCondensedFont,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (rankTab == 1) Color(0xFF0F172A) else TextSecondary
+                            )
+                        }
                     }
                 }
 
-                // RIGHT: Free Fire-style 8-tier Ladder
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xCC071122),
-                    border = BorderStroke(1.dp, Color(0x33FFFFFF)),
-                    modifier = Modifier.weight(1.35f).fillMaxHeight()
+                // CENTER: Big Rank Emblem + Pontuação + Próximo Nível Rewards + SOLO/DUO/SQUAD
+                Column(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .fillMaxHeight()
+                        .clip(TacticalChamferLg)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(tierColor.copy(alpha = 0.22f), Color(0xD8081122)),
+                                center = Offset(300f, 120f),
+                                radius = 440f
+                            )
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+                    // Season header pill
+                    Surface(
+                        color = Color(0x99050B16),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, TacticalGoldMid.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = "TEMPORADA 1  •  ILHA SOLARIS",
+                            fontFamily = BarlowCondensedFont,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            letterSpacing = 0.9.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    // Big central rank emblem + title + RP progress
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = status.fullTitle.uppercase(),
+                            fontFamily = BarlowCondensedFont,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Black,
+                            color = tierColor,
+                            letterSpacing = 1.sp
+                        )
+                        RankEmblemCanvas(
+                            primary = tierColor,
+                            secondary = tierSecondary,
+                            division = status.divisionLabel,
+                            tierIndex = currentTierIdx,
+                            sizeDp = if (rm.isCompactHeight) 68.dp else 86.dp
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "PONTUAÇÃO ${status.currentRp}",
+                            fontFamily = JetBrainsMonoFont,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TacticalGoldBright
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Box(modifier = Modifier.fillMaxWidth(0.86f)) {
+                            TacticalSegmentedProgressBar(
+                                progress = status.progressFraction,
+                                fillColor = TacticalGoldBright,
+                                trackColor = Color(0xFF1E293B),
+                                segments = 14,
+                                heightDp = 7.dp
+                            )
+                        }
+                    }
+
+                    // Próximo Nível Rewards Strip + Ver Todas
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.WorkspacePremium, null, tint = HudStartYellow, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
+                            Surface(color = Color(0xD8040812), shape = RoundedCornerShape(4.dp)) {
                                 Text(
-                                    text = "PATENTES DA TEMPORADA",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                                    color = TextPrimary
+                                    text = "PRÓXIMO NÍVEL",
+                                    fontFamily = BarlowCondensedFont,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TacticalGoldBright,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
+                            Surface(
+                                color = Color(0xFFF1F5F9),
+                                shape = RoundedCornerShape(4.dp),
+                                modifier = Modifier
+                                    .clickable { showAllTiersDialog = true }
+                                    .testTag("ranked_view_all_tiers")
+                            ) {
+                                Text(
+                                    text = "VER TUDO",
+                                    fontFamily = BarlowCondensedFont,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF0F172A),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RankedRewardBox(
+                                label = nextTier?.name ?: "MÁXIMO",
+                                color = nextTier?.let { parseHexColor(it.accentHex, SunsetGold) } ?: TacticalGoldBright,
+                                modifier = Modifier.weight(1f)
+                            )
+                            RankedRewardBox(label = "+500 Ouro", color = TacticalGoldBright, modifier = Modifier.weight(1f))
+                            RankedRewardBox(label = "+120 RP/Vit", color = EmeraldReady, modifier = Modifier.weight(1f))
+                        }
+                    }
+
+                    // SOLO / DUO / SQUAD selector
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("SOLO" to "1", "DUO" to "2", "SQUAD" to "4").forEach { (id, count) ->
+                            val selected = activeTeamMode == id
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(TacticalChamferSm)
+                                    .clickable { onSelectTeamMode(id) }
+                                    .testTag("ranked_mode_${id.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(modifier = Modifier.matchParentSize()) {
+                                    drawChamferPlate(
+                                        cutPx = 6f,
+                                        topColor = if (selected) TacticalGoldBright else TacticalCarbonTop,
+                                        bottomColor = if (selected) TacticalGoldMid else TacticalCarbonBottom,
+                                        borderColor = if (selected) TacticalGoldDeep else TacticalSteelBorder,
+                                        strokePx = if (selected) 2f else 1.4f
+                                    )
+                                }
+                                Text(
+                                    text = "$id • $count/EQ",
+                                    fontFamily = BarlowCondensedFont,
+                                    color = if (selected) TacticalGoldInk else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // RIGHT: Missões Diárias + Estatísticas da Temporada
+                Column(
+                    modifier = Modifier.weight(0.84f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Missões Diárias card
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(0.75f)
+                            .clip(TacticalChamferSm)
+                            .background(Color(0xD80A1221))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xEE111E33))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text("MISSÕES DIÁRIAS", fontFamily = BarlowCondensedFont, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = TacticalGoldBright)
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(1.5.dp).background(TacticalGoldMid))
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Text(
-                                text = "6 Ligas • ${RankedCatalog.totalDivisions} Patentes",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = HudStartYellow
+                                text = "• Jogar 1 partida Ranqueada (+25 RP)",
+                                fontFamily = RajdhaniFont,
+                                fontSize = 11.sp,
+                                color = if (profile.matchesPlayed > 0) EmeraldReady else Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "• Eliminar 3 inimigos (+18 RP/kill)",
+                                fontFamily = RajdhaniFont,
+                                fontSize = 11.sp,
+                                color = if (profile.eliminations >= 3) EmeraldReady else Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "• Conquistar 1 BOOYAH (+120 RP)",
+                                fontFamily = RajdhaniFont,
+                                fontSize = 11.sp,
+                                color = if (profile.wins > 0) EmeraldReady else TextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
 
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                    // Estatísticas da Temporada card
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1.25f)
+                            .clip(TacticalChamferSm)
+                            .background(Color(0xD80A1221))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xEE111E33))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
-                            items(RankedCatalog.tiers.reversed(), key = { it.id }) { tier ->
-                                val isCurrent = tier.id == status.tier.id
-                                val isUnlocked = status.currentRp >= tier.minRp
-                                val currentDivIdx = if (isCurrent) RankedCatalog.divisionIndexFor(tier, status.currentRp) else -1
-                                RankLadderRow(
-                                    tier = tier,
-                                    tierIndex = RankedCatalog.tiers.indexOf(tier),
-                                    isCurrent = isCurrent,
-                                    isUnlocked = isUnlocked,
-                                    currentDivIdx = currentDivIdx
-                                )
-                            }
+                            Text("ESTATÍSTICAS DA TEMP.", fontFamily = BarlowCondensedFont, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = TacticalGoldBright)
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(1.5.dp).background(TacticalGoldMid))
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            SeasonStatLine("Total de Jogos", "${profile.matchesPlayed}", Color.White)
+                            SeasonStatLine("Abates Totais", "${profile.eliminations}", Color(0xFFF87171))
+                            SeasonStatLine("Taxa de K/D", kdRatio, EmeraldReady)
+                            SeasonStatLine("BOOYAHs", "${profile.wins}", TacticalGoldBright)
+                            SeasonStatLine("Pontuação Atual", "${status.currentRp} RP", CyberCyan)
                         }
                     }
                 }
             }
         }
+    }
+
+    // Modal showing all 6 season leagues / full ladder
+    if (showAllTiersDialog) {
+        AlertDialog(
+            onDismissRequest = { showAllTiersDialog = false },
+            containerColor = Color(0xFF0A1426),
+            title = {
+                Text(
+                    "PATENTES DA TEMPORADA (${RankedCatalog.totalDivisions} DIVISÕES)",
+                    fontFamily = BarlowCondensedFont,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TacticalGoldBright
+                )
+            },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(RankedCatalog.tiers.reversed(), key = { it.id }) { tier ->
+                        val isCurrent = tier.id == status.tier.id
+                        val isUnlocked = status.currentRp >= tier.minRp
+                        val currentDivIdx = if (isCurrent) RankedCatalog.divisionIndexFor(tier, status.currentRp) else -1
+                        RankLadderRow(
+                            tier = tier,
+                            tierIndex = RankedCatalog.tiers.indexOf(tier),
+                            isCurrent = isCurrent,
+                            isUnlocked = isUnlocked,
+                            currentDivIdx = currentDivIdx
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAllTiersDialog = false }) {
+                    Text("FECHAR", color = TacticalGoldBright, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RankedTableRow(
+    rank: Int,
+    name: String,
+    subtitle: String,
+    isSelf: Boolean,
+    accent: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (isSelf) Color(0x38FACC15) else Color(0xFF101A2C))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(
+            text = "$rank",
+            fontFamily = JetBrainsMonoFont,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (isSelf || rank <= 3) TacticalGoldBright else TextSecondary,
+            modifier = Modifier.width(18.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, fontFamily = BarlowCondensedFont, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontFamily = JetBrainsMonoFont, fontSize = 8.sp, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun RankedRewardBox(label: String, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color(0xFF0A1424)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawChamferPlate(
+                cutPx = 4f,
+                topColor = Color(0xFF111E33),
+                bottomColor = Color(0xFF070D19),
+                borderColor = color.copy(alpha = 0.6f),
+                strokePx = 1.2f
+            )
+        }
+        Text(
+            text = label.uppercase(),
+            fontFamily = BarlowCondensedFont,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun SeasonStatLine(label: String, value: String, color: Color) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("• $label", fontFamily = RajdhaniFont, fontSize = 11.5.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
+        Text(value, fontFamily = JetBrainsMonoFont, fontSize = 11.5.sp, color = color, fontWeight = FontWeight.ExtraBold)
     }
 }
 

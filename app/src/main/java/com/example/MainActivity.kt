@@ -72,12 +72,14 @@ import com.example.ui.MatchHudOverlay
 import com.example.ui.MissionsPanel
 import com.example.ui.ModeSelectPanel
 import com.example.ui.NicknameSetupScreen
+import com.example.ui.PlayerProfileScreen
 import com.example.ui.RankedScreen
 import com.example.ui.RenameNicknameDialog
 import com.example.ui.SettingsPanel
 import com.example.ui.ShopScreen
 import com.example.ui.ThreeGameWebView
 import com.example.ui.WaitingRoomOverlay
+import com.example.ui.computeNumericPlayerId
 import com.example.ui.rememberUtcDailyCountdown
 import com.example.ui.safeFirebaseAuth
 import com.example.ui.signOutUser
@@ -289,8 +291,15 @@ private fun GameHostScreen(
 
     var muted by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    val profileAccountKey = currentUserId.ifBlank { "google" }
     var canClaimDaily by remember(currentUserId) {
         mutableStateOf(localStore.canClaimDailyToday(currentUserId))
+    }
+    var profileLikes by remember(profileAccountKey) {
+        mutableStateOf(localStore.getProfileLikes(profileAccountKey))
+    }
+    var profileLikedBySelf by remember(profileAccountKey) {
+        mutableStateOf(localStore.isProfileLikedBySelf(profileAccountKey))
     }
 
     val profile = (profileUi as? UiState.Success)?.data ?: UserProfile(userId = currentUserId)
@@ -349,7 +358,9 @@ private fun GameHostScreen(
                 glooSkinId = selectedGlooSkinId,
                 teamMode = resolvedTeamMode,
                 targetPlayers = 50,
-                weaponSkinsJson = hudPrefs.weaponSkinsJson(weaponSkins)
+                weaponSkinsJson = hudPrefs.weaponSkinsJson(weaponSkins),
+                carSkinId = selectedCarSkinId,
+                vaultLoadoutJson = VaultCatalog.buildFashionStyleJson(vaultLoadout).toString()
             )
         }
     }
@@ -421,6 +432,7 @@ private fun GameHostScreen(
             screen != AppScreen.INVENTORY &&
             screen != AppScreen.ELITE_PASS &&
             screen != AppScreen.RANKED &&
+            screen != AppScreen.PROFILE &&
             screen != AppScreen.HUD_EDITOR
         ) {
             LobbyChromeOverlay(
@@ -664,11 +676,45 @@ private fun GameHostScreen(
                     rankedTeamMode = mode
                     vm.selectMode(GameModeOption.fromId(mode))
                 },
+                friends = friends,
+                globalPlayers = publicPlayers,
                 onPlayRanked = {
                     engineController.playUiClick()
                     vm.selectMode(GameModeOption.fromId(rankedTeamMode))
                     vm.startPlayFlow()
                 },
+                onBack = { vm.navigate(AppScreen.LOBBY) }
+            )
+            AppScreen.PROFILE -> PlayerProfileScreen(
+                profile = profile,
+                vaultLoadout = vaultLoadout,
+                selectedGlooSkinId = selectedGlooSkinId,
+                profileLikes = profileLikes,
+                likedBySelf = profileLikedBySelf,
+                onLikeProfile = {
+                    engineController.playUiClick()
+                    val (nextLikes, nextLiked) = localStore.toggleProfileLike(profileAccountKey)
+                    profileLikes = nextLikes
+                    profileLikedBySelf = nextLiked
+                    vm.showToast(if (nextLiked) "Você curtiu este perfil!" else "Curtida removida")
+                },
+                onEditNickname = {
+                    engineController.playUiClick()
+                    showRenameDialog = true
+                },
+                onOpenRanked = {
+                    engineController.playUiClick()
+                    vm.navigate(AppScreen.RANKED)
+                },
+                onOpenElitePass = {
+                    engineController.playUiClick()
+                    vm.navigate(AppScreen.ELITE_PASS)
+                },
+                onOpenVault = {
+                    engineController.playUiClick()
+                    vm.navigate(AppScreen.INVENTORY)
+                },
+                onShowToast = { vm.showToast(it) },
                 onBack = { vm.navigate(AppScreen.LOBBY) }
             )
             AppScreen.MAIL -> MailPanel(
@@ -761,7 +807,10 @@ private fun GameHostScreen(
                 onPlayEmote = { emoteId ->
                     engineController.playUiClick()
                     engineController.playMatchEmote(emoteId)
-                }
+                },
+                playerName = profile.displayName,
+                playerNumericId = computeNumericPlayerId(currentUserId, profile.callsign),
+                modeLabel = if (isTraining) "Treino • Ilha Solaris" else "${selectedMode.label} • Ilha Solaris"
             )
             AppScreen.LOBBY -> Unit
         }

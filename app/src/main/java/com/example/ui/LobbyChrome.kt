@@ -195,7 +195,7 @@ fun LobbyChromeOverlay(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(color = TacticalGoldBright),
-                            onClick = { onNavigate(AppScreen.INVENTORY) }
+                            onClick = { onNavigate(AppScreen.PROFILE) }
                         )
                         .testTag("profile_header_card")
                 ) {

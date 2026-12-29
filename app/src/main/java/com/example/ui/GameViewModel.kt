@@ -39,6 +39,7 @@ enum class AppScreen {
     CHARACTERS,
     ARSENAL,
     INVENTORY,
+    PROFILE,
     FRIENDS,
     EVENTS,
     MISSIONS,

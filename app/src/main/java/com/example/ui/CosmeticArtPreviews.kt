@@ -28,6 +28,8 @@ import kotlin.math.sin
 
 /** Real generated studio artwork emblem for custom 3D backpacks and military pack. */
 internal fun backpackDrawableRes(id: String): Int? = when (id) {
+    "pack_shadow_dragon" -> R.drawable.img_pack_shadow_dragon
+    "pack_pink_bunny" -> R.drawable.img_pack_pink_bunny
     "pack_dragon_wings" -> R.drawable.img_pack_dragon_wings
     "pack_cyber_jetpack" -> R.drawable.img_pack_cyber_jetpack
     "pack_katana_shield" -> R.drawable.img_pack_katana_shield

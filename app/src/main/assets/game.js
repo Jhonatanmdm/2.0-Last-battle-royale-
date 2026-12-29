@@ -1098,6 +1098,12 @@ function enterMatch(config) {
     selectedGlooSkinId = config.glooSkinId;
     if (cachedGlooSkinKey !== selectedGlooSkinId) cachedGlooTpl = null;
   }
+  if (config.carSkinId) {
+    selectedCarSkinId = config.carSkinId;
+  }
+  if (config.vaultLoadout && typeof config.vaultLoadout === "object") {
+    savedVaultLoadout = config.vaultLoadout;
+  }
   selectedCharId = config.characterId || selectedCharId;
   selectedWeaponId = "melee_fists";
   selectedSkinId = config.weaponSkinId || selectedSkinId;

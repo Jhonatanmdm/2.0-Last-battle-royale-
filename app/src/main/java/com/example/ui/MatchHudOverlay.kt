@@ -135,7 +135,10 @@ fun MatchHudOverlay(
     onLeave: () -> Unit,
     hudLayout: HudLayoutConfig = HudLayoutConfig(),
     equippedEmotes: List<String> = VaultLoadout.DEFAULT_EQUIPPED_EMOTES,
-    onPlayEmote: (String) -> Unit = {}
+    onPlayEmote: (String) -> Unit = {},
+    playerName: String = "Operador",
+    playerNumericId: String = "100000001",
+    modeLabel: String = "Clássico"
 ) {
     var showInventory by remember { mutableStateOf(false) }
     var showFullMap by remember { mutableStateOf(false) }
@@ -1036,41 +1039,14 @@ fun MatchHudOverlay(
         }
 
         if (hud.matchEnded) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xBB070A11)),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = GlassPanel,
-                    border = BorderStroke(2.dp, if (hud.victory) AmberGold else CrimsonAlert)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 40.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (hud.victory) "VITÓRIA • BOOYAH!" else "ELIMINADO",
-                            style = MaterialTheme.typography.displayLarge,
-                            color = if (hud.victory) AmberGold else CrimsonAlert
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Arma: $activeWeaponName  •  Eliminações: ${hud.kills}  •  Acertos: ${hud.hits}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = onLeave,
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
-                            modifier = Modifier.height(48.dp).testTag("match_end_lobby_button")
-                        ) {
-                            Text("VOLTAR AO LOBBY", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-            }
+            PostMatchResultOverlay(
+                hud = hud,
+                playerName = playerName,
+                playerNumericId = playerNumericId,
+                activeWeaponName = activeWeaponName,
+                modeLabel = modeLabel,
+                onLeave = onLeave
+            )
         }
     }
 }

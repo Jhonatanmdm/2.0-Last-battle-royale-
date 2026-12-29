@@ -359,6 +359,24 @@ class LocalGuestStore(context: Context) {
         return true to "Resgatado: ${reward.title}!"
     }
 
+    fun getProfileLikes(accountKey: String = "guest"): Int =
+        prefs.getInt("${KEY_PROFILE_LIKES}_$accountKey", 0)
+
+    fun isProfileLikedBySelf(accountKey: String = "guest"): Boolean =
+        prefs.getBoolean("${KEY_PROFILE_LIKED_SELF}_$accountKey", false)
+
+    fun toggleProfileLike(accountKey: String = "guest"): Pair<Int, Boolean> {
+        val currentLiked = isProfileLikedBySelf(accountKey)
+        val currentLikes = getProfileLikes(accountKey)
+        val nextLiked = !currentLiked
+        val nextLikes = if (nextLiked) currentLikes + 1 else (currentLikes - 1).coerceAtLeast(0)
+        prefs.edit()
+            .putBoolean("${KEY_PROFILE_LIKED_SELF}_$accountKey", nextLiked)
+            .putInt("${KEY_PROFILE_LIKES}_$accountKey", nextLikes)
+            .apply()
+        return nextLikes to nextLiked
+    }
+
     companion object {
         private const val PREFS_NAME = "lbr_local_guest_prefs"
         private const val KEY_NAME = "display_name"
@@ -382,6 +400,8 @@ class LocalGuestStore(context: Context) {
         private const val KEY_DAILY_CLAIM_DAY = "daily_claim_day"
         private const val KEY_NICK_CONFIRMED = "nick_confirmed_v1"
         private const val KEY_CLAIMED_NICK_KEYS = "claimed_nick_keys_v1"
+        private const val KEY_PROFILE_LIKES = "profile_likes_v1"
+        private const val KEY_PROFILE_LIKED_SELF = "profile_liked_self_v1"
 
         fun todayUtcKey(): String {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)

@@ -116,6 +116,8 @@ class GameEngineController {
         zoneRadius: Double,
         sensitivity: Float,
         glooSkinId: String = "gloo_default",
+        carSkinId: String = "car_default",
+        vaultLoadoutJson: String = "",
         teamMode: String = "SOLO",
         targetPlayers: Int = 50,
         weaponSkinsJson: String = "{}"
@@ -127,6 +129,12 @@ class GameEngineController {
             put("weaponId", weaponId)
             put("weaponSkinId", skinId)
             put("glooSkinId", glooSkinId)
+            put("carSkinId", carSkinId)
+            if (vaultLoadoutJson.isNotBlank()) {
+                runCatching { JSONObject(vaultLoadoutJson) }.getOrNull()?.let {
+                    put("vaultLoadout", it)
+                }
+            }
             put("teamMode", teamMode)
             put("targetPlayers", targetPlayers)
             put("weaponSkins", runCatching { JSONObject(weaponSkinsJson) }.getOrElse { JSONObject() })

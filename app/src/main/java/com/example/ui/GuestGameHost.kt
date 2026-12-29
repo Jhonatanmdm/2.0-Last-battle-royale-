@@ -94,6 +94,8 @@ fun GuestGameHostScreen(
     var toast by remember { mutableStateOf<String?>(null) }
     var showOnlinePrompt by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    var profileLikes by remember { mutableStateOf(localStore.getProfileLikes("guest")) }
+    var profileLikedBySelf by remember { mutableStateOf(localStore.isProfileLikedBySelf("guest")) }
 
     fun triggerGoogleSignIn() {
         onGoogleSignInClicked(
@@ -129,7 +131,9 @@ fun GuestGameHostScreen(
             glooSkinId = selectedGlooSkinId,
             teamMode = resolvedTeamMode,
             targetPlayers = 50,
-            weaponSkinsJson = hudPrefs.weaponSkinsJson(weaponSkins)
+            weaponSkinsJson = hudPrefs.weaponSkinsJson(weaponSkins),
+            carSkinId = selectedCarSkinId,
+            vaultLoadoutJson = VaultCatalog.buildFashionStyleJson(vaultLoadout).toString()
         )
     }
 
@@ -220,6 +224,7 @@ fun GuestGameHostScreen(
             screen != AppScreen.INVENTORY &&
             screen != AppScreen.ELITE_PASS &&
             screen != AppScreen.RANKED &&
+            screen != AppScreen.PROFILE &&
             screen != AppScreen.HUD_EDITOR
         ) {
             LobbyChromeOverlay(
@@ -470,6 +475,38 @@ fun GuestGameHostScreen(
                 },
                 onBack = { screen = AppScreen.LOBBY }
             )
+            AppScreen.PROFILE -> PlayerProfileScreen(
+                profile = profile,
+                vaultLoadout = vaultLoadout,
+                selectedGlooSkinId = selectedGlooSkinId,
+                profileLikes = profileLikes,
+                likedBySelf = profileLikedBySelf,
+                onLikeProfile = {
+                    engineController.playUiClick()
+                    val (nextLikes, nextLiked) = localStore.toggleProfileLike("guest")
+                    profileLikes = nextLikes
+                    profileLikedBySelf = nextLiked
+                    toast = if (nextLiked) "Você curtiu este perfil!" else "Curtida removida"
+                },
+                onEditNickname = {
+                    engineController.playUiClick()
+                    showRenameDialog = true
+                },
+                onOpenRanked = {
+                    engineController.playUiClick()
+                    screen = AppScreen.RANKED
+                },
+                onOpenElitePass = {
+                    engineController.playUiClick()
+                    screen = AppScreen.ELITE_PASS
+                },
+                onOpenVault = {
+                    engineController.playUiClick()
+                    screen = AppScreen.INVENTORY
+                },
+                onShowToast = { toast = it },
+                onBack = { screen = AppScreen.LOBBY }
+            )
             AppScreen.MAIL -> MailPanel(
                 isGuest = true,
                 onLinkGoogle = { triggerGoogleSignIn() },
@@ -554,7 +591,10 @@ fun GuestGameHostScreen(
                 onPlayEmote = { emoteId ->
                     engineController.playUiClick()
                     engineController.playMatchEmote(emoteId)
-                }
+                },
+                playerName = profile.displayName,
+                playerNumericId = computeNumericPlayerId("guest_local", profile.callsign),
+                modeLabel = "${selectedMode.label} • Ilha Solaris"
             )
             AppScreen.WAITING_ROOM, AppScreen.LOBBY -> Unit
         }

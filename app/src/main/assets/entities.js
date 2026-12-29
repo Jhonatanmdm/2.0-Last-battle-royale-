@@ -246,6 +246,8 @@ export const CUSTOM_BACKPACK_IDS = [
   "pack_katana_shield",
   "pack_crystal_core",
   "pack_solar_drone",
+  "pack_shadow_dragon",
+  "pack_pink_bunny",
 ];
 
 export const GLB_BACKPACK_IDS = [
@@ -409,6 +411,174 @@ export function buildCustomBackpackMesh(backpackId, isSoftwareGl = false) {
     shardDefs.forEach((s, idx) => {
       const m = add(root, new THREE.ConeGeometry(s.r, 0.20, 5), idx % 2 === 0 ? crystal : diamond, s.x, s.y, s.z, s.rx, 0, s.rz);
       m.scale.set(1, s.sy, 0.85);
+    });
+  } else if (backpackId === "pack_shadow_dragon") {
+    // Mochila Dragão Sombrio — Charcoal matte armored winged dragon matching user artwork
+    const scaleDark = std(0x272a2e, 0.42, 0.55);
+    const scaleDeep = std(0x14171a, 0.52, 0.42);
+    const bronze = std(0xa0644a, 0.46, 0.35);
+    const hornBone = std(0xcfd4da, 0.32, 0.18);
+    const eyeGold = basic(0xfacc15, 1.0);
+    const fangWhite = std(0xf8fafc, 0.22, 0.08);
+    const ridgeGray = std(0x646b73, 0.4, 0.5);
+
+    // Tapered segmented dragon torso plates (7 stacked ridges)
+    const segSpecs = [
+      { y: 0.20, w: 0.14, h: 0.07, d: 0.10, z: -0.075 },
+      { y: 0.14, w: 0.19, h: 0.075, d: 0.12, z: -0.082 },
+      { y: 0.07, w: 0.24, h: 0.08, d: 0.13, z: -0.088 },
+      { y: 0.00, w: 0.25, h: 0.08, d: 0.13, z: -0.088 },
+      { y: -0.07, w: 0.22, h: 0.078, d: 0.12, z: -0.082 },
+      { y: -0.14, w: 0.17, h: 0.072, d: 0.10, z: -0.072 },
+      { y: -0.21, w: 0.11, h: 0.068, d: 0.08, z: -0.062 },
+    ];
+    segSpecs.forEach((sg, idx) => {
+      const seg = add(root, new THREE.CylinderGeometry(sg.w * 0.48, sg.w * 0.52, sg.h, 7), idx % 2 === 0 ? scaleDark : scaleDeep, 0, sg.y, sg.z);
+      seg.scale.set(1.08, 1, 0.72);
+      // Dorsal spine ridge stripe
+      add(root, new THREE.BoxGeometry(0.016, sg.h * 0.96, 0.025), ridgeGray, 0, sg.y, sg.z - sg.d * 0.36);
+      // Bronze belly edge peeks on sides
+      if (idx >= 2 && idx <= 5) {
+        add(root, new THREE.BoxGeometry(0.032, sg.h * 0.85, 0.055), bronze, sg.w * 0.46, sg.y, sg.z + 0.02);
+      }
+    });
+    // Tapered curled tail tip
+    const tail = add(root, new THREE.ConeGeometry(0.055, 0.16, 6), scaleDark, 0.02, -0.30, -0.06, 0.18, 0, 2.75);
+    tail.scale.set(1, 1, 0.75);
+
+    // Turned dragon head looking right with horns, golden eye & white fangs
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0.05, 0.27, -0.088);
+    headPivot.rotation.set(0.05, -0.35, -0.08);
+    root.add(headPivot);
+    const skull = add(headPivot, new THREE.BoxGeometry(0.15, 0.105, 0.12), scaleDark, 0.01, 0.01, 0);
+    skull.scale.set(1.05, 0.95, 0.92);
+    // Snout
+    add(headPivot, new THREE.BoxGeometry(0.12, 0.065, 0.095), scaleDark, 0.10, -0.012, 0.005);
+    // Bronze lower jaw accent
+    add(headPivot, new THREE.BoxGeometry(0.11, 0.028, 0.08), bronze, 0.04, -0.042, 0.01);
+    // Glowing amber eyes
+    add(headPivot, new THREE.BoxGeometry(0.034, 0.02, 0.018), eyeGold, 0.065, 0.018, -0.058, 0, 0, -0.18);
+    // Bared white fangs
+    for (let f = 0; f < 4; f++) {
+      add(headPivot, new THREE.ConeGeometry(0.009, 0.026, 4), fangWhite, 0.075 + f * 0.021, -0.028, -0.042, Math.PI, 0, 0);
+    }
+    // Swept pale grey horns
+    add(headPivot, new THREE.ConeGeometry(0.018, 0.135, 6), hornBone, -0.045, 0.095, -0.028, -0.45, 0, 0.55);
+    add(headPivot, new THREE.ConeGeometry(0.015, 0.11, 6), hornBone, -0.02, 0.082, 0.032, 0.35, 0, 0.65);
+
+    // Wide sculpted bat-like dragon wings with bone claws
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0.06);
+    wingShape.lineTo(0.16, 0.18);
+    wingShape.lineTo(0.38, 0.12);
+    wingShape.lineTo(0.46, -0.08);
+    wingShape.lineTo(0.38, -0.18);
+    wingShape.lineTo(0.28, -0.06);
+    wingShape.lineTo(0.20, -0.16);
+    wingShape.lineTo(0.12, -0.08);
+    wingShape.lineTo(0, -0.10);
+    wingShape.closePath();
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1 });
+
+    [-1, 1].forEach((s) => {
+      const wp = new THREE.Group();
+      wp.position.set(s * 0.07, 0.07, -0.105);
+      wp.rotation.set(0.06, s * 0.24, 0);
+      wp.userData.animFlap = s;
+      root.add(wp);
+      const blade = new THREE.Mesh(wingGeo, scaleDark);
+      blade.scale.set(s, 1, 1);
+      wp.add(blade);
+      // Darker recessed membrane panels + bone claws
+      add(wp, new THREE.BoxGeometry(0.22, 0.018, 0.03), ridgeGray, s * 0.12, 0.12, 0.01, 0, 0, s * 0.35);
+      add(wp, new THREE.BoxGeometry(0.26, 0.015, 0.028), ridgeGray, s * 0.24, 0.02, 0.01, 0, 0, s * -0.52);
+      // Pale bone claw spikes on wing tips
+      add(wp, new THREE.ConeGeometry(0.019, 0.07, 5), hornBone, s * 0.17, 0.19, 0.012, 0, 0, s * 0.35);
+      add(wp, new THREE.ConeGeometry(0.016, 0.06, 5), hornBone, s * 0.45, -0.09, 0.012, 0, 0, s * -2.2);
+      add(wp, new THREE.ConeGeometry(0.014, 0.055, 5), hornBone, s * 0.38, -0.18, 0.012, 0, 0, s * -2.6);
+      add(wp, new THREE.ConeGeometry(0.013, 0.05, 5), hornBone, s * 0.20, -0.16, 0.012, 0, 0, s * 2.8);
+    });
+  } else if (backpackId === "pack_pink_bunny") {
+    // Mochila Coelhinha Retalho — Plush hot-pink stitched bunny matching user artwork
+    const pink = std(0xff52c8, 0.78, 0.04);
+    const pinkLight = std(0xffa8e2, 0.82, 0.02);
+    const pinkInner = std(0xb92b8b, 0.84, 0.02);
+    const bowRed = std(0xef233c, 0.55, 0.08);
+    const patchGrey = std(0xa1a1aa, 0.72, 0.05);
+    const buttonDark = std(0x3f3f46, 0.35, 0.25);
+    const stitchWhite = basic(0xfdf2f8, 0.95);
+    const heartRed = basic(0xe11d48, 1.0);
+
+    // Wide plush bunny head (main upper cushion)
+    const head = add(root, new THREE.SphereGeometry(0.185, 16, 12), pink, 0, 0.11, -0.105);
+    head.scale.set(1.26, 0.84, 0.62);
+
+    // Upright LEFT ear (viewer's left looking at back = -X)
+    const leftEar = new THREE.Group();
+    leftEar.position.set(-0.10, 0.25, -0.105);
+    leftEar.rotation.set(-0.08, 0, 0.28);
+    root.add(leftEar);
+    const lOuter = add(leftEar, new THREE.SphereGeometry(0.068, 10, 12), pink, 0, 0.14, 0);
+    lOuter.scale.set(0.82, 2.35, 0.42);
+    const lInner = add(leftEar, new THREE.SphereGeometry(0.042, 8, 10), pinkInner, 0, 0.135, -0.024);
+    lInner.scale.set(0.75, 2.15, 0.24);
+
+    // Floppy RIGHT ear bent down with tiny red heart emblem
+    const rightEar = new THREE.Group();
+    rightEar.position.set(0.11, 0.24, -0.105);
+    rightEar.rotation.set(-0.06, 0, -0.24);
+    root.add(rightEar);
+    const rBase = add(rightEar, new THREE.SphereGeometry(0.058, 10, 10), pink, 0, 0.09, 0);
+    rBase.scale.set(0.82, 1.55, 0.42);
+    const rFold = new THREE.Group();
+    rFold.position.set(0.07, 0.15, -0.01);
+    rFold.rotation.set(0, 0, -2.55);
+    rightEar.add(rFold);
+    const rTip = add(rFold, new THREE.SphereGeometry(0.054, 10, 10), pink, 0, 0.105, 0);
+    rTip.scale.set(0.82, 2.0, 0.42);
+    // Tiny red heart charm on floppy ear tip
+    add(rFold, new THREE.SphereGeometry(0.014, 6, 6), heartRed, -0.008, 0.165, -0.028);
+    add(rFold, new THREE.SphereGeometry(0.014, 6, 6), heartRed, 0.008, 0.165, -0.028);
+    add(rFold, new THREE.ConeGeometry(0.02, 0.026, 4), heartRed, 0, 0.148, -0.028, 0, 0, Math.PI);
+
+    // Grey stitched patch on left forehead
+    add(root, new THREE.BoxGeometry(0.078, 0.062, 0.02), patchGrey, -0.125, 0.175, -0.195, 0.15, 0.25, 0.35);
+    // Diagonal white stitches across face
+    for (let st = 0; st < 5; st++) {
+      add(root, new THREE.BoxGeometry(0.032, 0.008, 0.012), stitchWhite, -0.01 + st * 0.038, 0.215 - st * 0.036, -0.215 + st * 0.01, 0, 0, -0.78);
+    }
+    // Two dark grey vertical slit button eyes
+    add(root, new THREE.BoxGeometry(0.022, 0.064, 0.022), buttonDark, -0.09, 0.115, -0.218);
+    add(root, new THREE.BoxGeometry(0.022, 0.064, 0.022), buttonDark, 0.09, 0.115, -0.218);
+    // Tiny black stitched nose
+    add(root, new THREE.BoxGeometry(0.03, 0.015, 0.015), buttonDark, 0, 0.052, -0.222);
+
+    // Bright red plush bow tie under chin
+    const bow = new THREE.Group();
+    bow.position.set(0, -0.025, -0.165);
+    root.add(bow);
+    add(bow, new THREE.BoxGeometry(0.048, 0.042, 0.034), bowRed, 0, 0, 0);
+    const bL = add(bow, new THREE.ConeGeometry(0.044, 0.088, 6), bowRed, -0.056, 0, 0, 0, 0, -Math.PI / 2);
+    bL.scale.set(1, 1, 0.55);
+    const bR = add(bow, new THREE.ConeGeometry(0.044, 0.088, 6), bowRed, 0.056, 0, 0, 0, 0, Math.PI / 2);
+    bR.scale.set(1, 1, 0.55);
+
+    // Rounded plush bunny body + light belly + zigzag stitch
+    const bodyP = add(root, new THREE.SphereGeometry(0.115, 14, 10), pink, 0, -0.125, -0.095);
+    bodyP.scale.set(1.0, 1.18, 0.65);
+    const belly = add(root, new THREE.SphereGeometry(0.072, 10, 10), pinkLight, 0, -0.14, -0.158);
+    belly.scale.set(0.88, 1.05, 0.32);
+    for (let z = 0; z < 4; z++) {
+      add(root, new THREE.BoxGeometry(0.026, 0.007, 0.012), stitchWhite, -0.018 + (z % 2) * 0.018, -0.095 - z * 0.022, -0.175, 0, 0, z % 2 === 0 ? 0.55 : -0.55);
+    }
+
+    // Dangling plush arms & legs
+    [-1, 1].forEach((s) => {
+      const arm = add(root, new THREE.SphereGeometry(0.04, 8, 8), pink, s * 0.115, -0.11, -0.10, 0, 0, s * -0.25);
+      arm.scale.set(0.75, 1.95, 0.68);
+      const leg = add(root, new THREE.SphereGeometry(0.042, 8, 8), pink, s * 0.056, -0.25, -0.095);
+      leg.scale.set(0.82, 1.38, 0.72);
     });
   } else {
     // pack_solar_drone — Sleek White/Gold Aerospace Drone Pack
@@ -2915,6 +3085,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
             reportGlbError(`Auto-rig warning (${name}): ${(err && err.message) || err}`);
           }
           slot.loaded = true;
+          try {
+            if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
+            if (slot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(slot.weaponModel, rig.skinId);
+          } catch (_) {}
         });
       },
     };
@@ -2954,6 +3128,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         soldierSlot.mixer = mixer;
       }
       soldierSlot.loaded = true;
+      try {
+        if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
+        if (soldierSlot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(soldierSlot.weaponModel, rig.skinId);
+      } catch (_) {}
     });
   };
   const splatterSlot = createBundleSlot("splatterella", CHARACTER_PALETTES.splatterella.accent, () => Promise.resolve(null));
@@ -2979,6 +3157,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         splatterSlot.mainAction = action;
       }
       splatterSlot.loaded = true;
+      try {
+        if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
+        if (splatterSlot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(splatterSlot.weaponModel, rig.skinId);
+      } catch (_) {}
     });
   };
   // Local per-rig cache of resolved real GLB animation drivers + priority Animation Controller
@@ -3640,6 +3822,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       applyWeaponSkinToMesh(chiselBetaSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(boneSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(defierSlot.weaponModel, nextSkinId);
+      applyWeaponSkinToMesh(soldierSlot.weaponModel, nextSkinId);
+      applyWeaponSkinToMesh(splatterSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(steveSlot.weaponModel, nextSkinId);
     },
     setBackpackVisible(visible) {
@@ -3648,6 +3832,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       chiselBetaSlot.packMount.visible = backpackVisible;
       boneSlot.packMount.visible = backpackVisible;
       defierSlot.packMount.visible = backpackVisible;
+      soldierSlot.packMount.visible = backpackVisible;
+      splatterSlot.packMount.visible = backpackVisible;
       steveSlot.packMount.visible = backpackVisible;
       proceduralPackMount.visible = backpackVisible;
     },
@@ -3687,6 +3873,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       syncMount(chiselBetaSlot.packMount, chiselBetaSlot.packAnchor.scale);
       syncMount(boneSlot.packMount, boneSlot.packAnchor.scale);
       syncMount(defierSlot.packMount, defierSlot.packAnchor.scale);
+      syncMount(soldierSlot.packMount, soldierSlot.packAnchor.scale);
+      syncMount(splatterSlot.packMount, splatterSlot.packAnchor.scale);
       syncMount(steveSlot.packMount, steveSlot.packAnchor.scale);
       syncMount(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
       proceduralPackMount.position.set(PACK_ANCHORS.kaelen.x, PACK_ANCHORS.kaelen.y, PACK_ANCHORS.kaelen.z);
