@@ -258,7 +258,7 @@ fun ShopScreen(
         }
     }
 
-    val bgAlpha = if (inspect3D) 0.16f else 0.92f
+    val bgAlpha = if (inspect3D) 0.14f else 0.78f
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -266,17 +266,17 @@ fun ShopScreen(
                 if (inspect3D) {
                     Brush.verticalGradient(
                         listOf(
-                            ShopBgNavy.copy(alpha = 0.72f),
+                            Color(0x990A224A),
                             Color.Transparent,
-                            ShopBgNavy.copy(alpha = 0.76f)
+                            Color(0x99081B3A)
                         )
                     )
                 } else {
                     Brush.verticalGradient(
                         listOf(
-                            ShopBgNavy.copy(alpha = bgAlpha),
-                            ShopBgNavyMid.copy(alpha = 0.95f),
-                            Color(0xFF040812)
+                            Color(0xFF0D2754).copy(alpha = bgAlpha),
+                            Color(0xFF103266).copy(alpha = 0.84f),
+                            Color(0xFF081C3E).copy(alpha = 0.90f)
                         )
                     )
                 }

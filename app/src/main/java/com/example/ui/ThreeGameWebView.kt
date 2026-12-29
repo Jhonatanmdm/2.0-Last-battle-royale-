@@ -208,7 +208,8 @@ private class JsBridge(
     private val onHudUpdate: (HudState) -> Unit,
     private val onLocalTransform: (String, Double, Double, Double, Double, Int, Int, Int, Boolean) -> Unit,
     private val onRemoteHit: (String, Int) -> Unit,
-    private val onMatchEnded: (Boolean, Int) -> Unit
+    private val onMatchEnded: (Boolean, Int) -> Unit,
+    private val onEngineReady: () -> Unit = {}
 ) {
     @JavascriptInterface
     fun onHudUpdate(jsonStr: String) {
@@ -266,6 +267,23 @@ private class JsBridge(
                     )
                 }
             }
+            val killEntries = mutableListOf<KillFeedEntry>()
+            val kfArr = j.optJSONArray("killFeedItems")
+            if (kfArr != null) {
+                for (i in 0 until kfArr.length()) {
+                    val item = kfArr.optJSONObject(i) ?: continue
+                    killEntries.add(
+                        KillFeedEntry(
+                            killer = item.optString("killer", ""),
+                            victim = item.optString("victim", ""),
+                            weaponId = item.optString("weaponId", ""),
+                            headshot = item.optBoolean("headshot", false),
+                            isLocalKill = item.optBoolean("isLocalKill", false),
+                            systemText = item.optString("systemText", "")
+                        )
+                    )
+                }
+            }
             onHudUpdate(
                 HudState(
                     hp = j.optInt("hp", 100),
@@ -289,6 +307,8 @@ private class JsBridge(
                     matchTimerSec = j.optInt("matchTimerSec", 0),
                     muted = j.optBoolean("muted", false),
                     aiming = j.optBoolean("aiming", false),
+                    firing = j.optBoolean("firing", false),
+                    recoilSpread = j.optDouble("recoilSpread", 0.0).toFloat(),
                     crouching = j.optBoolean("crouching", false),
                     proning = j.optBoolean("proning", false),
                     sprintLocked = j.optBoolean("sprintLocked", false),
@@ -309,12 +329,22 @@ private class JsBridge(
                     carSpots = carPoints,
                     killFeedText = j.optString("killFeedText", ""),
                     killFeedCrit = j.optBoolean("killFeedCrit", false),
+                    killFeedItems = killEntries,
                     grenades = j.optInt("grenades", 3),
                     glooWalls = j.optInt("glooWalls", 4),
                     medkits = j.optInt("medkits", 2),
                     healing = j.optBoolean("healing", false),
                     healProgress = j.optDouble("healProgress", 0.0).toFloat(),
+                    streakCount = j.optInt("streakCount", 0),
                     streakBanner = j.optString("streakBanner", ""),
+                    streakSeq = j.optInt("streakSeq", 0),
+                    elimVictimName = j.optString("elimVictimName", ""),
+                    elimHeadshot = j.optBoolean("elimHeadshot", false),
+                    elimWeaponId = j.optString("elimWeaponId", ""),
+                    elimSeq = j.optInt("elimSeq", 0),
+                    hitSeq = j.optInt("hitSeq", 0),
+                    hitHeadshot = j.optBoolean("hitHeadshot", false),
+                    hitCrit = j.optBoolean("hitCrit", false),
                     damageDirDeg = j.optDouble("damageDirDeg", -1.0).toFloat(),
                     airdropActive = j.optBoolean("airdropActive", false),
                     airdropX = j.optDouble("airdropX", 0.0).toFloat(),
@@ -358,6 +388,11 @@ private class JsBridge(
     fun onThumbnailReady(key: String, dataUrl: String) {
         ShopThumbCache.putDataUrl(key, dataUrl)
     }
+
+    @JavascriptInterface
+    fun onEngineReady() {
+        onEngineReady.invoke()
+    }
 }
 
 private fun mimeTypeForPath(path: String): String = when {
@@ -383,13 +418,21 @@ fun ThreeGameWebView(
     onMatchEnded: (Boolean, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bridge = remember {
-        JsBridge(onHudUpdate, onLocalTransform, onRemoteHit, onMatchEnded)
-    }
     var rendererCrashed by remember { mutableStateOf(false) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var webReady by remember(reloadKey) { mutableStateOf(false) }
+    val bridge = remember {
+        JsBridge(
+            onHudUpdate = onHudUpdate,
+            onLocalTransform = onLocalTransform,
+            onRemoteHit = onRemoteHit,
+            onMatchEnded = onMatchEnded,
+            onEngineReady = {
+                webViewInstance?.post { webReady = true }
+            }
+        )
+    }
 
     DisposableEffect(controller, reloadKey) {
         onDispose {
@@ -461,7 +504,7 @@ fun ThreeGameWebView(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                         setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                        setBackgroundColor(android.graphics.Color.parseColor("#070A11"))
+                        setBackgroundColor(android.graphics.Color.parseColor("#0B4B92"))
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
@@ -519,7 +562,8 @@ fun ThreeGameWebView(
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
                                 controller.markReady()
-                                view?.postDelayed({ webReady = true }, 420L)
+                                // Safe fallback in case WebGL software renderer delays first frame callback
+                                view?.postDelayed({ webReady = true }, 2600L)
                             }
 
                             override fun onRenderProcessGone(

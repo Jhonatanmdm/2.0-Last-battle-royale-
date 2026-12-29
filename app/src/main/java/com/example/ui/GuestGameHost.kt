@@ -85,6 +85,7 @@ fun GuestGameHostScreen(
     val selectedPetId by hudPrefs.selectedPetId.collectAsStateWithLifecycle()
     val vaultLoadout by hudPrefs.vaultLoadout.collectAsStateWithLifecycle()
     val weaponSkins by hudPrefs.weaponSkins.collectAsStateWithLifecycle()
+    val crosshairConfig by hudPrefs.crosshairConfig.collectAsStateWithLifecycle()
 
     var screen by remember { mutableStateOf(AppScreen.LOBBY) }
     var selectedMode by remember { mutableStateOf(GameModeOption.TRAINING) }
@@ -536,7 +537,9 @@ fun GuestGameHostScreen(
                     engineController.setAudio(v, muted)
                     toast = "Configurações salvas!"
                 },
-                onClose = { screen = AppScreen.LOBBY }
+                onClose = { screen = AppScreen.LOBBY },
+                crosshairConfig = crosshairConfig,
+                onCrosshairChanged = { hudPrefs.saveCrosshairConfig(it) }
             )
             AppScreen.HUD_EDITOR -> HudEditorScreen(
                 initialConfig = hudLayout,
@@ -594,7 +597,8 @@ fun GuestGameHostScreen(
                 },
                 playerName = profile.displayName,
                 playerNumericId = computeNumericPlayerId("guest_local", profile.callsign),
-                modeLabel = "${selectedMode.label} • Ilha Solaris"
+                modeLabel = "${selectedMode.label} • Ilha Solaris",
+                crosshairConfig = crosshairConfig
             )
             AppScreen.WAITING_ROOM, AppScreen.LOBBY -> Unit
         }

@@ -120,7 +120,7 @@ export function buildLobbyScene(isSoftwareGl = false) {
     updateBgAspect();
     if (!inVaultMode) scene.background = tex;
   });
-  scene.background = new THREE.Color(0x0b1220);
+  scene.background = new THREE.Color(0x1a5fa8);
 
   // Vibrant blue-sky airbase daylight with warm golden sunset runway reflections
   const hemi = new THREE.HemisphereLight(0x8fd0ff, 0x7c6244, 1.25);
@@ -494,7 +494,7 @@ export function buildLobbyScene(isSoftwareGl = false) {
   motes.visible = false;
   scene.add(motes);
 
-  const vaultBgColor = new THREE.Color(0x0c1118);
+  const vaultBgColor = new THREE.Color(0x163158);
   function setVaultMode(enabled) {
     const flag = !!enabled;
     if (flag === inVaultMode) return;
@@ -503,15 +503,15 @@ export function buildLobbyScene(isSoftwareGl = false) {
       scene.background = vaultBgColor;
       lobbyFloor.visible = true;
       lobbyShadowFloor.visible = false;
-      lobbyFloor.material.color.setHex(0x161d26);
-      lobbyFloor.material.roughness = 0.72;
+      lobbyFloor.material.color.setHex(0x1e3f6e);
+      lobbyFloor.material.roughness = 0.64;
       motes.visible = true;
-      moteMat.color.setHex(0x9fb2c6);
-      moteMat.opacity = 0.22;
-      weaponKeyLight.intensity = 3.2;
-      weaponBackRim.intensity = 1.9;
+      moteMat.color.setHex(0xbad6f5);
+      moteMat.opacity = 0.28;
+      weaponKeyLight.intensity = 3.6;
+      weaponBackRim.intensity = 2.2;
     } else {
-      scene.background = lobbyBgTex || new THREE.Color(0x1c222a);
+      scene.background = lobbyBgTex || new THREE.Color(0x1a5fa8);
       updateBgAspect();
       lobbyFloor.visible = false;
       lobbyShadowFloor.visible = true;

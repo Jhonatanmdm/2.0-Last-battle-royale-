@@ -304,7 +304,7 @@ fun LoadingEntryScreen(
                             Image(
                                 painter = painterResource(id = R.drawable.ic_lbr_logo),
                                 contentDescription = "Logotipo oficial Last Stand Battle Royale",
-                                contentScale = ContentScale.Fit,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -335,7 +335,7 @@ fun LoadingEntryScreen(
                             Image(
                                 painter = painterResource(id = R.drawable.ic_lbr_logo),
                                 contentDescription = "Logotipo oficial Last Stand Battle Royale",
-                                contentScale = ContentScale.Fit,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(rm.entryLogoSize)
                             )
                         }

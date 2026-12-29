@@ -157,17 +157,18 @@ class SoundEngine {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     if (isHeadshot) {
-      // Crisp signature Free Fire-style headshot chime
-      [1960, 2637].forEach((freq, i) => {
+      // Crisp metallic headshot crack + bright dual chime
+      [1860, 2489, 3136].forEach((freq, i) => {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, t + i * 0.025);
-        g.gain.setValueAtTime(0.28, t + i * 0.025);
-        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.025 + 0.19);
+        osc.type = i === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, t + i * 0.022);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.04, t + i * 0.022 + 0.16);
+        g.gain.setValueAtTime(i === 0 ? 0.3 : 0.24, t + i * 0.022);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.022 + 0.22);
         osc.connect(g).connect(this.master);
-        osc.start(t + i * 0.025);
-        osc.stop(t + i * 0.025 + 0.2);
+        osc.start(t + i * 0.022);
+        osc.stop(t + i * 0.022 + 0.23);
       });
     } else {
       const osc = this.ctx.createOscillator();
@@ -183,20 +184,27 @@ class SoundEngine {
     }
 
     if (isElim) {
-      // Punchy elimination confirmation chord
-      [220, 440, 554.37].forEach((freq, idx) => {
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = idx === 0 ? "sawtooth" : "triangle";
-        o.frequency.setValueAtTime(freq, t + 0.02);
-        o.frequency.exponentialRampToValueAtTime(freq * 1.06, t + 0.28);
-        g.gain.setValueAtTime(idx === 0 ? 0.16 : 0.14, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-        o.connect(g).connect(this.master);
-        o.start(t + 0.02);
-        o.stop(t + 0.36);
-      });
+      this.playElimination(isHeadshot);
     }
+  }
+
+  playElimination(isHeadshot = false) {
+    this.unlock();
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + 0.02;
+    const notes = isHeadshot ? [261.63, 523.25, 659.25, 1046.5] : [220, 440, 554.37];
+    notes.forEach((freq, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx === 0 ? "sawtooth" : "triangle";
+      o.frequency.setValueAtTime(freq, t + idx * 0.018);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.07, t + 0.30 + idx * 0.02);
+      g.gain.setValueAtTime(idx === 0 ? 0.17 : 0.15, t + idx * 0.018);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38 + idx * 0.03);
+      o.connect(g).connect(this.master);
+      o.start(t + idx * 0.018);
+      o.stop(t + 0.42 + idx * 0.03);
+    });
   }
 
   playDamage(shieldHit = false) {
@@ -505,21 +513,40 @@ class SoundEngine {
     });
   }
 
-  playKillStreak(streak = 2) {
+  playKillStreak(streak = 1) {
     this.unlock();
     if (!this.ctx || this.muted) return;
-    const t = this.ctx.currentTime;
-    const base = streak >= 4 ? 659.25 : streak === 3 ? 587.33 : 523.25;
-    [base, base * 1.25, base * 1.5].forEach((freq, i) => {
+    const t = this.ctx.currentTime + 0.04;
+    const tier = Math.max(1, Math.min(8, streak));
+    const patterns = {
+      1: { notes: [440, 554.37], type: "triangle", step: 0.07, dur: 0.22, gain: 0.13 },
+      2: { notes: [523.25, 659.25, 783.99], type: "triangle", step: 0.065, dur: 0.28, gain: 0.16 },
+      3: { notes: [587.33, 739.99, 880], type: "triangle", step: 0.06, dur: 0.32, gain: 0.18 },
+      4: { notes: [659.25, 830.61, 987.77, 1318.5], type: "triangle", step: 0.055, dur: 0.34, gain: 0.19 },
+      5: { notes: [523.25, 659.25, 783.99, 1046.5, 1318.5], type: "sawtooth", step: 0.052, dur: 0.38, gain: 0.14 },
+      6: { notes: [293.66, 587.33, 739.99, 880, 1174.66], type: "sawtooth", step: 0.05, dur: 0.42, gain: 0.15 },
+      7: { notes: [329.63, 659.25, 830.61, 987.77, 1318.5, 1661.2], type: "sawtooth", step: 0.048, dur: 0.46, gain: 0.16 },
+      8: { notes: [261.63, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98], type: "sawtooth", step: 0.046, dur: 0.56, gain: 0.17 },
+    };
+    const cfg = patterns[tier];
+    cfg.notes.forEach((freq, i) => {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, t + i * 0.065);
-      g.gain.setValueAtTime(0.18, t + i * 0.065);
-      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.065 + 0.32);
-      osc.connect(g).connect(this.master);
-      osc.start(t + i * 0.065);
-      osc.stop(t + i * 0.065 + 0.35);
+      osc.type = cfg.type;
+      const start = t + i * cfg.step;
+      osc.frequency.setValueAtTime(freq, start);
+      if (cfg.type === "sawtooth") {
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 2400;
+        osc.connect(lp).connect(g).connect(this.master);
+      } else {
+        osc.connect(g).connect(this.master);
+      }
+      g.gain.setValueAtTime(cfg.gain, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + cfg.dur);
+      osc.start(start);
+      osc.stop(start + cfg.dur + 0.03);
     });
   }
 

@@ -274,6 +274,7 @@ private fun GameHostScreen(
     val selectedPetId by hudPrefs.selectedPetId.collectAsStateWithLifecycle()
     val vaultLoadout by hudPrefs.vaultLoadout.collectAsStateWithLifecycle()
     val weaponSkins by hudPrefs.weaponSkins.collectAsStateWithLifecycle()
+    val crosshairConfig by hudPrefs.crosshairConfig.collectAsStateWithLifecycle()
     var rankedTeamMode by remember { mutableStateOf("SOLO") }
 
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -735,7 +736,9 @@ private fun GameHostScreen(
                     vm.updateSettings(g, v, s, a)
                     engineController.setAudio(v, muted)
                 },
-                onClose = { vm.navigate(AppScreen.LOBBY) }
+                onClose = { vm.navigate(AppScreen.LOBBY) },
+                crosshairConfig = crosshairConfig,
+                onCrosshairChanged = { hudPrefs.saveCrosshairConfig(it) }
             )
             AppScreen.HUD_EDITOR -> HudEditorScreen(
                 initialConfig = hudLayout,
@@ -810,7 +813,8 @@ private fun GameHostScreen(
                 },
                 playerName = profile.displayName,
                 playerNumericId = computeNumericPlayerId(currentUserId, profile.callsign),
-                modeLabel = if (isTraining) "Treino • Ilha Solaris" else "${selectedMode.label} • Ilha Solaris"
+                modeLabel = if (isTraining) "Treino • Ilha Solaris" else "${selectedMode.label} • Ilha Solaris",
+                crosshairConfig = crosshairConfig
             )
             AppScreen.LOBBY -> Unit
         }

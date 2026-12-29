@@ -100,7 +100,7 @@ fun PostMatchResultOverlay(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xB8040812), Color(0xCC060C18), Color(0xEE04070E))
+                    listOf(Color(0x70061A36), Color(0x880B2447), Color(0xB4071A34))
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)

@@ -243,6 +243,20 @@ class HudPreferencesStore(context: Context) {
     private val _weaponSkins = MutableStateFlow(parseWeaponSkinsMap(prefs.getString(KEY_WEAPON_SKINS, null)))
     val weaponSkins: StateFlow<Map<String, String>> = _weaponSkins.asStateFlow()
 
+    private val _crosshairConfig = MutableStateFlow(
+        CrosshairConfig.fromJsonString(prefs.getString(KEY_CROSSHAIR_CONFIG, null))
+    )
+    val crosshairConfig: StateFlow<CrosshairConfig> = _crosshairConfig.asStateFlow()
+
+    fun saveCrosshairConfig(config: CrosshairConfig) {
+        val clean = config.copy(
+            sizeScale = config.sizeScale.coerceIn(0.6f, 1.8f),
+            alpha = config.alpha.coerceIn(0.3f, 1.0f)
+        )
+        prefs.edit().putString(KEY_CROSSHAIR_CONFIG, clean.toJsonString()).apply()
+        _crosshairConfig.value = clean
+    }
+
     fun saveHudLayout(config: HudLayoutConfig) {
         prefs.edit().putString(KEY_HUD_LAYOUT, config.toJsonString()).apply()
         _hudLayout.value = config
@@ -313,5 +327,60 @@ class HudPreferencesStore(context: Context) {
         private const val KEY_PET_SKIN = "selected_pet_skin"
         private const val KEY_VAULT_LOADOUT = "vault_loadout_v1"
         private const val KEY_WEAPON_SKINS = "weapon_skins_map_v1"
+        private const val KEY_CROSSHAIR_CONFIG = "crosshair_config_v1"
+    }
+}
+
+enum class CrosshairStyle(val id: String, val label: String) {
+    STANDARD("STANDARD", "Padrão"),
+    DOT("DOT", "Ponto"),
+    CIRCLE("CIRCLE", "Círculo"),
+    DYNAMIC("DYNAMIC", "Dinâmica");
+
+    companion object {
+        fun fromId(id: String?): CrosshairStyle = entries.firstOrNull { it.id == id } ?: STANDARD
+    }
+}
+
+enum class CrosshairColor(val id: String, val label: String, val argb: Long) {
+    WHITE("WHITE", "Branco", 0xFFFFFFFFL),
+    GREEN("GREEN", "Verde", 0xFF22C55EL),
+    RED("RED", "Vermelho", 0xFFEF4444L),
+    YELLOW("YELLOW", "Amarelo", 0xFFFACC15L),
+    CYAN("CYAN", "Ciano", 0xFF22D3EEL);
+
+    companion object {
+        fun fromId(id: String?): CrosshairColor = entries.firstOrNull { it.id == id } ?: WHITE
+    }
+}
+
+data class CrosshairConfig(
+    val style: CrosshairStyle = CrosshairStyle.STANDARD,
+    val color: CrosshairColor = CrosshairColor.WHITE,
+    val sizeScale: Float = 1.0f,
+    val alpha: Float = 0.92f
+) {
+    fun toJsonString(): String = JSONObject().apply {
+        put("style", style.id)
+        put("color", color.id)
+        put("sizeScale", sizeScale.toDouble())
+        put("alpha", alpha.toDouble())
+    }.toString()
+
+    companion object {
+        fun fromJsonString(raw: String?): CrosshairConfig {
+            if (raw.isNullOrBlank()) return CrosshairConfig()
+            return try {
+                val o = JSONObject(raw)
+                CrosshairConfig(
+                    style = CrosshairStyle.fromId(o.optString("style", CrosshairStyle.STANDARD.id)),
+                    color = CrosshairColor.fromId(o.optString("color", CrosshairColor.WHITE.id)),
+                    sizeScale = o.optDouble("sizeScale", 1.0).toFloat().coerceIn(0.6f, 1.8f),
+                    alpha = o.optDouble("alpha", 0.92).toFloat().coerceIn(0.3f, 1.0f)
+                )
+            } catch (_: Exception) {
+                CrosshairConfig()
+            }
+        }
     }
 }

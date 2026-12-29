@@ -115,7 +115,7 @@ fun RankedScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF4060A14), Color(0xF00B162B), Color(0xF804070E))
+                    listOf(Color(0xC80A2550), Color(0xBC103266), Color(0xD8081C3E))
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)

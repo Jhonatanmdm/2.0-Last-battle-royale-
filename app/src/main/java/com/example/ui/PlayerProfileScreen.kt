@@ -175,14 +175,14 @@ fun PlayerProfileScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF5050A14), Color(0xF20B172E), Color(0xF7040812))
+                    listOf(Color(0xD80A2550), Color(0xCC103468), Color(0xE0071B3B))
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = if (rm.isCompactWidth) 10.dp else 16.dp, vertical = 10.dp)
             .testTag("player_profile_screen")
     ) {
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // TOP BAR
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -207,25 +207,25 @@ fun PlayerProfileScreen(
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "PERFIL DO OPERADOR",
+                            text = "PERFIL",
                             fontFamily = BarlowCondensedFont,
-                            fontSize = rm.sp(21f),
+                            fontSize = rm.sp(22f),
                             fontWeight = FontWeight.ExtraBold,
                             fontStyle = FontStyle.Italic,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 1.sp,
                             color = TacticalGoldBright
                         )
                         Text(
-                            text = "ID: $numericId  •  ${profile.callsign}",
+                            text = "${profile.callsign}  •  ID $numericId",
                             fontFamily = JetBrainsMonoFont,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             color = CyberCyan
                         )
                     }
                 }
 
-                // Likes counter + interactive Like button
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Compact likes button + segmented tab group
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .clip(TacticalChamferSm)
@@ -251,46 +251,54 @@ fun PlayerProfileScreen(
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                 .scale(likeScale),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.ThumbUp,
                                 contentDescription = "Curtir perfil",
                                 tint = if (likedBySelf) Color(0xFFFB7185) else TacticalGoldBright,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = "$profileLikes",
                                 fontFamily = JetBrainsMonoFont,
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
                             Text(
                                 text = if (likedBySelf) "CURTIDO" else "CURTIR",
                                 fontFamily = BarlowCondensedFont,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (likedBySelf) Color(0xFFFDA4AF) else TacticalGoldBright
                             )
                         }
                     }
 
-                    // Tab toggles
-                    ProfileTabChip("VISÃO GERAL", activeTab == 0) { activeTab = 0 }
-                    ProfileTabChip("COSMÉTICOS", activeTab == 1) { activeTab = 1 }
+                    Row(
+                        modifier = Modifier
+                            .clip(TacticalChamferSm)
+                            .background(Color(0xAA081120))
+                            .border(1.dp, TacticalSteelBorder, TacticalChamferSm)
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        ProfileTabChip("RESUMO", activeTab == 0) { activeTab = 0 }
+                        ProfileTabChip("EQUIPADO", activeTab == 1) { activeTab = 1 }
+                    }
                 }
             }
 
             // MAIN SPLIT CONTENT
             Row(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // LEFT: Player identity hero card (Avatar/Logo, Nick, ID Copy, Level, Elite Pass & Rank)
+                // LEFT: Player identity hero card
                 Box(
                     modifier = Modifier
-                        .weight(0.95f)
+                        .weight(0.9f)
                         .fillMaxHeight()
                         .clip(TacticalChamferLg)
                 ) {

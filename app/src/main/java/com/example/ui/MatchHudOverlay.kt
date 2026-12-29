@@ -87,6 +87,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.example.data.CrosshairConfig
 import com.example.data.GameCatalog
 import com.example.data.HudLayoutConfig
 import com.example.data.VaultCatalog
@@ -138,12 +141,25 @@ fun MatchHudOverlay(
     onPlayEmote: (String) -> Unit = {},
     playerName: String = "Operador",
     playerNumericId: String = "100000001",
-    modeLabel: String = "Clássico"
+    modeLabel: String = "Clássico",
+    crosshairConfig: CrosshairConfig = CrosshairConfig()
 ) {
+    val context = LocalContext.current
     var showInventory by remember { mutableStateOf(false) }
     var showFullMap by remember { mutableStateOf(false) }
     var showEmoteBar by remember { mutableStateOf(false) }
     var mapMarker by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+
+    LaunchedEffect(hud.hitSeq) {
+        if (hud.hitSeq > 0 && hud.phase == "GROUND" && !hud.matchEnded) {
+            triggerCombatHaptic(context, isHeadshot = hud.hitHeadshot, isElim = false)
+        }
+    }
+    LaunchedEffect(hud.elimSeq) {
+        if (hud.elimSeq > 0 && hud.phase == "GROUND" && !hud.matchEnded) {
+            triggerCombatHaptic(context, isHeadshot = hud.elimHeadshot, isElim = true)
+        }
+    }
 
     val activeWeaponName = remember(hud.selectedWeaponId, weaponName) {
         GameCatalog.weaponById(hud.selectedWeaponId).name.ifEmpty { weaponName }
@@ -207,8 +223,15 @@ fun MatchHudOverlay(
                 hud.selectedWeaponId == "sniper_kar98k" ||
                 hud.selectedWeaponId == "sniper_awm_cube"
             if (!(hud.aiming && isSniperEquipped)) {
-                CrosshairReticle(
-                    tight = hud.aiming || hud.proning || hud.crouching,
+                DynamicCrosshairCanvas(
+                    config = crosshairConfig,
+                    aiming = hud.aiming,
+                    firing = hud.firing,
+                    recoilSpread = hud.recoilSpread,
+                    tightPosture = hud.proning || hud.crouching,
+                    hitSeq = hud.hitSeq,
+                    hitHeadshot = hud.hitHeadshot,
+                    hitCrit = hud.hitCrit,
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
@@ -291,6 +314,13 @@ fun MatchHudOverlay(
                     )
                 }
             }
+            if (hud.phase == "GROUND" && !hud.matchEnded && hud.killFeedItems.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                TacticalKillFeed(
+                    entries = hud.killFeedItems,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+            }
         }
 
         // TOP-CENTER: Compass + Safe Zone Banner + Kill Feed
@@ -339,32 +369,16 @@ fun MatchHudOverlay(
                 }
             }
 
-            if (hud.streakBanner.isNotEmpty()) {
-                Surface(color = MoltenOrange, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        hud.streakBanner,
-                        color = ObsidianDeep,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
-                    )
-                }
-            }
-            if (hud.killFeedText.isNotEmpty()) {
-                Surface(
-                    color = Color(0xCC070A11),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, if (hud.killFeedCrit) CrimsonAlert else BorderSubtle)
-                ) {
-                    Text(
-                        hud.killFeedText,
-                        color = if (hud.killFeedCrit) Color(0xFFFCA5A5) else TextPrimary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
+        }
+
+        // Dramatic centered Elimination & 8-tier Kill Streak Banner
+        if (hud.phase == "GROUND" && !hud.matchEnded) {
+            EliminationAndStreakBanner(
+                hud = hud,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 74.dp)
+            )
         }
 
         // TOP-RIGHT: Alive (Blue) + Kills (Red) + Audio/Leave + Reference-style Weapon Silhouette Cards
@@ -384,16 +398,7 @@ fun MatchHudOverlay(
                         Text("${hud.aliveTargets}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
                     }
                 }
-                Surface(color = Color(0xD8DC2626), shape = RoundedCornerShape(4.dp)) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = if (rm.isCompactWidth) 5.dp else 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Abates", tint = Color.White, modifier = Modifier.size(13.dp))
-                        Text("${hud.kills}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                    }
-                }
+                SkullKillCounterBadge(kills = hud.kills)
                 if (hud.phase == "GROUND" && !hud.matchEnded) {
                     Surface(
                         color = if (showEmoteBar) Color(0xD8F59E0B) else RefControlFill,

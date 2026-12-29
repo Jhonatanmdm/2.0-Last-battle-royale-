@@ -254,6 +254,7 @@ const MAX_TRACERS = 24;
 const MAX_SHOCKWAVES = 8;
 let hitMarkerTimer = 0;
 let animFrameSeq = 0;
+let didSignalEngineReady = false;
 // Pre-allocated scratch vectors to eliminate per-frame GC stutters in animate()
 const _camTarget = new THREE.Vector3();
 const _shoulderAnchor = new THREE.Vector3();
@@ -347,6 +348,15 @@ const player = {
   lastKillAt: 0,
   streakBanner: "",
   streakBannerUntil: 0,
+  streakSeq: 0,
+  elimVictimName: "",
+  elimHeadshot: false,
+  elimWeaponId: "",
+  elimUntil: 0,
+  elimSeq: 0,
+  hitSeq: 0,
+  hitHeadshot: false,
+  hitCrit: false,
   damageDirDeg: -1,
   damageDirUntil: 0,
 };
@@ -407,13 +417,27 @@ function callAndroid(method, ...args) {
   }
 }
 
-function pushKillFeed(text, crit = false) {
-  killFeed.unshift({ text, crit, atMs: performance.now() });
-  if (killFeed.length > 3) killFeed.pop();
+function pushKillFeed(text, crit = false, meta = null) {
+  const entry = {
+    text,
+    crit,
+    killer: meta && meta.killer ? meta.killer : "",
+    victim: meta && meta.victim ? meta.victim : "",
+    weaponId: meta && meta.weaponId ? meta.weaponId : "",
+    headshot: !!(meta && meta.headshot),
+    isLocalKill: !!(meta && meta.isLocalKill),
+    systemText: meta ? "" : text,
+    atMs: performance.now(),
+  };
+  killFeed.unshift(entry);
+  if (killFeed.length > 4) killFeed.pop();
 }
 
-function showHitMarker(isCrit = false) {
-  hitMarker.classList.toggle("crit", !!isCrit);
+function showHitMarker(isCrit = false, isHeadshot = false) {
+  player.hitSeq = (player.hitSeq || 0) + 1;
+  player.hitCrit = !!(isCrit || isHeadshot);
+  player.hitHeadshot = !!isHeadshot;
+  hitMarker.classList.toggle("crit", !!(isCrit || isHeadshot));
   hitMarker.classList.remove("show");
   void hitMarker.offsetWidth;
   hitMarker.classList.add("show");
@@ -424,18 +448,22 @@ function showHitMarker(isCrit = false) {
   }, 135);
 }
 
-function spawnDamageNumber(worldPos, dmg, isCrit = false) {
+function spawnDamageNumber(worldPos, dmg, kind = "body") {
+  // Accept legacy boolean (true => headshot) or string "body" | "crit" | "headshot"
+  const modeKind = kind === true ? "headshot" : (kind === false ? "body" : kind);
   const proj = worldPos.clone().project(camera);
   if (proj.z > 1) return;
-  const x = (proj.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 18;
-  const y = (-proj.y * 0.5 + 0.5) * window.innerHeight - 10;
+  const x = (proj.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 20;
+  const y = (-proj.y * 0.5 + 0.5) * window.innerHeight - 12;
   const el = document.createElement("div");
-  el.className = "dmgPop" + (isCrit ? " crit" : "");
-  el.textContent = isCrit ? `-${dmg} HS!` : `-${dmg}`;
+  el.className = modeKind === "headshot"
+    ? "dmgPop headshot"
+    : (modeKind === "crit" ? "dmgPop crit" : "dmgPop");
+  el.textContent = modeKind === "headshot" ? `${dmg}` : `${dmg}`;
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   document.body.appendChild(el);
-  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 660);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 820);
 }
 
 function spawnTracer(start, end, color = 0xfef08a) {
@@ -1208,6 +1236,15 @@ function enterMatch(config) {
   player.lastKillAt = 0;
   player.streakBanner = "";
   player.streakBannerUntil = 0;
+  player.streakSeq = 0;
+  player.elimVictimName = "";
+  player.elimHeadshot = false;
+  player.elimWeaponId = "";
+  player.elimUntil = 0;
+  player.elimSeq = 0;
+  player.hitSeq = 0;
+  player.hitHeadshot = false;
+  player.hitCrit = false;
   player.damageDirDeg = -1;
   player.damageDirUntil = 0;
 
@@ -1350,26 +1387,50 @@ function eliminateBot(bot, killerName, isPlayerKiller, isHeadshot) {
   }
 
   spawnBotDropLoot(bot.x, bot.z);
-  pushKillFeed(`${killerName} eliminou ${bot.name}${isHeadshot ? " [HS]" : ""}`, isHeadshot);
+  const usedWeaponId = isPlayerKiller ? selectedWeaponId : (bot.lastAttackerWeapon || "ar_valkyrie");
+  pushKillFeed(
+    `${killerName} eliminou ${bot.name}${isHeadshot ? " [HS]" : ""}`,
+    isHeadshot,
+    {
+      killer: killerName,
+      victim: bot.name,
+      weaponId: usedWeaponId,
+      headshot: !!isHeadshot,
+      isLocalKill: !!isPlayerKiller,
+    }
+  );
   if (isPlayerKiller && !bot.isAlly) {
     player.kills++;
     const nowMs = performance.now();
-    if (nowMs - player.lastKillAt < 9000) {
+    if (nowMs - player.lastKillAt < 11000) {
       player.streakCount++;
     } else {
       player.streakCount = 1;
     }
     player.lastKillAt = nowMs;
-    if (player.streakCount >= 2) {
-      const label = player.streakCount === 2 ? "DUPLO ABATE!"
-        : player.streakCount === 3 ? "TRIPLO ABATE!"
-        : player.streakCount === 4 ? "CHACINA!"
-        : "IMPARÁVEL!";
-      player.streakBanner = label;
-      player.streakBannerUntil = nowMs + 2800;
-      soundEngine.playKillStreak(player.streakCount);
-    }
+    player.elimVictimName = bot.name;
+    player.elimHeadshot = !!isHeadshot;
+    player.elimWeaponId = selectedWeaponId;
+    player.elimSeq = (player.elimSeq || 0) + 1;
+    player.elimUntil = nowMs + 2600;
+
+    const streakLabels = [
+      "1 ABATE",
+      "DOUBLE KILL",
+      "TRIPLE KILL",
+      "QUADRA KILL",
+      "PENTA KILL",
+      "MONSTER KILL",
+      "GODLIKE",
+      "LEGENDARY",
+    ];
+    const sIdx = Math.min(streakLabels.length - 1, Math.max(0, player.streakCount - 1));
+    player.streakBanner = streakLabels[sIdx];
+    player.streakBannerUntil = nowMs + 2900;
+    player.streakSeq = (player.streakSeq || 0) + 1;
+    soundEngine.playKillStreak(player.streakCount);
   }
+  pushHud();
   checkBotMatchVictory();
 }
 
@@ -1554,27 +1615,28 @@ function fireWeapon() {
     if (bot && bot.alive) {
       hitDone = true;
       const isHead = !!h.object.userData.isHead;
-      const dmg = isHead ? stats.dmg * 2 : stats.dmg;
+      const isCrit = !isHead && (Math.random() < 0.22);
+      const dmg = isHead ? stats.dmg * 2 : (isCrit ? Math.round(stats.dmg * 1.35) : stats.dmg);
       bot.hp -= dmg;
       // Physical knockback impulse away from shot direction!
       bot.vx = (bot.vx || 0) + raycaster.ray.direction.x * 3.8;
       bot.vz = (bot.vz || 0) + raycaster.ray.direction.z * 3.8;
       bot.rig.kickHitFlash(raycaster.ray.direction.x, raycaster.ray.direction.z);
       player.hits++;
-      spawnTracer(muzzleWorld, h.point, isHead ? 0xf87171 : 0xfef08a);
-      spawnSparks(h.point, isHead ? 0xef4444 : 0xf59e0b, isHead ? 16 : 9, isHead ? 12 : 8);
+      spawnTracer(muzzleWorld, h.point, isHead ? 0xf87171 : (isCrit ? 0xfacc15 : 0xfef08a));
+      spawnSparks(h.point, isHead ? 0xef4444 : (isCrit ? 0xfacc15 : 0xf59e0b), isHead ? 16 : 9, isHead ? 12 : 8);
       if (isHead) spawnSparks(h.point, 0xfef08a, 8, 14);
-      spawnDamageNumber(h.point, dmg, isHead);
+      spawnDamageNumber(h.point, dmg, isHead ? "headshot" : (isCrit ? "crit" : "body"));
 
       if (bot.hp <= 0) {
         player.camShake = Math.min(0.18, player.camShake + (isHead ? 0.085 : 0.055));
         spawnSparks(h.point, 0xfacc15, 14, 15);
-        showHitMarker(true);
+        showHitMarker(true, isHead);
         soundEngine.playHit(true, isHead);
         eliminateBot(bot, "Você", true, isHead);
       } else {
         if (isHead) player.camShake = Math.min(0.14, player.camShake + 0.032);
-        showHitMarker(isHead);
+        showHitMarker(isCrit, isHead);
         soundEngine.playHit(false, isHead);
       }
     }
@@ -1594,13 +1656,15 @@ function fireWeapon() {
       hitDone = true;
       const h = hits[0];
       const targetUid = h.object.userData.remoteUid;
-      spawnTracer(muzzleWorld, h.point, 0x22d3ee);
+      const isCrit = Math.random() < 0.2;
+      const outDmg = isCrit ? Math.round(stats.dmg * 1.35) : stats.dmg;
+      spawnTracer(muzzleWorld, h.point, isCrit ? 0xfacc15 : 0x22d3ee);
       spawnSparks(h.point, 0xef4444, 12);
-      spawnDamageNumber(h.point, stats.dmg, false);
-      showHitMarker(true);
+      spawnDamageNumber(h.point, outDmg, isCrit ? "crit" : "body");
+      showHitMarker(isCrit, false);
       soundEngine.playHit(false, false);
       player.hits++;
-      callAndroid("onRemoteHit", targetUid, stats.dmg);
+      callAndroid("onRemoteHit", targetUid, outDmg);
     }
   }
 
@@ -1637,7 +1701,15 @@ function updateBots(dt, now, t) {
     const killerName = virtualPlayers.length > 0
       ? virtualPlayers[Math.floor(Math.random() * virtualPlayers.length)].name
       : (bots.find((x) => x.alive && !x.isAlly)?.name || "Zona Segura");
-    pushKillFeed(`${killerName} eliminou ${victim.name}`, Math.random() < 0.16);
+    const isHs = Math.random() < 0.22;
+    const wId = BOT_WEAPONS[Math.floor(Math.random() * BOT_WEAPONS.length)];
+    pushKillFeed(`${killerName} eliminou ${victim.name}`, isHs, {
+      killer: killerName,
+      victim: victim.name,
+      weaponId: wId,
+      headshot: isHs,
+      isLocalKill: false,
+    });
     checkBotMatchVictory();
   }
 
@@ -2107,6 +2179,8 @@ function pushHud() {
     matchTimerSec: mode === "MATCH" ? Math.floor((now - player.matchStartMs) / 1000) : 0,
     muted: soundEngine.muted,
     aiming: player.aiming,
+    firing: !!player.firing,
+    recoilSpread: Math.round(Math.min(1, player.recoil || 0) * 100) / 100,
     crouching: player.crouching,
     proning: player.proning,
     sprintLocked: player.sprintLocked,
@@ -2126,12 +2200,29 @@ function pushHud() {
     radarBlips,
     killFeedText: killFeed.length > 0 ? killFeed[0].text : "",
     killFeedCrit: killFeed.length > 0 ? killFeed[0].crit : false,
+    killFeedItems: killFeed.slice(0, 4).map((e) => ({
+      killer: e.killer || "",
+      victim: e.victim || "",
+      weaponId: e.weaponId || "",
+      headshot: !!e.headshot,
+      isLocalKill: !!e.isLocalKill,
+      systemText: e.systemText || "",
+    })),
     grenades: player.grenades,
     glooWalls: player.glooWalls,
     medkits: player.medkits,
     healing: player.healing,
     healProgress: player.healing ? Math.min(1, 1 - player.healTimer / 1.6) : 0,
+    streakCount: now < player.streakBannerUntil ? player.streakCount : 0,
     streakBanner: now < player.streakBannerUntil ? player.streakBanner : "",
+    streakSeq: player.streakSeq || 0,
+    elimVictimName: now < (player.elimUntil || 0) ? (player.elimVictimName || "") : "",
+    elimHeadshot: now < (player.elimUntil || 0) ? !!player.elimHeadshot : false,
+    elimWeaponId: now < (player.elimUntil || 0) ? (player.elimWeaponId || "") : "",
+    elimSeq: player.elimSeq || 0,
+    hitSeq: player.hitSeq || 0,
+    hitHeadshot: !!player.hitHeadshot,
+    hitCrit: !!player.hitCrit,
     damageDirDeg: now < player.damageDirUntil ? player.damageDirDeg : -1,
     airdropActive: !!(matchWorld && matchWorld.airdrop && !matchWorld.airdrop.looted),
     airdropX: matchWorld && matchWorld.airdrop ? Math.round(matchWorld.airdrop.x * 10) / 10 : 0,
@@ -2321,7 +2412,13 @@ function animate(now) {
       camera.lookAt(targetLookX, targetLookY, 0);
     }
 
-    if (!glLost) renderer.render(lobbyWorld.scene, camera);
+    if (!glLost) {
+      renderer.render(lobbyWorld.scene, camera);
+      if (!didSignalEngineReady) {
+        didSignalEngineReady = true;
+        callAndroid("onEngineReady");
+      }
+    }
     return;
   }
 

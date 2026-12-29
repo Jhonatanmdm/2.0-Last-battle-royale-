@@ -72,6 +72,15 @@ data class MapPoint(
     val z: Float = 0f
 )
 
+data class KillFeedEntry(
+    val killer: String = "",
+    val victim: String = "",
+    val weaponId: String = "",
+    val headshot: Boolean = false,
+    val isLocalKill: Boolean = false,
+    val systemText: String = ""
+)
+
 data class HudState(
     val hp: Int = 100,
     val shield: Int = 0,
@@ -94,6 +103,8 @@ data class HudState(
     val matchTimerSec: Int = 0,
     val muted: Boolean = false,
     val aiming: Boolean = false,
+    val firing: Boolean = false,
+    val recoilSpread: Float = 0f,
     val crouching: Boolean = false,
     val proning: Boolean = false,
     val sprintLocked: Boolean = false,
@@ -114,12 +125,22 @@ data class HudState(
     val carSpots: List<MapPoint> = emptyList(),
     val killFeedText: String = "",
     val killFeedCrit: Boolean = false,
+    val killFeedItems: List<KillFeedEntry> = emptyList(),
     val grenades: Int = 3,
     val glooWalls: Int = 4,
     val medkits: Int = 2,
     val healing: Boolean = false,
     val healProgress: Float = 0f,
+    val streakCount: Int = 0,
     val streakBanner: String = "",
+    val streakSeq: Int = 0,
+    val elimVictimName: String = "",
+    val elimHeadshot: Boolean = false,
+    val elimWeaponId: String = "",
+    val elimSeq: Int = 0,
+    val hitSeq: Int = 0,
+    val hitHeadshot: Boolean = false,
+    val hitCrit: Boolean = false,
     val damageDirDeg: Float = -1f,
     val airdropActive: Boolean = false,
     val airdropX: Float = 0f,

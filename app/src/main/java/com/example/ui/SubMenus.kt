@@ -736,7 +736,9 @@ fun SettingsPanel(
     onOpenRename: () -> Unit = {},
     onSaveName: (String) -> Unit,
     onSaveSettings: (String, Float, Float, Boolean) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    crosshairConfig: com.example.data.CrosshairConfig = com.example.data.CrosshairConfig(),
+    onCrosshairChanged: (com.example.data.CrosshairConfig) -> Unit = {}
 ) {
     var graphics by remember(profile.graphicsQuality) { mutableStateOf(profile.graphicsQuality) }
     var volume by remember(profile.masterVolume) { mutableFloatStateOf(profile.masterVolume.toFloat()) }
@@ -761,6 +763,12 @@ fun SettingsPanel(
                     Spacer(Modifier.width(8.dp))
                     Text("PERSONALIZAR CONTROLES (HUD)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
                 }
+            }
+            item {
+                CrosshairSettingsSection(
+                    config = crosshairConfig,
+                    onConfigChanged = onCrosshairChanged
+                )
             }
             if (isGuest) {
                 item {

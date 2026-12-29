@@ -163,7 +163,7 @@ fun ElitePassScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF5050A18), Color(0xF2121936), Color(0xFA060912))
+                    listOf(Color(0xCC0D2454), Color(0xC21A2F68), Color(0xDA081B3F))
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)

@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,10 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -154,6 +158,31 @@ private fun AccentDrawerFrame(
     }
 }
 
+private data class EventHubEntry(
+    val id: String,
+    val sideLabel: String,
+    val highlightDot: Boolean,
+    val posterRes: Int,
+    val posterTitle: String,
+    val posterSubtitle: String,
+    val details: String,
+    val period: String,
+    val rows: List<EventRewardRowData>
+)
+
+private data class EventRewardRowData(
+    val progressIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    val progressText: String,
+    val progressReady: Boolean,
+    val rewardIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    val rewardLabel: String,
+    val rarityColor: Color,
+    val statusCaption: String,
+    val actionLabel: String,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit
+)
+
 @Composable
 fun EventsPanel(
     profile: UserProfile = UserProfile(userId = ""),
@@ -164,6 +193,7 @@ fun EventsPanel(
     onStartTraining: () -> Unit,
     onClose: () -> Unit
 ) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
     val matches = profile.matchesPlayed.toInt()
     val elims = profile.eliminations.toInt()
     val wins = profile.wins.toInt()
@@ -171,200 +201,590 @@ fun EventsPanel(
         RankedCatalog.statusFor(profile)
     }
 
-    val panelCard = Color(0xE6181E27)
-    val accentGold = Color(0xFFD9A938)
-    val accentSteel = Color(0xFF9FB2C6)
+    val goldAccent = Color(0xFFF5B727)
+    val orangeDot = Color(0xFFFF6D1F)
+    val barBg = Color(0xE6222933)
+    val railBg = Color(0xE6141921)
 
-    AccentDrawerFrame(
-        title = "EVENTOS",
-        subtitle = "Temporada 1 • Last Stand Battle Royale",
-        onClose = onClose,
-        widthDp = 390,
-        bgResId = R.drawable.img_event_summer
-    ) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                // 1. Featured Event: Operação Ilha Solaris
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = panelCard,
-                    border = BorderStroke(1.3.dp, accentGold.copy(alpha = 0.85f))
-                ) {
-                    Column {
-                        Box(modifier = Modifier.fillMaxWidth().height(104.dp)) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_event_summer),
-                                contentDescription = "Operação Ilha Solaris",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0x5512161C), Color(0xE612161C))
-                                        )
-                                    )
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = accentGold,
-                                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                            ) {
-                                Text(
-                                    "ATIVO",
-                                    color = Color(0xFF10141A),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(12.dp),
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                Text(
-                                    text = "OPERAÇÃO ILHA SOLARIS",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Black,
-                                        fontStyle = FontStyle.Italic
-                                    ),
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "TEMPORADA 1 • ${matches}/5 PARTIDAS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = accentGold
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Text(
-                                text = "Salte desarmado na Ilha Solaris, colete armas no chão e conquiste ouro e XP a cada partida.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { (matches.toFloat() / 5f).coerceIn(0f, 1f) },
-                                color = accentGold,
-                                trackColor = Color(0x2EFFFFFF),
-                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = onOpenModeSelect,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentGold,
-                                    contentColor = Color(0xFF10141A)
-                                ),
-                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("event_open_modes_btn")
-                            ) {
-                                Text(
-                                    "ESCOLHER MODO",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+    var topTab by remember { androidx.compose.runtime.mutableIntStateOf(1) } // 0 = Eventos, 1 = Temporada 1, 2 = Notícias
+    var selectedEventIdx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
-            NicknameValidator.CARD_EVENTS.forEach { cardEvent ->
-                item(key = cardEvent.id) {
-                    val claimed = cardEvent.id in profile.ownedSkinIds
-                    val used = cardEvent.usedMarker in profile.ownedSkinIds
-                    val progressCurrent = if (cardEvent.goalKills <= 0) 1 else elims.coerceAtMost(cardEvent.goalKills)
-                    val progressGoal = if (cardEvent.goalKills <= 0) 1 else cardEvent.goalKills
-                    val readyToClaim = !claimed && progressCurrent >= progressGoal
-                    val label = when {
-                        used -> "USADO"
-                        claimed -> "RESGATADO"
-                        readyToClaim -> "RESGATAR"
-                        else -> "JOGAR"
-                    }
-                    EventActionCard(
-                        icon = Icons.Filled.ConfirmationNumber,
-                        badge = cardEvent.badge,
-                        title = cardEvent.title,
-                        description = cardEvent.description,
-                        progressText = when {
-                            used -> "Cartão já resgatado e utilizado"
-                            claimed -> "1x Cartão Troca Nick no seu perfil!"
-                            cardEvent.goalKills <= 0 -> "Disponível para resgate imediato"
-                            else -> "$progressCurrent/$progressGoal eliminações"
+    val cardEvents = NicknameValidator.CARD_EVENTS
+    val hasClaimableCard = cardEvents.any { ev ->
+        ev.id !in profile.ownedSkinIds && ev.usedMarker !in profile.ownedSkinIds && (ev.goalKills <= 0 || elims >= ev.goalKills)
+    }
+
+    val eventEntries = remember(profile.matchesPlayed, profile.eliminations, profile.wins, profile.ownedSkinIds, ranked) {
+        listOf(
+            EventHubEntry(
+                id = "solaris_op",
+                sideLabel = "Operação Solaris",
+                highlightDot = matches < 5,
+                posterRes = R.drawable.img_event_summer,
+                posterTitle = "OPERAÇÃO\nSOLARIS",
+                posterSubtitle = "TEMPORADA 1 • ILHA SOLARIS",
+                details = "Salte na Ilha Solaris, colete armas e equipamentos no chão e conquiste ouro e XP a cada partida concluída.",
+                period = "Temporada 1 • Ativo permanentemente",
+                rows = listOf(
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.Schedule,
+                        progressText = "${matches.coerceAtMost(5)}/5",
+                        progressReady = matches >= 5,
+                        rewardIcon = Icons.Filled.MonetizationOn,
+                        rewardLabel = "x300",
+                        rarityColor = Color(0xFF9333EA),
+                        statusCaption = "Partidas jogadas",
+                        actionLabel = "ESCOLHER MODO",
+                        onClick = onOpenModeSelect
+                    ),
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.EmojiEvents,
+                        progressText = "${wins.coerceAtMost(1)}/1",
+                        progressReady = wins >= 1,
+                        rewardIcon = Icons.Filled.Shield,
+                        rewardLabel = "x1",
+                        rarityColor = goldAccent,
+                        statusCaption = "Primeira vitória",
+                        actionLabel = "JOGAR",
+                        onClick = onStartTraining
+                    ),
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.DirectionsCar,
+                        progressText = "6/6",
+                        progressReady = true,
+                        rewardIcon = Icons.Filled.DirectionsCar,
+                        rewardLabel = "MAPA",
+                        rarityColor = Color(0xFF0EA5E9),
+                        statusCaption = "Opalas ativos na ilha",
+                        actionLabel = "CAÇAR",
+                        onClick = onStartTraining
+                    )
+                )
+            ),
+            EventHubEntry(
+                id = "rename_cards",
+                sideLabel = "Troca-Nick Grátis",
+                highlightDot = hasClaimableCard,
+                posterRes = R.drawable.img_entry_keyart,
+                posterTitle = "CARTÃO\nTROCA-NICK",
+                posterSubtitle = "EVENTO DE IDENTIDADE",
+                details = "Complete as metas de combate para resgatar Cartões Troca-Nick gratuitos e alterar seu nome exclusivo no servidor.",
+                period = "Resgate único por conta",
+                rows = cardEvents.map { ev ->
+                    val claimed = ev.id in profile.ownedSkinIds
+                    val used = ev.usedMarker in profile.ownedSkinIds
+                    val cur = if (ev.goalKills <= 0) 1 else elims.coerceAtMost(ev.goalKills)
+                    val goal = if (ev.goalKills <= 0) 1 else ev.goalKills
+                    val ready = !claimed && !used && cur >= goal
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.ConfirmationNumber,
+                        progressText = "$cur/$goal",
+                        progressReady = ready || claimed,
+                        rewardIcon = Icons.Filled.ConfirmationNumber,
+                        rewardLabel = "x1",
+                        rarityColor = if (ready) EmeraldReady else goldAccent,
+                        statusCaption = ev.title,
+                        actionLabel = when {
+                            used -> "USADO"
+                            claimed -> "RESGATADO"
+                            ready -> "RESGATAR"
+                            else -> "JOGAR"
                         },
-                        progress = progressCurrent.toFloat() / progressGoal.toFloat(),
-                        actionLabel = label,
-                        accent = if (readyToClaim) EmeraldReady else accentGold,
                         enabled = !claimed && !used,
-                        onClick = {
-                            if (readyToClaim) onClaimCardEvent(cardEvent) else onStartTraining()
-                        }
+                        onClick = { if (ready) onClaimCardEvent(ev) else onStartTraining() }
                     )
                 }
-            }
+            ),
+            EventHubEntry(
+                id = "ranked_sprint",
+                sideLabel = "Corrida Ranqueada",
+                highlightDot = true,
+                posterRes = R.drawable.img_map_solaris,
+                posterTitle = "RUMO AO\nGRÃO-MESTRE",
+                posterSubtitle = "${RankedCatalog.totalDivisions} DIVISÕES • ${ranked.fullTitle.uppercase()}",
+                details = "Suba de Bronze I até Grão-Mestre VIII acumulando eliminações e vitórias nas partidas da Ilha Solaris.",
+                period = "Temporada 1 • Ranking ao vivo",
+                rows = listOf(
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.EmojiEvents,
+                        progressText = "${ranked.currentRp} RP",
+                        progressReady = ranked.currentRp > 0,
+                        rewardIcon = Icons.Filled.EmojiEvents,
+                        rewardLabel = "RANK",
+                        rarityColor = goldAccent,
+                        statusCaption = ranked.fullTitle,
+                        actionLabel = "VER RANK",
+                        onClick = onOpenRanked
+                    ),
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.Shield,
+                        progressText = "${elims.coerceAtMost(10)}/10",
+                        progressReady = elims >= 10,
+                        rewardIcon = Icons.Filled.MonetizationOn,
+                        rewardLabel = "ELO",
+                        rarityColor = Color(0xFF9333EA),
+                        statusCaption = "Eliminações da temporada",
+                        actionLabel = "JOGAR",
+                        onClick = onStartTraining
+                    )
+                )
+            ),
+            EventHubEntry(
+                id = "arsenal_gloo",
+                sideLabel = "Arsenal & Gelo",
+                highlightDot = elims >= 10,
+                posterRes = R.drawable.img_lobby_bg,
+                posterTitle = "MURALHA\nDE GELO",
+                posterSubtitle = "DESTAQUES DA LOJA 3D",
+                details = "Acumule eliminações em combate e confira as skins 3D de mochila, armas e paredes de gelo disponíveis na Loja.",
+                period = "Catálogo atualizado",
+                rows = listOf(
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.Shield,
+                        progressText = "${elims.coerceAtMost(10)}/10",
+                        progressReady = elims >= 10,
+                        rewardIcon = Icons.Filled.Shield,
+                        rewardLabel = "3D",
+                        rarityColor = CyberCyan,
+                        statusCaption = "Paredes de gelo",
+                        actionLabel = "VER LOJA",
+                        onClick = onOpenShop
+                    ),
+                    EventRewardRowData(
+                        progressIcon = Icons.Filled.Pets,
+                        progressText = "${wins.coerceAtMost(3)}/3",
+                        progressReady = wins >= 3,
+                        rewardIcon = Icons.Filled.Pets,
+                        rewardLabel = "PET",
+                        rarityColor = goldAccent,
+                        statusCaption = "Frango Tático",
+                        actionLabel = "JOGAR",
+                        onClick = onStartTraining
+                    )
+                )
+            )
+        )
+    }
 
-            item {
-                // 2. Ranked 28-Tier Sprint
-                EventActionCard(
-                    icon = Icons.Filled.EmojiEvents,
-                    badge = "RANQUEADA • ${RankedCatalog.totalDivisions} NÍVEIS",
-                    title = "Corrida ao Grão-Mestre VIII",
-                    description = "Patente atual: ${ranked.fullTitle} (${ranked.currentRp} RP). Suba de Bronze I até Grão-Mestre VIII.",
-                    progressText = "${ranked.fullTitle} • ${ranked.currentRp} RP",
-                    progress = ranked.progressFraction,
-                    actionLabel = "VER RANK",
-                    accent = accentGold,
-                    onClick = onOpenRanked
+    val safeIdx = selectedEventIdx.coerceIn(0, eventEntries.lastIndex)
+    val activeEntry = eventEntries[safeIdx]
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xEB0B1322))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .testTag("events_hub_screen")
+    ) {
+        // Subtle atmospheric backdrop image
+        Image(
+            painter = painterResource(id = R.drawable.img_lobby_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.22f,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xD80A1933), Color(0xCC112340), Color(0xEA081120))
+                    )
+                )
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // TOP BAR (Free Fire 3-tab Events header + slanted orange-red close X)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(Color(0xF0171D26)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EventTopTab(
+                    label = "EVENTOS",
+                    selected = topTab == 0,
+                    highlighted = false,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) {
+                    topTab = 0
+                }
+                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color(0x28FFFFFF)))
+                EventTopTab(
+                    label = "TEMPORADA 1",
+                    selected = topTab == 1,
+                    highlighted = true,
+                    showDot = hasClaimableCard,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) {
+                    topTab = 1
+                    selectedEventIdx = 0
+                }
+                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color(0x28FFFFFF)))
+                EventTopTab(
+                    label = "NOTÍCIAS",
+                    selected = topTab == 2,
+                    highlighted = false,
+                    showMailIcon = true,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) {
+                    topTab = 2
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0xFF9A3412))
+                        .clickable(onClick = onClose)
+                        .testTag("close_extra_panel"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = "Fechar eventos", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(1.5.dp).background(goldAccent.copy(alpha = 0.72f)))
+
+            if (topTab == 2) {
+                // NOTÍCIAS tab content
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        EventNewsCard(
+                            badge = "ATUALIZAÇÃO",
+                            title = "Novo Sistema de Mira, Dano & Feed de Abates",
+                            body = "Configure estilo (Padrão, Ponto, Círculo ou Dinâmica), cor, tamanho e transparência da mira nas Configurações. Agora os tiros mostram dano branco, crítico amarelo e headshot vermelho maior com som exclusivo e sequência de até Legendary!",
+                            accent = CyberCyan
+                        )
+                    }
+                    item {
+                        EventNewsCard(
+                            badge = "TEMPORADA 1",
+                            title = "Ilha Solaris & Cartões Troca-Nick",
+                            body = "Garanta seu Cartão Troca-Nick na aba Eventos para personalizar seu apelido único no servidor. Complete partidas diárias para acumular ouro, XP e subir até Grão-Mestre VIII.",
+                            accent = goldAccent
+                        )
+                    }
+                    item {
+                        Button(
+                            onClick = onOpenModeSelect,
+                            colors = ButtonDefaults.buttonColors(containerColor = goldAccent, contentColor = Color(0xFF10141A)),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Text("ESCOLHER MODO DE JOGO", fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            } else {
+                // 3-ZONE EVENTS HUB (Left Rail | Center Hero Poster | Right Action Rows)
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // ZONE 1: Left sidebar list
+                    Column(
+                        modifier = Modifier
+                            .width(148.dp)
+                            .fillMaxHeight()
+                            .background(railBg)
+                            .padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        eventEntries.forEachIndexed { idx, entry ->
+                            val isSelected = idx == safeIdx
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .background(
+                                        if (isSelected) {
+                                            Brush.horizontalGradient(listOf(goldAccent, Color(0xFFF6C84C)))
+                                        } else {
+                                            Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                        }
+                                    )
+                                    .clickable { selectedEventIdx = idx }
+                                    .padding(horizontal = 10.dp)
+                                    .testTag("event_tab_${entry.id}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = entry.sideLabel,
+                                    color = if (isSelected) Color(0xFF111827) else Color(0xFFF1F5F9),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    lineHeight = 13.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (entry.highlightDot) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(
+                                                if (isSelected) Color(0xFFB45309) else orangeDot,
+                                                shape = androidx.compose.ui.graphics.RectangleShape
+                                            )
+                                            .let { m -> m }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // ZONE 2: Center Hero Event Poster
+                    Box(
+                        modifier = Modifier
+                            .weight(0.98f)
+                            .fillMaxHeight()
+                            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFF0E1726))
+                    ) {
+                        Image(
+                            painter = painterResource(id = activeEntry.posterRes),
+                            contentDescription = activeEntry.posterTitle,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color(0x280A1220),
+                                        0.48f to Color(0x880A1220),
+                                        1.0f to Color(0xF0080C14)
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = activeEntry.posterSubtitle,
+                                color = goldAccent,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.8.sp
+                            )
+                            Text(
+                                text = activeEntry.posterTitle,
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                lineHeight = 23.sp,
+                                fontWeight = FontWeight.Black,
+                                fontStyle = FontStyle.Italic
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "| Detalhes do Evento",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = activeEntry.details,
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 9.5.sp,
+                                lineHeight = 12.5.sp,
+                                maxLines = 3
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "| Período",
+                                color = goldAccent,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = activeEntry.period,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    // ZONE 3: Right structured reward/action rows
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1.22f)
+                            .fillMaxHeight()
+                            .padding(start = 6.dp, top = 10.dp, bottom = 10.dp, end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(activeEntry.rows.size) { rIdx ->
+                            val row = activeEntry.rows[rIdx]
+                            EventExchangeRow(row = row, bg = barBg)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventTopTab(
+    label: String,
+    selected: Boolean,
+    highlighted: Boolean,
+    showDot: Boolean = false,
+    showMailIcon: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val bgBrush = when {
+        highlighted && selected -> Brush.horizontalGradient(listOf(Color(0xFFD99A1E), Color(0xFFF6C84C), Color(0xFFD99A1E)))
+        selected -> Brush.horizontalGradient(listOf(Color(0xFF283447), Color(0xFF1E293B)))
+        else -> Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+    }
+    Box(
+        modifier = modifier
+            .background(bgBrush)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (showMailIcon) {
+                Icon(
+                    Icons.Filled.Mail,
+                    contentDescription = null,
+                    tint = if (selected) Color.White else Color(0xFFCBD5E1),
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Text(
+                text = label,
+                color = if (highlighted && selected) Color(0xFF1A1203) else Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.6.sp
+            )
+            if (showDot) {
+                Box(modifier = Modifier.size(7.dp).background(Color(0xFFDC2626), RoundedCornerShape(1.dp)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventExchangeRow(row: EventRewardRowData, bg: Color) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = bg,
+        border = BorderStroke(1.dp, if (row.progressReady && row.enabled) Color(0x66FACC15) else Color(0x26FFFFFF))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Progress tile
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color(0xFF0E141D), RoundedCornerShape(3.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(row.progressIcon, contentDescription = null, tint = if (row.progressReady) EmeraldReady else SunsetGold, modifier = Modifier.size(22.dp))
+                }
+                Text(
+                    text = row.progressText,
+                    color = if (row.progressReady) EmeraldReady else Color(0xFFE2E8F0),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black
                 )
             }
 
-            item {
-                // 3. Classic Opala Coupé Hunt
-                EventActionCard(
-                    icon = Icons.Filled.DirectionsCar,
-                    badge = "VEÍCULOS NO MAPA",
-                    title = "Rota do Opala Coupé",
-                    description = "6 Opalas estacionados pelas cidades e cruzamentos da Ilha Solaris. Use o minimapa para encontrar.",
-                    progressText = "6 veículos ativos no mapa",
-                    progress = 1f,
-                    actionLabel = "CAÇAR",
-                    accent = accentSteel,
-                    onClick = onStartTraining
+            Text(
+                text = "»",
+                color = Color(0xFFDCE7F3),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+
+            // Reward thumbnail tile with rarity badge dot
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color(0xFF0E141D), RoundedCornerShape(3.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .size(9.dp)
+                            .background(row.rarityColor)
+                    )
+                    Icon(
+                        row.rewardIcon,
+                        contentDescription = null,
+                        tint = row.rarityColor,
+                        modifier = Modifier.align(Alignment.Center).size(22.dp)
+                    )
+                    Text(
+                        text = row.rewardLabel,
+                        color = Color.White,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp)
+                    )
+                }
+                Text(
+                    text = row.statusCaption,
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 8.5.sp,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.width(68.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
 
-            item {
-                // 4. Tactical Gloo & Arsenal Combat Challenge
-                EventActionCard(
-                    icon = Icons.Filled.Shield,
-                    badge = "COMBATE TÁTICO",
-                    title = "Muralha de Gelo & Arsenal",
-                    description = "Acumule 10 eliminações na Ilha Solaris e confira as paredes de gelo 3D disponíveis na Loja.",
-                    progressText = "${elims.coerceAtMost(10)}/10 eliminações",
-                    progress = (elims.toFloat() / 10f).coerceIn(0f, 1f),
-                    actionLabel = "VER LOJA",
-                    accent = accentSteel,
-                    onClick = onOpenShop
-                )
+            // Action Button (crisp slanted white / gold / disabled look matching reference)
+            val btnContainer = when {
+                !row.enabled -> Color(0x3310B981)
+                row.actionLabel == "RESGATAR" -> Color(0xFFFACC15)
+                else -> Color(0xFFF8FAFC)
             }
-
-            item {
-                // 5. Tactical Chicken Victory Event
-                EventActionCard(
-                    icon = Icons.Filled.Pets,
-                    badge = "VITÓRIAS SOLARIS",
-                    title = "Esquadrão Frango Tático",
-                    description = "Conquiste 3 vitórias em qualquer modo da Ilha Solaris com o seu companheiro Frango Tático.",
-                    progressText = "${wins.coerceAtMost(3)}/3 vitórias",
-                    progress = (wins.toFloat() / 3f).coerceIn(0f, 1f),
-                    actionLabel = "JOGAR",
-                    accent = accentGold,
-                    onClick = onStartTraining
+            val btnContent = when {
+                !row.enabled -> EmeraldReady
+                else -> Color(0xFF0F172A)
+            }
+            Button(
+                onClick = row.onClick,
+                enabled = row.enabled,
+                shape = RoundedCornerShape(3.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = btnContainer,
+                    contentColor = btnContent,
+                    disabledContainerColor = Color(0x2E10B981),
+                    disabledContentColor = EmeraldReady
+                ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier
+                    .height(48.dp)
+                    .width(104.dp)
+                    .testTag("event_action_${row.statusCaption.lowercase().replace(" ", "_")}")
+            ) {
+                Text(
+                    text = row.actionLabel,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1
                 )
             }
         }
@@ -372,91 +792,24 @@ fun EventsPanel(
 }
 
 @Composable
-private fun EventActionCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    badge: String,
-    title: String,
-    description: String,
-    progressText: String,
-    progress: Float,
-    actionLabel: String,
-    accent: Color,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
+private fun EventNewsCard(badge: String, title: String, body: String, accent: Color) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = Color(0xE6181E27),
-        border = BorderStroke(1.dp, if (enabled) Color(0x2EFFFFFF) else EmeraldReady.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(8.dp),
+        color = Color(0xE6182230),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f))
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(11.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = accent.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    Spacer(Modifier.width(9.dp))
-                    Column {
-                        Text(
-                            text = badge,
-                            color = accent,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp
-                        )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = TextPrimary
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = onClick,
-                    enabled = enabled,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (accent == Color(0xFFD9A938) || accent == EmeraldReady) accent else Color(0xFF2B3543),
-                        contentColor = if (accent == Color(0xFFD9A938) || accent == EmeraldReady) Color(0xFF10141A) else Color.White,
-                        disabledContainerColor = EmeraldReady.copy(alpha = 0.22f),
-                        disabledContentColor = EmeraldReady
-                    ),
-                    modifier = Modifier.height(48.dp)
-                ) {
-                    Text(actionLabel, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                }
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Surface(color = accent.copy(alpha = 0.2f), shape = RoundedCornerShape(4.dp)) {
+                Text(
+                    badge,
+                    color = accent,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
-            )
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { progress.coerceIn(0f, 1f) },
-                color = accent,
-                trackColor = Color(0x28FFFFFF),
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = progressText,
-                fontSize = 10.sp,
-                color = Color(0xFFCBD5E1),
-                fontWeight = FontWeight.SemiBold
-            )
+            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+            Text(body, color = Color(0xFFCBD5E1), fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
