@@ -407,60 +407,110 @@ fun AuthScreen(
                 }
             }
 
-            // Bottom-center hero emblem + wordmark + sleek horizontal slanted CTA strip
+            // Left-anchored (landscape) or bottom-center (portrait) official emblem + sleek CTA strip
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxWidth(if (isPortrait) 1f else 0.49f)
+                    .align(if (isPortrait) Alignment.CenterHorizontally else Alignment.Start),
+                horizontalAlignment = if (isPortrait) Alignment.CenterHorizontally else Alignment.Start
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp),
-                    modifier = Modifier.widthIn(max = 640.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.5.dp, SunsetGold.copy(alpha = 0.9f)),
-                        shadowElevation = 6.dp
+                if (!isPortrait) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_lbr_logo),
-                            contentDescription = "Logotipo oficial Last Stand Battle Royale",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(rm.entryLogoSize)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.Start) {
-                        Text(
-                            text = "LAST STAND BATTLE ROYALE",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = (26f * rm.fontScale).coerceIn(17f, 30f).sp,
-                                lineHeight = (29f * rm.fontScale).coerceIn(19f, 34f).sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                                letterSpacing = if (rm.isCompactWidth) 0.7.sp else 1.4.sp,
-                                brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE590), SunsetGold))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(2.dp, SunsetGold.copy(alpha = 0.92f)),
+                            shadowElevation = 10.dp,
+                            color = Color(0xFF052A77)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_lbr_logo),
+                                contentDescription = "Logotipo oficial Last Stand Battle Royale",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (rm.isCompactHeight) 110.dp else 136.dp)
                             )
-                        )
-                        Text(
-                            text = "Salte na Ilha Solaris, equipe suas armas e sobreviva até o final.",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = rm.sp(11f),
-                                lineHeight = rm.sp(13.5f),
-                                letterSpacing = 0.35.sp
-                            ),
-                            color = TextSecondary
-                        )
+                        }
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = "BATTLE\nROYALE",
+                                maxLines = 2,
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = (22f * rm.fontScale).coerceIn(16f, 26f).sp,
+                                    lineHeight = (22f * rm.fontScale).coerceIn(16f, 26f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                    letterSpacing = 1.2.sp,
+                                    brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE590), SunsetGold))
+                                )
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Salte na Ilha Solaris, equipe suas armas e sobreviva até o final.",
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = rm.sp(11f),
+                                    lineHeight = rm.sp(14f),
+                                    letterSpacing = 0.25.sp
+                                ),
+                                color = Color(0xFFE2E8F0)
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp),
+                        modifier = Modifier.widthIn(max = 640.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.5.dp, SunsetGold.copy(alpha = 0.9f)),
+                            shadowElevation = 6.dp,
+                            color = Color(0xFF052A77)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_lbr_logo),
+                                contentDescription = "Logotipo oficial Last Stand Battle Royale",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(rm.entryLogoSize)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = "LAST STAND BATTLE ROYALE",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = (26f * rm.fontScale).coerceIn(17f, 30f).sp,
+                                    lineHeight = (29f * rm.fontScale).coerceIn(19f, 34f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                    letterSpacing = if (rm.isCompactWidth) 0.7.sp else 1.4.sp,
+                                    brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE590), SunsetGold))
+                                )
+                            )
+                            Text(
+                                text = "Salte na Ilha Solaris, equipe suas armas e sobreviva até o final.",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = rm.sp(11f),
+                                    lineHeight = rm.sp(13.5f),
+                                    letterSpacing = 0.35.sp
+                                ),
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
+                Spacer(Modifier.height(if (rm.isCompactHeight) 10.dp else 14.dp))
 
                 Row(
-                    modifier = Modifier.widthIn(max = 510.dp).fillMaxWidth(0.92f),
-                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp, Alignment.CenterHorizontally),
+                    modifier = if (isPortrait) Modifier.widthIn(max = 510.dp).fillMaxWidth(0.92f) else Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 8.dp else 12.dp, if (isPortrait) Alignment.CenterHorizontally else Alignment.Start),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Primary forged gold slanted Google Sign-In button

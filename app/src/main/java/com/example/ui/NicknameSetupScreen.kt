@@ -487,10 +487,11 @@ private fun LiveNickPreviewTag(nick: String) {
             Image(
                 painter = painterResource(id = R.drawable.ic_lbr_logo),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(26.dp)
                     .clip(TacticalChamferSm)
+                    .background(Color(0xFF052A77))
                     .border(1.dp, TacticalGoldMid, TacticalChamferSm)
             )
             Column {

@@ -281,81 +281,119 @@ fun LoadingEntryScreen(
                 }
             }
 
-            // Bottom area: Brand emblem + crisp slanted loading bar
+            // Bottom/left area: Official full logo + crisp slanted loading bar kept clear of the right-side hero
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxWidth(if (isPortrait) 1f else 0.49f)
+                    .align(if (isPortrait) Alignment.CenterHorizontally else Alignment.Start),
+                horizontalAlignment = if (isPortrait) Alignment.CenterHorizontally else Alignment.Start
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp),
-                    modifier = Modifier.widthIn(max = 640.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.5.dp, SunsetGold.copy(alpha = 0.9f)),
-                        shadowElevation = 6.dp
+                if (!isPortrait) {
+                    // Display full crisp official Last Stand logo cleanly in open sky negative space
+                    Box(
+                        modifier = Modifier
+                            .size(if (rm.isCompactHeight) 118.dp else 148.dp)
+                            .clip(RoundedCornerShape(18.dp))
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_lbr_logo),
-                            contentDescription = "Logotipo oficial Last Stand Battle Royale",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(rm.entryLogoSize)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.Start) {
-                        Text(
-                            text = "LAST STAND BATTLE ROYALE",
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = (26f * rm.fontScale).coerceIn(17f, 30f).sp,
-                                lineHeight = (29f * rm.fontScale).coerceIn(19f, 34f).sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                                letterSpacing = if (rm.isCompactWidth) 0.7.sp else 1.4.sp,
-                                brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(2.dp, SunsetGold.copy(alpha = 0.92f)),
+                            shadowElevation = 10.dp,
+                            color = Color(0xFF052A77)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_lbr_logo),
+                                contentDescription = "Logotipo oficial Last Stand Battle Royale",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
                             )
-                        )
-                        Text(
-                            text = tipText,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = rm.sp(11.5f),
-                                lineHeight = rm.sp(14f)
-                            ),
-                            color = TextSecondary
-                        )
+                        }
+                    }
+                    Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
+                    Text(
+                        text = tipText,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = rm.sp(11.5f),
+                            lineHeight = rm.sp(15f)
+                        ),
+                        color = Color(0xFFE2E8F0)
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp),
+                        modifier = Modifier.widthIn(max = 640.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.5.dp, SunsetGold.copy(alpha = 0.9f)),
+                            shadowElevation = 6.dp,
+                            color = Color(0xFF052A77)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_lbr_logo),
+                                contentDescription = "Logotipo oficial Last Stand Battle Royale",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(rm.entryLogoSize)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = "LAST STAND BATTLE ROYALE",
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = (26f * rm.fontScale).coerceIn(17f, 30f).sp,
+                                    lineHeight = (29f * rm.fontScale).coerceIn(19f, 34f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                    letterSpacing = if (rm.isCompactWidth) 0.7.sp else 1.4.sp,
+                                    brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE082), SunsetGold))
+                                )
+                            )
+                            Text(
+                                text = tipText,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = rm.sp(11.5f),
+                                    lineHeight = rm.sp(14f)
+                                ),
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
 
+                val barWidthFraction = if (isPortrait) rm.entryProgressFraction else 1f
                 // Status row
                 Row(
-                    modifier = Modifier.fillMaxWidth(rm.entryProgressFraction),
+                    modifier = Modifier.fillMaxWidth(barWidthFraction),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                        Text(
-                            text = statusText.uppercase(),
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            fontFamily = BarlowCondensedFont,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic,
-                            letterSpacing = 0.9.sp,
-                            color = TacticalGoldBright,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        )
-                        Text(
-                            text = "${(animatedProgress * 100).toInt()}%",
-                            fontFamily = JetBrainsMonoFont,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
+                    Text(
+                        text = statusText.uppercase(),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        fontFamily = BarlowCondensedFont,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        letterSpacing = 0.9.sp,
+                        color = TacticalGoldBright,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Text(
+                        text = "${(animatedProgress * 100).toInt()}%",
+                        fontFamily = JetBrainsMonoFont,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
                 }
 
                 Spacer(Modifier.height(6.dp))
@@ -363,7 +401,7 @@ fun LoadingEntryScreen(
                 // Custom slanted tactical progress bar with strictly clipped gleam
                 Canvas(
                     modifier = Modifier
-                        .fillMaxWidth(rm.entryProgressFraction)
+                        .fillMaxWidth(barWidthFraction)
                         .height(11.dp)
                 ) {
                     val w = size.width

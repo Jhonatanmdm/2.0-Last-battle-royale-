@@ -95,8 +95,8 @@ export function buildLobbyScene(isSoftwareGl = false) {
     if (viewAspect > imgAspect) {
       const s = imgAspect / viewAspect;
       lobbyBgTex.repeat.set(1, s);
-      // Keep runway tarmac, fighter jet, and control tower framed on 18:9 - 21:9 phones
-      lobbyBgTex.offset.set(0, (1 - s) * 0.44);
+      // Keep coastal staging terrace, crates, bay, tower, and cargo plane framed on 18:9 - 21:9 phones
+      lobbyBgTex.offset.set(0, (1 - s) * 0.40);
     } else {
       const s = viewAspect / imgAspect;
       lobbyBgTex.repeat.set(s, 1);

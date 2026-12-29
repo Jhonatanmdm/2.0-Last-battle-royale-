@@ -219,13 +219,14 @@ fun LobbyChromeOverlay(
                             modifier = Modifier
                                 .size(31.dp)
                                 .clip(TacticalChamferSm)
+                                .background(Color(0xFF052A77))
                                 .border(1.2.dp, TacticalGoldMid, TacticalChamferSm),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_lbr_logo),
                                 contentDescription = "Perfil do jogador",
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

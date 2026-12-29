@@ -565,10 +565,11 @@ private fun ShopTopHeader(
                 Image(
                     painter = painterResource(id = R.drawable.ic_lbr_logo),
                     contentDescription = "Perfil",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(7.dp))
+                        .background(Color(0xFF052A77))
                         .border(1.1.dp, ShopNeonYellow.copy(alpha = 0.85f), RoundedCornerShape(7.dp))
                 )
                 Column {
