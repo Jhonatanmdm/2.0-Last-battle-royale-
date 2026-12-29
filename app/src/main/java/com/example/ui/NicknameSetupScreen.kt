@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,8 +47,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -92,11 +95,13 @@ fun NicknameSetupScreen(
     }
     val canSubmit = liveValidation is NicknameValidationResult.Valid
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
+        val artAlignment = if (maxHeight > maxWidth) BiasAlignment(0.46f, -0.05f) else Alignment.CenterEnd
         Image(
             painter = painterResource(id = R.drawable.img_entry_keyart),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = artAlignment,
             modifier = Modifier.fillMaxSize()
         )
         Box(

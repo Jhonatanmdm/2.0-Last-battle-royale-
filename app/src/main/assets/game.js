@@ -36,6 +36,13 @@ const BOT_NAMES = [
   "Lucas_BR", "Gabriel_Pro", "Matheus09", "PedroFF", "Rafael_X",
   "Bruno_Sniper", "Thiago_RJ", "Felipe_SP", "Davi_Gamer", "Enzo_BR",
   "Caio_Elite", "Vitor_77", "Arthur_FPS", "Gustavo_MG", "Igor_Rush", "Henrique_Z",
+  "Kauã_Capa", "João_BA", "Luan_Sniper", "Nicolas_01", "Samuel_RS",
+  "Murilo_PR", "Daniel_FF", "Ryan_Pro", "Eduardo_CE", "Bernardo_GO",
+  "Theo_Rush", "Heitor_X", "DaviLucas_BR", "Miguel_99", "Lorenzo_SC",
+  "Pietro_FPS", "Breno_PE", "Otávio_AM", "Kauan_PA", "Yuri_ES",
+  "Erick_MT", "Ruan_MS", "Diego_RN", "Vinícius_DF", "Ian_TO",
+  "Levi_SE", "Tiago_AL", "Caleb_PB", "Rômulo_PI", "Wesley_MA",
+  "André_AC", "Fábio_RO", "Renan_RR", "Alan_AP", "Hugo_Norte", "Marcos_Sul",
 ];
 
 const BOT_ACCENTS = [0xf59e0b, 0x22d3ee, 0xef4444, 0x10b981, 0xa855f7, 0xf97316, 0xec4899];
@@ -139,6 +146,26 @@ let localUid = "";
 let selectedCharId = "defiers_anthem";
 let selectedWeaponId = "ar_valkyrie";
 let selectedSkinId = "skin_default";
+let weaponSkinsMap = {};
+function getSkinForWeapon(weaponId) {
+  return (weaponId && weaponSkinsMap[weaponId]) ? weaponSkinsMap[weaponId] : "skin_default";
+}
+let matchTeamMode = "SOLO";
+let matchTargetPlayers = 50;
+let virtualPlayers = [];
+let nextVirtualSkirmishAt = 0;
+let cachedCarSpots = [];
+let cachedViewW = 1280;
+let cachedViewH = 720;
+let lastShadowX = 99999;
+let lastShadowZ = 99999;
+const _muzzleWorld = new THREE.Vector3();
+const _farPoint = new THREE.Vector3();
+const _shotNdc = new THREE.Vector2();
+const _labelProj = new THREE.Vector3();
+const _botHitScratch = [];
+const _barrelHitScratch = [];
+const _glooHitScratch = [];
 let sensitivity = 1.0;
 let autoAimEnabled = true;
 
@@ -226,6 +253,18 @@ const MAX_PARTICLES = 90;
 const MAX_TRACERS = 24;
 const MAX_SHOCKWAVES = 8;
 let hitMarkerTimer = 0;
+let animFrameSeq = 0;
+// Pre-allocated scratch vectors to eliminate per-frame GC stutters in animate()
+const _camTarget = new THREE.Vector3();
+const _shoulderAnchor = new THREE.Vector3();
+const _desiredEye = new THREE.Vector3();
+const _camVec = new THREE.Vector3();
+const _camDir = new THREE.Vector3();
+const _lookTarget = new THREE.Vector3();
+const _tmpVec1 = new THREE.Vector3();
+const _tmpVec2 = new THREE.Vector3();
+const _tmpVec3 = new THREE.Vector3();
+const _tmpVec4 = new THREE.Vector3();
 
 function getSparkMaterial(color) {
   let mat = sparkMatCache.get(color);
@@ -345,6 +384,8 @@ canvas.addEventListener("pointercancel", (e) => touchState.delete(e.pointerId));
 
 function handleResize() {
   const { w, h, aspect } = getViewportSize();
+  cachedViewW = w;
+  cachedViewH = h;
   renderer.setPixelRatio(getTargetPixelRatio(w, h));
   renderer.setSize(w, h, false);
   camera.aspect = aspect;
@@ -696,7 +737,7 @@ function explodeAt(x, y, z, radius = 11.5, sourceLabel = "Você (Granada)") {
   }
 
   bots.forEach((b) => {
-    if (!b.alive) return;
+    if (!b.alive || b.isAlly) return;
     const d = Math.hypot(b.x - x, b.z - z);
     if (d < radius) {
       const dmg = Math.round(135 * (1 - d / radius));
@@ -802,9 +843,103 @@ function clearLabels() {
   remotePlayers.forEach((rp) => { rp.labelEl = null; });
 }
 
-function spawnSmartBots(count = 11) {
+function createPooledBotEntry(i, name, isAlly, targetX, targetZ, ejectProgress, districtAnchors) {
+  const skin = BOT_SKINS[i % BOT_SKINS.length];
+  const weapon = BOT_WEAPONS[i % BOT_WEAPONS.length];
+  const accent = isAlly ? 0x22d3ee : BOT_ACCENTS[i % BOT_ACCENTS.length];
+  const botCharIds = ["defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"];
+  const rig = createOperatorRig(botCharIds[i % botCharIds.length], skin, isSoftwareGl, false);
+  if (typeof rig.setWeapon === "function") {
+    rig.setWeapon(weapon);
+  }
+  if (rig.materials && rig.materials.accentMat) {
+    rig.materials.accentMat.color.setHex(accent);
+    rig.materials.accentMat.emissive.setHex(accent);
+  }
+  rig.root.position.set(0, 82, 0);
+  rig.root.visible = false;
+  matchWorld.scene.add(rig.root);
+
+  const bodyHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.84, 1.28, 0.84),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  bodyHit.userData = { botIndex: i, isHead: false, isAlly };
+  matchWorld.scene.add(bodyHit);
+
+  const headHit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 8, 6),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  headHit.userData = { botIndex: i, isHead: true, isAlly };
+  matchWorld.scene.add(headHit);
+
+  const el = document.createElement("div");
+  el.className = isAlly ? "tag ally" : "tag bot";
+  el.style.display = "none";
+  if (isAlly) {
+    el.style.borderColor = "#22d3ee";
+    el.style.color = "#67e8f9";
+  }
+  const nameNode = document.createElement("span");
+  nameNode.textContent = isAlly ? `[ALIADO] ${name}` : name;
+  const bar = document.createElement("div");
+  bar.className = "hpbar";
+  const fill = document.createElement("div");
+  fill.className = "hpfill";
+  fill.style.width = "100%";
+  if (isAlly) fill.style.background = "#22d3ee";
+  bar.appendChild(fill);
+  el.appendChild(nameNode);
+  el.appendChild(bar);
+  labelsLayer.appendChild(el);
+
+  return {
+    id: `bot_${i}`,
+    name,
+    isAlly: !!isAlly,
+    rig,
+    bodyHit,
+    headHit,
+    labelEl: el,
+    labelNameEl: nameNode,
+    hpFillEl: fill,
+    lastLblDisp: "none",
+    lastLblX: -9999,
+    lastLblY: -9999,
+    lastHpPct: 100,
+    weaponId: weapon,
+    x: 0, y: 82, z: 0,
+    targetX,
+    targetZ,
+    ejectProgress,
+    yaw: Math.random() * Math.PI * 2,
+    hp: 100,
+    maxHp: 100,
+    alive: true,
+    phase: "PLANE",
+    goalX: targetX,
+    goalZ: targetZ,
+    nextGoalAt: performance.now() + 2000 + Math.random() * 4000,
+    lastShotAt: 0,
+    lastPingAt: 0,
+    strafeDir: Math.random() > 0.5 ? 1 : -1,
+    nextStrafeAt: 0,
+    deathRemoveAt: 0,
+    recycleAt: 0,
+    districtAnchors,
+  };
+}
+
+function spawnSmartBots(totalPlayers = 50, teamMode = "SOLO") {
   if (!matchWorld) return;
-  // Distribute bots purposefully across ALL 6 new 520m tropical island cities!
+  const safeTotal = Math.max(12, Math.min(50, Math.round(totalPlayers || 50)));
+  const teamSize = teamMode === "SQUAD" ? 4 : (teamMode === "DUO" ? 2 : 1);
+  const allyCount = Math.max(0, teamSize - 1);
+  const totalEnemies = Math.max(1, safeTotal - teamSize);
+  // Active 3D rigged enemy bot pool stays <= 14 for zero-lag smooth mobile frame rates
+  const activeEnemyCount = Math.min(14, totalEnemies);
+
   const districtAnchors = [
     [-106, -42], [-96, -34],          // SOLARIS CITY
     [8, -126], [22, -132],            // FORTE MILITAR
@@ -814,79 +949,91 @@ function spawnSmartBots(count = 11) {
     [126, 76], [116, 86],             // COSTA DOURADA
   ];
   const shuffled = [...BOT_NAMES].sort(() => Math.random() - 0.5);
-  for (let i = 0; i < count; i++) {
-    const name = shuffled[i % shuffled.length];
-    const [ax, az] = districtAnchors[i % districtAnchors.length];
-    const targetX = ax + (Math.random() - 0.5) * 14;
-    const targetZ = az + (Math.random() - 0.5) * 14;
-    const skin = BOT_SKINS[i % BOT_SKINS.length];
-    const weapon = BOT_WEAPONS[i % BOT_WEAPONS.length];
-    const accent = BOT_ACCENTS[i % BOT_ACCENTS.length];
-    // Stagger every bot's jump along the plane's flight path (0.12 .. 0.84)
-    const ejectProgress = Math.min(0.84, Math.max(0.12, 0.12 + (i / Math.max(1, count - 1)) * 0.68 + (Math.random() - 0.5) * 0.05));
+  let nameCursor = 0;
+  let botIdx = 0;
 
-    // Real 3D GLB bots with distinct tactical silhouettes
-    const botCharIds = ["defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"];
-    const rig = createOperatorRig(botCharIds[i % botCharIds.length], skin, isSoftwareGl, false);
-    if (typeof rig.setWeapon === "function") {
-      rig.setWeapon(weapon);
-    }
-    if (rig.materials && rig.materials.accentMat) {
-      rig.materials.accentMat.color.setHex(accent);
-      rig.materials.accentMat.emissive.setHex(accent);
-    }
-    rig.root.position.set(0, 82, 0);
-    rig.root.visible = false;
-    matchWorld.scene.add(rig.root);
+  // Spawn Squad/Duo Allies first (0 for Solo, 1 for Duo, 3 for Squad)
+  for (let a = 0; a < allyCount; a++) {
+    const name = shuffled[nameCursor++ % shuffled.length];
+    const [ax, az] = districtAnchors[a % districtAnchors.length];
+    const ejectProgress = 0.25 + a * 0.04;
+    bots.push(createPooledBotEntry(botIdx++, name, true, ax + a * 3, az + a * 2, ejectProgress, districtAnchors));
+  }
 
-    // Body + Head hitboxes aligned to Free Fire 1.76m operator height!
-    const bodyHit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.84, 1.28, 0.84),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    bodyHit.userData = { botIndex: i, isHead: false };
-    matchWorld.scene.add(bodyHit);
+  // Spawn active pooled 3D enemy bots
+  for (let e = 0; e < activeEnemyCount; e++) {
+    const name = shuffled[nameCursor++ % shuffled.length];
+    const [ax, az] = districtAnchors[e % districtAnchors.length];
+    const targetX = ax + (Math.random() - 0.5) * 16;
+    const targetZ = az + (Math.random() - 0.5) * 16;
+    const ejectProgress = Math.min(0.84, Math.max(0.12, 0.12 + (e / Math.max(1, activeEnemyCount - 1)) * 0.68 + (Math.random() - 0.5) * 0.05));
+    bots.push(createPooledBotEntry(botIdx++, name, false, targetX, targetZ, ejectProgress, districtAnchors));
+  }
 
-    const headHit = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 8, 6),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    headHit.userData = { botIndex: i, isHead: true };
-    matchWorld.scene.add(headHit);
-
-    const el = document.createElement("div");
-    el.className = "tag bot";
-    el.style.display = "none";
-    el.innerHTML = `${name}<div class="hpbar"><div class="hpfill" style="width:100%"></div></div>`;
-    labelsLayer.appendChild(el);
-
-    bots.push({
-      id: `bot_${i}`,
-      name,
-      rig,
-      bodyHit,
-      headHit,
-      labelEl: el,
-      weaponId: weapon,
-      x: 0, y: 82, z: 0,
-      targetX,
-      targetZ,
-      ejectProgress,
-      yaw: Math.random() * Math.PI * 2,
-      hp: 100,
-      maxHp: 100,
-      alive: true,
-      phase: "PLANE",
-      goalX: targetX,
-      goalZ: targetZ,
-      nextGoalAt: performance.now() + 2000 + Math.random() * 4000,
-      lastShotAt: 0,
-      lastPingAt: 0,
-      strafeDir: Math.random() > 0.5 ? 1 : -1,
-      nextStrafeAt: 0,
-      deathRemoveAt: 0,
+  // Put remaining enemies into lightweight virtualPlayers roster so every match starts with 50 total players!
+  virtualPlayers = [];
+  const virtualCount = totalEnemies - activeEnemyCount;
+  for (let v = 0; v < virtualCount; v++) {
+    virtualPlayers.push({
+      name: shuffled[nameCursor++ % shuffled.length],
+      weapon: BOT_WEAPONS[v % BOT_WEAPONS.length],
     });
   }
+  nextVirtualSkirmishAt = performance.now() + 3800;
+}
+
+function recycleBotFromVirtual(bot, now) {
+  if (!bot || bot.isAlly || virtualPlayers.length === 0 || !matchWorld) return false;
+  const vp = virtualPlayers.shift();
+  const ang = Math.random() * Math.PI * 2;
+  const spawnR = Math.min(Math.max(36, player.zoneRadius * 0.62), 92);
+  let rx = player.zoneCenterX + Math.cos(ang) * spawnR;
+  let rz = player.zoneCenterZ + Math.sin(ang) * spawnR;
+  // Keep away from immediate camera view so enemies don't pop right on top of the player
+  if ((rx - player.x) * (rx - player.x) + (rz - player.z) * (rz - player.z) < 34 * 34) {
+    rx = player.zoneCenterX - Math.cos(ang) * spawnR;
+    rz = player.zoneCenterZ - Math.sin(ang) * spawnR;
+  }
+  const ry = Math.max(-0.2, sampleTerrainHeight(rx, rz));
+  bot.name = vp.name;
+  bot.weaponId = vp.weapon;
+  if (bot.labelNameEl) bot.labelNameEl.textContent = vp.name;
+  if (bot.rig && typeof bot.rig.setWeapon === "function") bot.rig.setWeapon(vp.weapon);
+  if (bot.rig && typeof bot.rig.setDead === "function") bot.rig.setDead(false);
+  bot.x = rx; bot.y = ry; bot.z = rz;
+  bot.vx = 0; bot.vz = 0; bot.vy = 0;
+  bot.hp = 100;
+  bot.alive = true;
+  bot.phase = "GROUND";
+  bot.recycleAt = 0;
+  bot.deathRemoveAt = 0;
+  bot.muzzleOffAt = 0;
+  if (bot.rig && bot.rig.muzzle) bot.rig.muzzle.visible = false;
+  bot.goalX = player.zoneCenterX + (Math.random() - 0.5) * Math.max(16, player.zoneRadius * 0.65);
+  bot.goalZ = player.zoneCenterZ + (Math.random() - 0.5) * Math.max(16, player.zoneRadius * 0.65);
+  bot.nextGoalAt = now + 2600 + Math.random() * 2500;
+  bot.rig.root.position.set(rx, ry, rz);
+  bot.rig.root.visible = true;
+  bot.bodyHit.visible = true;
+  bot.headHit.visible = true;
+  bot.lastHpPct = -1;
+  return true;
+}
+
+function getAliveEnemyCount() {
+  let activeEnemies = 0;
+  for (let i = 0; i < bots.length; i++) {
+    if (bots[i].alive && !bots[i].isAlly) activeEnemies++;
+  }
+  return activeEnemies + virtualPlayers.length;
+}
+
+function getAliveTotalCount() {
+  let activeAll = 0;
+  for (let i = 0; i < bots.length; i++) {
+    if (bots[i].alive) activeAll++;
+  }
+  return activeAll + virtualPlayers.length + (player.phase !== "ELIMINATED" ? 1 : 0);
 }
 
 function disposeMatchWorld() {
@@ -952,19 +1099,28 @@ function enterMatch(config) {
     if (cachedGlooSkinKey !== selectedGlooSkinId) cachedGlooTpl = null;
   }
   selectedCharId = config.characterId || selectedCharId;
-  selectedWeaponId = config.weaponId || selectedWeaponId;
+  selectedWeaponId = "melee_fists";
   selectedSkinId = config.weaponSkinId || selectedSkinId;
+  if (config.weaponSkins && typeof config.weaponSkins === "object") {
+    weaponSkinsMap = { ...config.weaponSkins };
+  }
+  matchTeamMode = (config.teamMode === "SQUAD" || config.teamMode === "DUO") ? config.teamMode : "SOLO";
+  matchTargetPlayers = Math.max(12, Math.min(50, Number(config.targetPlayers || 50)));
   sensitivity = config.sensitivity || 1.0;
+  lastShadowX = 99999;
+  lastShadowZ = 99999;
 
   clearLabels();
   disposeMatchWorld();
 
   matchWorld = buildMatchScene(isTraining, isSoftwareGl);
+  cachedCarSpots = (matchWorld && matchWorld.parkedCarSpots)
+    ? matchWorld.parkedCarSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 }))
+    : [];
   if (matchWorld && typeof matchWorld.setCarSkin === "function") {
     matchWorld.setCarSkin(selectedCarSkinId);
   }
   if (sharedEnvMap) matchWorld.scene.environment = sharedEnvMap;
-  selectedWeaponId = "melee_fists";
   matchRig = createOperatorRig(selectedCharId, selectedSkinId, isSoftwareGl, true);
   if (typeof matchRig.setWeapon === "function") {
     matchRig.setWeapon("melee_fists");
@@ -1049,9 +1205,10 @@ function enterMatch(config) {
   player.damageDirDeg = -1;
   player.damageDirUntil = 0;
 
-  // Populate Free Fire-style smart bots with realistic names when playing solo/BR bot mode!
+  // Populate 50-player match (Solo / Duo / Squad) with lag-free pooled 3D rigs + virtual skirmish roster!
+  virtualPlayers = [];
   if (isTraining) {
-    spawnSmartBots(11); // 11 bots + Player = 12 vivos!
+    spawnSmartBots(matchTargetPlayers, matchTeamMode);
   }
 
   soundEngine.setPlaneAmbience(true);
@@ -1123,6 +1280,9 @@ function switchWeapon(nextWeaponId) {
   player.reloadTimer = 0;
   if (matchRig && typeof matchRig.setWeapon === "function") {
     matchRig.setWeapon(nextWeaponId);
+    if (typeof matchRig.setWeaponSkin === "function") {
+      matchRig.setWeaponSkin(getSkinForWeapon(nextWeaponId));
+    }
   }
   soundEngine.playWeaponSwitch();
   pushHud();
@@ -1176,12 +1336,16 @@ function eliminateBot(bot, killerName, isPlayerKiller, isHeadshot) {
   bot.rig.setDead(true);
   bot.bodyHit.visible = false;
   bot.headHit.visible = false;
-  bot.deathRemoveAt = performance.now() + 3200;
-  if (bot.labelEl) bot.labelEl.style.display = "none";
+  bot.deathRemoveAt = performance.now() + 2600;
+  bot.recycleAt = (!bot.isAlly && virtualPlayers.length > 0) ? performance.now() + 3400 : 0;
+  if (bot.labelEl) {
+    bot.labelEl.style.display = "none";
+    bot.lastLblDisp = "none";
+  }
 
   spawnBotDropLoot(bot.x, bot.z);
   pushKillFeed(`${killerName} eliminou ${bot.name}${isHeadshot ? " [HS]" : ""}`, isHeadshot);
-  if (isPlayerKiller) {
+  if (isPlayerKiller && !bot.isAlly) {
     player.kills++;
     const nowMs = performance.now();
     if (nowMs - player.lastKillAt < 9000) {
@@ -1205,8 +1369,7 @@ function eliminateBot(bot, killerName, isPlayerKiller, isHeadshot) {
 
 function checkBotMatchVictory() {
   if (!isTraining || player.matchEnded) return;
-  const aliveBots = bots.filter((b) => b.alive).length;
-  if (aliveBots === 0 && player.hp > 0) {
+  if (getAliveEnemyCount() === 0 && player.hp > 0) {
     player.matchEnded = true;
     soundEngine.playVictory();
     soundEngine.setWindAmbience(0);
@@ -1219,12 +1382,13 @@ function applyAimAssist() {
   if (!autoAimEnabled || !isTraining || bots.length === 0) return;
   let bestAngleDiff = 0.09; // gentle ~5 degree magnetism cone
   let bestTargetYaw = null;
-  bots.forEach((b) => {
-    if (!b.alive || b.phase === "PLANE" || b.phase === "DROPPING") return;
+  for (let i = 0; i < bots.length; i++) {
+    const b = bots[i];
+    if (!b.alive || b.isAlly || b.phase === "PLANE" || b.phase === "DROPPING") continue;
     const dx = b.x - player.x;
     const dz = b.z - player.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > 65 || dist < 1.5) return;
+    const distSq = dx * dx + dz * dz;
+    if (distSq > 65 * 65 || distSq < 2.25) continue;
     const targetYaw = Math.atan2(-dx, -dz);
     let diff = targetYaw - player.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1264,19 +1428,19 @@ function fireWeapon() {
 
   if (!isMelee) {
     matchRig.muzzle.visible = true;
-    setTimeout(() => { if (matchRig && matchRig.muzzle) matchRig.muzzle.visible = false; }, 45);
+    player.muzzleOffAt = now + 45;
     muzzleLight.position.set(player.x, player.y + 1.6, player.z);
     muzzleLight.intensity = 4.6;
   }
 
-  // Raycast from screen center with posture-aware weapon spread
+  // Raycast from screen center with posture-aware weapon spread (reusing scratch vectors!)
   const postureMult = player.proning ? 0.45 : (player.crouching ? 0.72 : 1.0);
   const spread = stats.spread * postureMult * (player.aiming ? 0.28 : 1.0);
-  const ndc = new THREE.Vector2((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread);
-  raycaster.setFromCamera(ndc, camera);
+  _shotNdc.set((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread);
+  raycaster.setFromCamera(_shotNdc, camera);
 
-  const muzzleWorld = new THREE.Vector3();
-  matchRig.muzzle.getWorldPosition(muzzleWorld);
+  matchRig.muzzle.getWorldPosition(_muzzleWorld);
+  const muzzleWorld = _muzzleWorld;
   if (!isMelee) {
     spawnMuzzleSmoke(muzzleWorld, raycaster.ray.direction, (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887") ? 4 : 2, (selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube") ? 0.42 : 0.32);
   }
@@ -1293,29 +1457,37 @@ function fireWeapon() {
 
   let hitDone = false;
 
-  // Determine nearest bot hit and nearest explosive barrel hit so whichever is closer wins!
+  // Determine nearest enemy bot hit and nearest explosive barrel hit (zero array allocs, no friendly fire!)
   let nearestBotHit = null;
   if (isTraining && bots.length > 0) {
-    const botMeshes = [];
-    bots.forEach((b) => {
-      if (b.alive) {
-        botMeshes.push(b.headHit, b.bodyHit);
+    _botHitScratch.length = 0;
+    const maxSq = wallDist * wallDist + 9;
+    for (let i = 0; i < bots.length; i++) {
+      const b = bots[i];
+      if (!b.alive || b.isAlly || b.phase === "PLANE") continue;
+      const dx = b.x - player.x;
+      const dz = b.z - player.z;
+      if (dx * dx + dz * dz <= maxSq) {
+        _botHitScratch.push(b.headHit, b.bodyHit);
       }
-    });
-    const hits = raycaster.intersectObjects(botMeshes, false);
-    if (hits.length > 0 && hits[0].distance < wallDist) {
-      nearestBotHit = hits[0];
+    }
+    if (_botHitScratch.length > 0) {
+      const hits = raycaster.intersectObjects(_botHitScratch, false);
+      if (hits.length > 0 && hits[0].distance < wallDist) {
+        nearestBotHit = hits[0];
+      }
     }
   }
 
   let nearestBarrelHit = null;
   if (matchWorld && matchWorld.explosiveBarrels && matchWorld.explosiveBarrels.length > 0) {
-    const barrelMeshes = [];
-    matchWorld.explosiveBarrels.forEach((br) => {
-      if (!br.exploded) barrelMeshes.push(br.hitMesh);
-    });
-    if (barrelMeshes.length > 0) {
-      const bHits = raycaster.intersectObjects(barrelMeshes, false);
+    _barrelHitScratch.length = 0;
+    const barrels = matchWorld.explosiveBarrels;
+    for (let i = 0; i < barrels.length; i++) {
+      if (!barrels[i].exploded) _barrelHitScratch.push(barrels[i].hitMesh);
+    }
+    if (_barrelHitScratch.length > 0) {
+      const bHits = raycaster.intersectObjects(_barrelHitScratch, false);
       if (bHits.length > 0 && bHits[0].distance < wallDist) {
         nearestBarrelHit = bHits[0];
       }
@@ -1325,12 +1497,13 @@ function fireWeapon() {
   // Detect shots striking icy Free Fire Gloo Walls so players can crack/break enemy shields!
   let nearestGlooHit = null;
   if (matchWorld && matchWorld.glooWalls && matchWorld.glooWalls.length > 0) {
-    const glooMeshes = [];
-    matchWorld.glooWalls.forEach((gw) => {
-      if (!gw.destroyed) glooMeshes.push(gw.hitMesh);
-    });
-    if (glooMeshes.length > 0) {
-      const gHits = raycaster.intersectObjects(glooMeshes, false);
+    _glooHitScratch.length = 0;
+    const gloos = matchWorld.glooWalls;
+    for (let i = 0; i < gloos.length; i++) {
+      if (!gloos[i].destroyed) _glooHitScratch.push(gloos[i].hitMesh);
+    }
+    if (_glooHitScratch.length > 0) {
+      const gHits = raycaster.intersectObjects(_glooHitScratch, false);
       if (gHits.length > 0 && gHits[0].distance <= wallDist + 0.65) {
         nearestGlooHit = gHits[0];
       }
@@ -1431,8 +1604,8 @@ function fireWeapon() {
       spawnSparks(wallHit.point, wallHit.isTerrain ? 0xd4b685 : 0xe2e8f0, 6, 6.5);
       spawnMuzzleSmoke(wallHit.point, { x: -raycaster.ray.direction.x, y: 0.5, z: -raycaster.ray.direction.z }, 1, 0.26);
     } else {
-      const farPoint = raycaster.ray.origin.clone().add(raycaster.ray.direction.clone().multiplyScalar(140));
-      spawnTracer(muzzleWorld, farPoint, 0xfde68a);
+      _farPoint.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 140);
+      spawnTracer(muzzleWorld, _farPoint, 0xfde68a);
     }
   }
 
@@ -1451,23 +1624,35 @@ function updateBots(dt, now, t) {
   if (!isTraining || !matchWorld) return;
   const phys = matchWorld.physics;
 
+  // Organic off-screen skirmishes keep the 50-player match alive down to final circle!
+  if (virtualPlayers.length > 0 && player.phase === "GROUND" && now >= nextVirtualSkirmishAt) {
+    nextVirtualSkirmishAt = now + 2400 + Math.random() * 1900;
+    const victim = virtualPlayers.pop();
+    const killerName = virtualPlayers.length > 0
+      ? virtualPlayers[Math.floor(Math.random() * virtualPlayers.length)].name
+      : (bots.find((x) => x.alive && !x.isAlly)?.name || "Zona Segura");
+    pushKillFeed(`${killerName} eliminou ${victim.name}`, Math.random() < 0.16);
+    checkBotMatchVictory();
+  }
+
   for (let i = 0; i < bots.length; i++) {
     const b = bots[i];
     if (!b.alive) {
       if (now < b.deathRemoveAt) {
+        b.rig.updateAnim(dt);
         b.rig.poseMatch(t, 0, false, false, 0, false, dt, 0, 0);
       } else if (b.rig.root.visible) {
         b.rig.root.visible = false;
       }
+      if (b.recycleAt && now >= b.recycleAt) {
+        recycleBotFromVirtual(b, now);
+      }
       continue;
     }
 
-    if (b.vx === undefined) { b.vx = 0; b.vz = 0; b.vy = 0; b.yawVel = 0; b.onGround = true; }
+    if (b.vx === undefined) { b.vx = 0; b.vz = 0; b.vy = 0; b.yawVel = 0; b.onGround = true; b.animDtAccum = 0; }
 
-    const floorInfo = phys ? phys.sampleFloor(b.x, b.y, b.z, 0.9, true) : { y: Math.max(-0.2, sampleTerrainHeight(b.x, b.z)) };
-    const groundY = floorInfo.y;
-
-    // Bot rides inside the transport plane until its staggered jump moment!
+    // Bot rides inside the transport plane until its staggered jump moment (skip floor raycast!)
     if (b.phase === "PLANE") {
       const planeTravel = -265 + player.planeProgress * 530;
       const pDirX = Math.sin(player.planeAngle);
@@ -1536,7 +1721,13 @@ function updateBots(dt, now, t) {
       b.rig.root.visible = true;
       b.rig.root.position.set(b.x, b.y, b.z);
       b.rig.root.rotation.y = b.yaw + Math.PI;
-      b.rig.poseMatch(t, Math.min(8, glideSpeed), false, false, 0, true, dt, 0, 0.45, 0, b.vy, false, false, false, 0, isChute ? "PARACHUTE" : "FREEFALL");
+      const dropDistSq = (b.x - player.x) * (b.x - player.x) + (b.z - player.z) * (b.z - player.z);
+      b.animDtAccum = (b.animDtAccum || 0) + dt;
+      if (dropDistSq < 3600 || ((animFrameSeq + i) & 1) === 0) {
+        b.rig.updateAnim(b.animDtAccum);
+        b.rig.poseMatch(t, Math.min(8, glideSpeed), false, false, 0, true, b.animDtAccum, 0, 0.45, 0, b.vy, false, false, false, 0, isChute ? "PARACHUTE" : "FREEFALL");
+        b.animDtAccum = 0;
+      }
       b.bodyHit.position.set(b.x, b.y + 0.72, b.z);
       b.headHit.position.set(b.x, b.y + 1.54, b.z);
       continue;
@@ -1552,25 +1743,31 @@ function updateBots(dt, now, t) {
       }
     }
 
-    // Find closest enemy (with periodic real line-of-sight wall check!)
+    // Find closest enemy (allies never target the player or fellow allies!)
     let target = null;
-    let bestDist = 56;
+    let bestDistSq = 56 * 56;
 
-    if (player.phase === "GROUND" && !player.matchEnded) {
-      const pd = Math.hypot(player.x - b.x, player.z - b.z);
-      if (pd < bestDist) {
-        bestDist = pd;
+    if (!b.isAlly && player.phase === "GROUND" && !player.matchEnded) {
+      const dxp = player.x - b.x;
+      const dzp = player.z - b.z;
+      const pdSq = dxp * dxp + dzp * dzp;
+      if (pdSq < bestDistSq) {
+        bestDistSq = pdSq;
         target = { isPlayer: true, x: player.x, y: player.y, z: player.z, name: "Você" };
       }
     }
     for (let j = 0; j < bots.length; j++) {
       if (i === j || !bots[j].alive || bots[j].phase !== "GROUND") continue;
-      const bd = Math.hypot(bots[j].x - b.x, bots[j].z - b.z);
-      if (bd < bestDist) {
-        bestDist = bd;
+      if (b.isAlly && bots[j].isAlly) continue; // No friendly fire among teammates!
+      const dxb = bots[j].x - b.x;
+      const dzb = bots[j].z - b.z;
+      const bdSq = dxb * dxb + dzb * dzb;
+      if (bdSq < bestDistSq) {
+        bestDistSq = bdSq;
         target = { isPlayer: false, bot: bots[j], x: bots[j].x, y: bots[j].y, z: bots[j].z, name: bots[j].name };
       }
     }
+    const bestDist = Math.sqrt(bestDistSq);
 
     let targetYaw = b.yaw;
     let wishVx = 0;
@@ -1614,15 +1811,15 @@ function updateBots(dt, now, t) {
         b.lastShotAt = now;
         if (hasLos) {
           b.lastPingAt = now;
-          const muzzleWorld = new THREE.Vector3(b.x, b.y + 1.35, b.z);
-          const targetPos = new THREE.Vector3(
+          _tmpVec1.set(b.x, b.y + 1.35, b.z);
+          _tmpVec2.set(
             target.x + (Math.random() - 0.5) * 1.4,
             target.y + 1.2 + (Math.random() - 0.5) * 0.5,
             target.z + (Math.random() - 0.5) * 1.4
           );
-          spawnTracer(muzzleWorld, targetPos, 0xfb923c);
+          spawnTracer(_tmpVec1, _tmpVec2, 0xfb923c);
           b.rig.muzzle.visible = true;
-          setTimeout(() => { if (b.rig && b.rig.muzzle) b.rig.muzzle.visible = false; }, 55);
+          b.muzzleOffAt = now + 55;
 
           // Distance-attenuated gunshot audio!
           const distPlayer = Math.hypot(b.x - player.x, b.z - player.z);
@@ -1695,16 +1892,25 @@ function updateBots(dt, now, t) {
       if (player.phase === "GROUND") {
         phys.separateActors(player, b, 1.02, 0.35);
       }
-      // Solid separation between bots so they never stack on each other!
+      // Solid separation between bots (cheap squared-distance guard before calling separateActors!)
       for (let j = i + 1; j < bots.length; j++) {
-        if (bots[j].alive && bots[j].phase === "GROUND") {
-          phys.separateActors(b, bots[j], 0.96, 0.5);
+        const bj = bots[j];
+        if (!bj.alive || bj.phase !== "GROUND") continue;
+        const sdx = b.x - bj.x;
+        const sdz = b.z - bj.z;
+        if (sdx * sdx + sdz * sdz < 2.25) {
+          phys.separateActors(b, bj, 0.96, 0.5);
         }
       }
     }
 
-    // Real vertical gravity + floor/roof/stair grounding for bots
-    const nextFloor = phys ? phys.sampleFloor(b.x, b.y, b.z, 0.85, Math.hypot(b.x - player.x, b.z - player.z) < 40) : { y: groundY };
+    // Real vertical gravity + floor/roof/stair grounding for bots (exact mesh rays only when near player!)
+    const pdx = b.x - player.x;
+    const pdz = b.z - player.z;
+    const botDistSq = pdx * pdx + pdz * pdz;
+    const botDistPlayer = Math.sqrt(botDistSq);
+    const groundY = Math.max(-0.2, sampleTerrainHeight(b.x, b.z));
+    const nextFloor = phys ? phys.sampleFloor(b.x, b.y, b.z, 0.85, botDistSq < 1600) : { y: groundY };
     b.vy -= 24.0 * dt;
     b.y += b.vy * dt;
     if (b.y <= nextFloor.y) {
@@ -1715,10 +1921,21 @@ function updateBots(dt, now, t) {
       b.onGround = false;
     }
 
+    if (b.muzzleOffAt && now >= b.muzzleOffAt) {
+      b.rig.muzzle.visible = false;
+      b.muzzleOffAt = 0;
+    }
     const botSpeed = Math.hypot(b.vx, b.vz);
     b.rig.root.position.set(b.x, b.y, b.z);
     b.rig.root.rotation.y = b.yaw + Math.PI;
-    b.rig.poseMatch(t, botSpeed, false, aiming, 0, false, dt, strafeInput, 1, b.yawVel, b.vy, b.onGround);
+    // Distance-based animation throttling keeps combat smooth even with 18+ bots active on mobile!
+    b.animDtAccum = (b.animDtAccum || 0) + dt;
+    const animStride = botDistPlayer > 110 ? 4 : (botDistPlayer > 58 ? 2 : 1);
+    if (animStride === 1 || ((animFrameSeq + i) % animStride) === 0) {
+      b.rig.updateAnim(b.animDtAccum);
+      b.rig.poseMatch(t, botSpeed, false, aiming, 0, false, b.animDtAccum, strafeInput, 1, b.yawVel, b.vy, b.onGround);
+      b.animDtAccum = 0;
+    }
     b.bodyHit.position.set(b.x, b.y + 0.72, b.z);
     b.headHit.position.set(b.x, b.y + 1.54, b.z);
   }
@@ -1751,6 +1968,9 @@ function applyLootItem(l) {
       player.reloadTimer = 0;
       if (matchRig && typeof matchRig.setWeapon === "function") {
         matchRig.setWeapon(wId);
+        if (typeof matchRig.setWeaponSkin === "function") {
+          matchRig.setWeaponSkin(getSkinForWeapon(wId));
+        }
       }
     }
     pushKillFeed(`Arma coletada: ${l.name || wId}!`, false);
@@ -1815,7 +2035,7 @@ function pushHud() {
   const distZone = Math.hypot(player.x - player.zoneCenterX, player.z - player.zoneCenterZ);
   const inZone = distZone <= player.zoneRadius;
   const aliveTargets = isTraining
-    ? bots.filter((b) => b.alive).length + (player.phase !== "ELIMINATED" ? 1 : 0)
+    ? getAliveTotalCount()
     : remotePlayers.size + (player.phase !== "ELIMINATED" ? 1 : 0);
 
   const now = performance.now();
@@ -1910,9 +2130,7 @@ function pushHud() {
     airdropActive: !!(matchWorld && matchWorld.airdrop && !matchWorld.airdrop.looted),
     airdropX: matchWorld && matchWorld.airdrop ? Math.round(matchWorld.airdrop.x * 10) / 10 : 0,
     airdropZ: matchWorld && matchWorld.airdrop ? Math.round(matchWorld.airdrop.z * 10) / 10 : 0,
-    carSpots: (matchWorld && matchWorld.parkedCarSpots)
-      ? matchWorld.parkedCarSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 }))
-      : [],
+    carSpots: cachedCarSpots,
     regionName: getRegionNameAt(player.x, player.z),
     planeAngleDeg: Math.round((player.planeAngle * 180) / Math.PI),
     planeProgress: Math.round(player.planeProgress * 1000) / 1000,
@@ -1923,22 +2141,46 @@ function pushHud() {
 
 function updateLabels() {
   if (mode !== "MATCH" || !matchWorld) return;
-  const proj = new THREE.Vector3();
+  const maxDistSq = 56 * 56;
+  const cx = camera.position.x;
+  const cy = camera.position.y;
+  const cz = camera.position.z;
 
-  bots.forEach((b) => {
+  for (let i = 0; i < bots.length; i++) {
+    const b = bots[i];
     const el = b.labelEl;
-    if (!el) return;
-    if (!b.alive || b.phase === "PLANE") { el.style.display = "none"; return; }
-    const dist = camera.position.distanceTo(b.rig.root.position);
-    if (dist > 56) { el.style.display = "none"; return; }
-    proj.set(b.x, b.y + 2.02, b.z).project(camera);
-    if (proj.z > 1) { el.style.display = "none"; return; }
-    el.style.display = "block";
-    el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
-    el.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
-    const fill = el.querySelector(".hpfill");
-    if (fill) fill.style.width = `${Math.max(0, (b.hp / b.maxHp) * 100)}%`;
-  });
+    if (!el) continue;
+    if (!b.alive || b.phase === "PLANE") {
+      if (b.lastLblDisp !== "none") { el.style.display = "none"; b.lastLblDisp = "none"; }
+      continue;
+    }
+    const dx = b.x - cx;
+    const dy = b.y - cy;
+    const dz = b.z - cz;
+    if (dx * dx + dy * dy + dz * dz > maxDistSq) {
+      if (b.lastLblDisp !== "none") { el.style.display = "none"; b.lastLblDisp = "none"; }
+      continue;
+    }
+    _labelProj.set(b.x, b.y + 2.02, b.z).project(camera);
+    if (_labelProj.z > 1) {
+      if (b.lastLblDisp !== "none") { el.style.display = "none"; b.lastLblDisp = "none"; }
+      continue;
+    }
+    if (b.lastLblDisp !== "block") { el.style.display = "block"; b.lastLblDisp = "block"; }
+    const sx = (_labelProj.x * 0.5 + 0.5) * cachedViewW;
+    const sy = (-_labelProj.y * 0.5 + 0.5) * cachedViewH;
+    if (Math.abs(sx - b.lastLblX) > 0.6 || Math.abs(sy - b.lastLblY) > 0.6) {
+      b.lastLblX = sx;
+      b.lastLblY = sy;
+      el.style.left = `${sx.toFixed(1)}px`;
+      el.style.top = `${sy.toFixed(1)}px`;
+    }
+    const hpPct = Math.max(0, Math.round((b.hp / b.maxHp) * 100));
+    if (b.hpFillEl && hpPct !== b.lastHpPct) {
+      b.lastHpPct = hpPct;
+      b.hpFillEl.style.width = `${hpPct}%`;
+    }
+  }
 
   remotePlayers.forEach((rp) => {
     const el = rp.labelEl;
@@ -1947,13 +2189,13 @@ function updateLabels() {
       el.style.display = "none";
       return;
     }
-    proj.set(rp.rig.root.position.x, rp.rig.root.position.y + 2.02, rp.rig.root.position.z).project(camera);
-    if (proj.z > 1) { el.style.display = "none"; return; }
+    _labelProj.set(rp.rig.root.position.x, rp.rig.root.position.y + 2.02, rp.rig.root.position.z).project(camera);
+    if (_labelProj.z > 1) { el.style.display = "none"; return; }
     el.style.display = "block";
-    el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
-    el.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
-    const fill = el.querySelector(".hpfill");
-    if (fill) fill.style.width = `${Math.max(0, rp.data.hp)}%`;
+    el.style.left = `${((_labelProj.x * 0.5 + 0.5) * cachedViewW).toFixed(1)}px`;
+    el.style.top = `${((-_labelProj.y * 0.5 + 0.5) * cachedViewH).toFixed(1)}px`;
+    if (!rp.hpFillEl) rp.hpFillEl = el.querySelector(".hpfill");
+    if (rp.hpFillEl) rp.hpFillEl.style.width = `${Math.max(0, rp.data.hp)}%`;
   });
 }
 
@@ -2007,7 +2249,8 @@ function animate(now) {
       lobbyWorld.weaponShowcase.rotation.y = lobbyYaw * 1.15;
       lobbyWorld.weaponShowcase.position.set(isShop ? -0.14 : (isVault ? -0.06 : 0), 1.42 + Math.sin(t * 2.0) * 0.045, 0);
       lerpCameraFov(isShop ? 48 : (isVault ? 46 : 50), 0.12);
-      camera.position.lerp(new THREE.Vector3((isShop ? 0.68 : (isVault ? 0.36 : 0.0)) * ultraWideShift, 1.50, isShop ? 3.55 : (isVault ? 3.45 : 3.65)), 0.12);
+      _camTarget.set((isShop ? 0.68 : (isVault ? 0.36 : 0.0)) * ultraWideShift, 1.50, isShop ? 3.55 : (isVault ? 3.45 : 3.65));
+      camera.position.lerp(_camTarget, 0.12);
       camera.lookAt((isShop ? 0.58 : (isVault ? 0.30 : 0)) * ultraWideShift, 1.40, 0);
     } else if (showItemOnly && lobbyWorld.itemShowcase) {
       lobbyWorld.itemShowcase.rotation.y = lobbyYaw * 1.25;
@@ -2015,22 +2258,26 @@ function animate(now) {
         // Pull camera back & lift gloo wall into the clean upper-middle viewport gap so zero UI covers it
         lobbyWorld.itemShowcase.position.x = isShop ? -0.22 : -0.06;
         lerpCameraFov(45, 0.12);
-        camera.position.lerp(new THREE.Vector3((isShop ? 0.42 : 0.34) * ultraWideShift, 1.42, isShop ? 5.15 : 4.85), 0.12);
+        _camTarget.set((isShop ? 0.42 : 0.34) * ultraWideShift, 1.42, isShop ? 5.15 : 4.85);
+        camera.position.lerp(_camTarget, 0.12);
         camera.lookAt((isShop ? 0.38 : 0.28) * ultraWideShift, 0.94, 0);
       } else if (isCarPreview) {
         lobbyWorld.itemShowcase.position.x = isShop ? -0.18 : -0.04;
         lerpCameraFov(43, 0.12);
-        camera.position.lerp(new THREE.Vector3((isShop ? 0.62 : 0.34) * ultraWideShift, 1.32, isShop ? 4.45 : 4.10), 0.12);
+        _camTarget.set((isShop ? 0.62 : 0.34) * ultraWideShift, 1.32, isShop ? 4.45 : 4.10);
+        camera.position.lerp(_camTarget, 0.12);
         camera.lookAt((isShop ? 0.44 : 0.22) * ultraWideShift, 0.65, 0);
       } else if (isPetPreview) {
         lobbyWorld.itemShowcase.position.x = isShop ? -0.14 : -0.04;
         lerpCameraFov(42, 0.12);
-        camera.position.lerp(new THREE.Vector3((isShop ? 0.48 : 0.26) * ultraWideShift, 1.18, isShop ? 3.45 : 3.20), 0.12);
+        _camTarget.set((isShop ? 0.48 : 0.26) * ultraWideShift, 1.18, isShop ? 3.45 : 3.20);
+        camera.position.lerp(_camTarget, 0.12);
         camera.lookAt((isShop ? 0.34 : 0.16) * ultraWideShift, 0.78, 0);
       } else {
         lobbyWorld.itemShowcase.position.x = isShop ? -0.08 : -0.02;
         lerpCameraFov(48, 0.12);
-        camera.position.lerp(new THREE.Vector3(0.68 * ultraWideShift, 1.28, 3.85), 0.12);
+        _camTarget.set(0.68 * ultraWideShift, 1.28, 3.85);
+        camera.position.lerp(_camTarget, 0.12);
         camera.lookAt(0.55 * ultraWideShift, 0.92, 0);
       }
     } else {
@@ -2041,31 +2288,30 @@ function animate(now) {
       const isClose = lobbySubMode === "CHARACTERS";
       const isChuteVault = isVault && vaultPreviewType === "PARACHUTE";
       lerpCameraFov(isChuteVault ? 50 : (isShop ? 42 : 40), 0.1);
-      let targetCam;
       let targetLookX;
       let targetLookY;
       if (isChuteVault) {
-        targetCam = new THREE.Vector3(0.45 * ultraWideShift, 2.55, 7.10);
+        _camTarget.set(0.45 * ultraWideShift, 2.55, 7.10);
         targetLookX = 0.25 * ultraWideShift;
         targetLookY = 2.35;
       } else if (isShop) {
-        targetCam = new THREE.Vector3(focusX, 1.26, 3.55);
+        _camTarget.set(focusX, 1.26, 3.55);
         targetLookX = 0.66 * ultraWideShift;
         targetLookY = 0.94;
       } else if (isVault) {
-        targetCam = new THREE.Vector3(0.32 * ultraWideShift, 1.26, 3.35);
+        _camTarget.set(0.32 * ultraWideShift, 1.26, 3.35);
         targetLookX = 0.24 * ultraWideShift;
         targetLookY = 0.94;
       } else if (isClose) {
-        targetCam = new THREE.Vector3(0.42, 1.22, 2.88);
+        _camTarget.set(0.42, 1.22, 2.88);
         targetLookX = -0.14;
         targetLookY = 0.96;
       } else {
-        targetCam = new THREE.Vector3(0.04, 1.24, 3.78);
+        _camTarget.set(0.04, 1.24, 3.78);
         targetLookX = 0.0;
         targetLookY = 0.86;
       }
-      camera.position.lerp(targetCam, 0.1);
+      camera.position.lerp(_camTarget, 0.1);
       camera.lookAt(targetLookX, targetLookY, 0);
     }
 
@@ -2076,28 +2322,42 @@ function animate(now) {
   // ---- MATCH 3D LOOP ----
   if (!matchWorld || !matchRig) return;
 
-  // Drift clouds, circle seagulls, shimmer water & run sparse distance LOD + shadow follow
-  if (matchWorld.clouds) {
-    matchWorld.clouds.forEach((c) => {
-      c.group.position.x += c.speed * dt;
+  // Drift clouds, circle seagulls & sway nearby palms (throttled every other frame for smooth mobile FPS!)
+  const envTick = (animFrameSeq & 1) === 0;
+  if (envTick && matchWorld.clouds) {
+    const cDt = dt * 2;
+    const clouds = matchWorld.clouds;
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i];
+      c.group.position.x += c.speed * cDt;
       if (c.group.position.x > 280) c.group.position.x = -280;
-    });
+    }
   }
-  if (matchWorld.palms) {
-    matchWorld.palms.forEach((p) => {
+  if (envTick && matchWorld.palms) {
+    const palms = matchWorld.palms;
+    const px = player.x;
+    const pz = player.z;
+    for (let i = 0; i < palms.length; i++) {
+      const p = palms[i];
+      const pos = p.crown.parent ? p.crown.parent.position : p.crown.position;
+      const dx = pos.x - px;
+      const dz = pos.z - pz;
+      if (dx * dx + dz * dz > 95 * 95) continue;
       p.crown.rotation.z = Math.sin(t * 1.4 + p.phase) * 0.08;
       p.crown.rotation.x = Math.cos(t * 1.1 + p.phase) * 0.05;
-    });
+    }
   }
-  if (matchWorld.birds) {
-    matchWorld.birds.forEach((b) => {
+  if (envTick && matchWorld.birds) {
+    const birds = matchWorld.birds;
+    for (let i = 0; i < birds.length; i++) {
+      const b = birds[i];
       const a = t * b.speed + b.phase;
       b.group.position.set(Math.cos(a) * b.radius, b.height + Math.sin(t * 0.8 + b.phase) * 1.4, Math.sin(a) * b.radius);
       b.group.rotation.y = -a;
       const flap = Math.sin(t * 7.5 + b.phase) * 0.42;
       b.lw.rotation.z = flap;
       b.rw.rotation.z = -flap;
-    });
+    }
   }
   if (matchWorld.water) {
     matchWorld.water.position.y = -0.55 + Math.sin(t * 1.1) * 0.07;
@@ -2121,9 +2381,15 @@ function animate(now) {
     matchWorld.towerStrobe.visible = Math.floor(t * 2.5) % 2 === 0;
   }
   if (matchWorld.sun && matchWorld.sun.target) {
-    matchWorld.sun.target.position.set(player.x, 0, player.z);
-    matchWorld.sun.position.set(player.x + 85, 130, player.z + 62);
-    matchWorld.sun.target.updateMatrixWorld();
+    const sdx = player.x - lastShadowX;
+    const sdz = player.z - lastShadowZ;
+    if (sdx * sdx + sdz * sdz > 2.25) {
+      lastShadowX = player.x;
+      lastShadowZ = player.z;
+      matchWorld.sun.target.position.set(player.x, 0, player.z);
+      matchWorld.sun.position.set(player.x + 85, 130, player.z + 62);
+      matchWorld.sun.target.updateMatrixWorld();
+    }
   }
   if (matchWorld.updateLod && (!window.__lbrLodAt || now - window.__lbrLodAt > 200)) {
     window.__lbrLodAt = now;
@@ -2297,6 +2563,7 @@ function animate(now) {
 
     matchRig.root.position.set(player.x, player.y, player.z);
     matchRig.root.rotation.y = player.yaw + Math.PI;
+    matchRig.updateAnim(dt);
     matchRig.poseMatch(
       t, Math.hypot(player.vx, player.vz), false, false, 0, true, dt,
       strafeInput, diveInput, player.yawVel, player.vy, false, false, false, 0,
@@ -2308,12 +2575,12 @@ function animate(now) {
     const camBack = isChute ? 11.4 : 9.4;
     const camUp = isChute ? 4.8 : 7.8;
     const lookY = isChute ? 2.9 : 0.9;
-    const camPos = new THREE.Vector3(
+    _camTarget.set(
       player.x - fwdX * camBack,
       player.y + camUp,
       player.z - fwdZ * camBack
     );
-    camera.position.lerp(camPos, 0.11);
+    camera.position.lerp(_camTarget, 0.11);
     camera.lookAt(player.x, player.y + lookY, player.z);
   }
 
@@ -2462,20 +2729,34 @@ function animate(now) {
       }
     }
 
-    // Loot pickups (spin & float clearly; auto-pickup very close OR manual via button/Mochila up to 6.5m)
+    if (player.muzzleOffAt && now >= player.muzzleOffAt) {
+      if (matchRig && matchRig.muzzle) matchRig.muzzle.visible = false;
+      player.muzzleOffAt = 0;
+    }
+
+    // Loot pickups (distance-cull animation to 45m so ~95 items don't burn mobile CPU!)
     if (matchWorld.lootItems) {
-      matchWorld.lootItems.forEach((l) => {
-        if (!l.active) return;
-        if (l.floatObj) {
-          l.floatObj.rotation.y += dt * 1.9;
-          l.floatObj.position.y = (l.baseFloatY || 0.55) + Math.sin(t * 2.5 + (l.phase || 0)) * 0.10;
-        } else {
-          l.mesh.rotation.y += dt * 1.6;
+      const lootArr = matchWorld.lootItems;
+      const px = player.x;
+      const pz = player.z;
+      for (let i = 0; i < lootArr.length; i++) {
+        const l = lootArr[i];
+        if (!l.active) continue;
+        const dx = px - l.x;
+        const dz = pz - l.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < 45 * 45) {
+          if (l.floatObj) {
+            l.floatObj.rotation.y += dt * 1.9;
+            l.floatObj.position.y = (l.baseFloatY || 0.55) + Math.sin(t * 2.5 + (l.phase || 0)) * 0.10;
+          } else {
+            l.mesh.rotation.y += dt * 1.6;
+          }
+          if (dSq < 2.5 * 2.5) {
+            applyLootItem(l);
+          }
         }
-        if (Math.hypot(player.x - l.x, player.z - l.z) < 2.5) {
-          applyLootItem(l);
-        }
-      });
+      }
     }
 
     // Safe zone phase countdown & shrink cycle
@@ -2535,43 +2816,44 @@ function animate(now) {
     const shakeX = (Math.random() - 0.5) * player.camShake;
     const shakeY = (Math.random() - 0.5) * player.camShake;
 
-    const shoulderAnchor = new THREE.Vector3(
+    _shoulderAnchor.set(
       player.x + rightX * (camSide * 0.45),
       player.y + player.camHeightCur - player.camDrop - 0.15,
       player.z + rightZ * (camSide * 0.45)
     );
-    const desiredEye = new THREE.Vector3(
+    _desiredEye.set(
       player.x - fwdX * camBackDist + rightX * camSide + shakeX,
       player.y + player.camHeightCur - player.camDrop - Math.sin(player.pitch) * camBackDist * 0.52 + shakeY,
       player.z - fwdZ * camBackDist + rightZ * camSide
     );
 
     // Real third-person camera anti-clipping (pulls forward cleanly when backing up against walls!)
-    const camVec = desiredEye.clone().sub(shoulderAnchor);
-    const camDist = camVec.length();
+    _camVec.subVectors(_desiredEye, _shoulderAnchor);
+    const camDist = _camVec.length();
     if (matchWorld.physics && camDist > 0.2) {
-      const camDir = camVec.clone().divideScalar(camDist);
-      const camHit = matchWorld.physics.raycastWorld(shoulderAnchor, camDir, camDist, true, true);
+      _camDir.copy(_camVec).divideScalar(camDist);
+      const camHit = matchWorld.physics.raycastWorld(_shoulderAnchor, _camDir, camDist, true, true);
       if (camHit && camHit.distance < camDist) {
         const pull = Math.max(0.55, camHit.distance - 0.38);
-        desiredEye.copy(shoulderAnchor).addScaledVector(camDir, pull);
+        _desiredEye.copy(_shoulderAnchor).addScaledVector(_camDir, pull);
       }
     }
-    const camGround = Math.max(-0.1, sampleTerrainHeight(desiredEye.x, desiredEye.z)) + 0.42;
-    if (desiredEye.y < camGround) desiredEye.y = camGround;
+    const camGround = Math.max(-0.1, sampleTerrainHeight(_desiredEye.x, _desiredEye.z)) + 0.42;
+    if (_desiredEye.y < camGround) _desiredEye.y = camGround;
 
-    const lookTarget = new THREE.Vector3(
+    _lookTarget.set(
       player.x + fwdX * 18 + rightX * 0.30,
       player.y + (player.crouching ? 1.05 : 1.38) - player.camDrop * 0.5 + Math.sin(player.pitch) * 18,
       player.z + fwdZ * 18 + rightZ * 0.30
     );
-    camera.position.lerp(desiredEye, 0.36);
-    camera.lookAt(lookTarget);
+    camera.position.lerp(_desiredEye, 0.36);
+    camera.lookAt(_lookTarget);
     // Subtle athletic strafe camera roll
     const targetRoll = -player.joyX * (running ? 0.03 : 0.018);
     player.camRollCur = THREE.MathUtils.lerp(player.camRollCur, targetRoll, Math.min(1, dt * 10));
     camera.rotation.z += player.camRollCur;
   } else if (player.phase === "ELIMINATED") {
+    matchRig.updateAnim(dt);
     matchRig.poseMatch(t, 0, false, false, 0, false, dt, 0, 0);
   }
 
@@ -2582,16 +2864,22 @@ function animate(now) {
   matchWorld.zoneRing.scale.set(player.zoneRadius, player.zoneRadius, 1);
 
   // Update smart AI bots
+  animFrameSeq = (animFrameSeq + 1) & 0x7fffffff;
   updateBots(dt, now, t);
 
   // Interpolate remote REAL players from Firestore
   remotePlayers.forEach((rp) => {
     const d = rp.data;
-    rp.rig.root.position.lerp(new THREE.Vector3(d.posX || 0, d.posY || 0, d.posZ || 0), 0.2);
+    _tmpVec1.set(d.posX || 0, d.posY || 0, d.posZ || 0);
+    rp.rig.root.position.lerp(_tmpVec1, 0.2);
     rp.rig.root.rotation.y = (d.yaw || 0) + Math.PI;
     rp.hitBox.position.set(rp.rig.root.position.x, rp.rig.root.position.y + 1.0, rp.rig.root.position.z);
-    rp.rig.root.visible = d.phase !== "ELIMINATED" && d.phase !== "LOBBY";
-    rp.rig.poseMatch(t, 3, false, false, 0, d.phase === "DROPPING", dt, 0, 1);
+    const vis = d.phase !== "ELIMINATED" && d.phase !== "LOBBY";
+    rp.rig.root.visible = vis;
+    if (vis) {
+      rp.rig.updateAnim(dt);
+      rp.rig.poseMatch(t, 3, false, false, 0, d.phase === "DROPPING", dt, 0, 1);
+    }
   });
 
   // Update bullet tracers & spark particles
@@ -2610,29 +2898,29 @@ function animate(now) {
   for (let i = grenades.length - 1; i >= 0; i--) {
     const g = grenades[i];
     g.fuse -= dt;
-    const prevPos = new THREE.Vector3(g.x, g.y, g.z);
+    _tmpVec1.set(g.x, g.y, g.z);
     g.vy -= 21 * dt;
     const nextX = g.x + g.vx * dt;
     const nextY = g.y + g.vy * dt;
     const nextZ = g.z + g.vz * dt;
-    const stepVec = new THREE.Vector3(nextX - prevPos.x, nextY - prevPos.y, nextZ - prevPos.z);
-    const stepLen = stepVec.length();
+    _tmpVec2.set(nextX - _tmpVec1.x, nextY - _tmpVec1.y, nextZ - _tmpVec1.z);
+    const stepLen = _tmpVec2.length();
 
     let bouncedThisStep = false;
     if (matchWorld.physics && stepLen > 0.01) {
-      const stepDir = stepVec.clone().divideScalar(stepLen);
-      const hit = matchWorld.physics.raycastWorld(prevPos, stepDir, stepLen + 0.16, true, true);
+      _tmpVec3.copy(_tmpVec2).divideScalar(stepLen);
+      const hit = matchWorld.physics.raycastWorld(_tmpVec1, _tmpVec3, stepLen + 0.16, true, true);
       if (hit) {
         g.x = hit.point.x + hit.normal.x * 0.2;
         g.y = hit.point.y + hit.normal.y * 0.2;
         g.z = hit.point.z + hit.normal.z * 0.2;
-        const vel = new THREE.Vector3(g.vx, g.vy, g.vz);
-        const vn = vel.dot(hit.normal);
-        vel.addScaledVector(hit.normal, -2 * vn);
-        vel.multiplyScalar(0.48);
-        g.vx = vel.x;
-        g.vy = vel.y;
-        g.vz = vel.z;
+        _tmpVec4.set(g.vx, g.vy, g.vz);
+        const vn = _tmpVec4.dot(hit.normal);
+        _tmpVec4.addScaledVector(hit.normal, -2 * vn);
+        _tmpVec4.multiplyScalar(0.48);
+        g.vx = _tmpVec4.x;
+        g.vy = _tmpVec4.y;
+        g.vz = _tmpVec4.z;
         bouncedThisStep = true;
       }
     }
@@ -2727,8 +3015,8 @@ function animate(now) {
 
   updateLabels();
 
-  // Push HUD back to Compose ~10x/sec
-  if (now - lastHudMs > 100) {
+  // Push HUD back to Compose ~6.6x/sec (reduces JSON + Compose recomposition pressure!)
+  if (now - lastHudMs > 150) {
     lastHudMs = now;
     pushHud();
   }
@@ -2950,10 +3238,31 @@ window.LBR = {
         lobbyRig.setFashionStyle(savedVaultLoadout);
       }
       if (typeof lobbyWorld.setShowcaseWeapon === "function") {
-        lobbyWorld.setShowcaseWeapon(selectedWeaponId, selectedSkinId);
+        const showSkin = lobbySubMode === "ARSENAL" ? getSkinForWeapon(selectedWeaponId) : selectedSkinId;
+        lobbyWorld.setShowcaseWeapon(selectedWeaponId, showSkin);
       }
     }
     if (mode !== "LOBBY") enterLobby();
+  },
+  previewShowcaseWeapon(weaponId, skinId) {
+    const wId = weaponId || selectedWeaponId || "ar_valkyrie";
+    const sId = skinId || getSkinForWeapon(wId);
+    if (typeof lobbyWorld.setShowcaseWeapon === "function") {
+      lobbyWorld.setShowcaseWeapon(wId, sId);
+    }
+    lobbyYaw = 0.06;
+    lobbyYawVel = 0;
+  },
+  setWeaponSkins(json) {
+    try {
+      const parsed = typeof json === "string" ? JSON.parse(json) : json;
+      if (parsed && typeof parsed === "object") {
+        weaponSkinsMap = { ...parsed };
+      }
+    } catch (_) {}
+    if (mode === "MATCH" && matchRig && typeof matchRig.setWeaponSkin === "function") {
+      matchRig.setWeaponSkin(getSkinForWeapon(selectedWeaponId));
+    }
   },
   previewShopItem(json) {
     let p = null;
@@ -3240,6 +3549,17 @@ window.LBR = {
       }
     });
   },
+};
+
+window.LBR_ANIM_DEBUG = function getAnimDebug() {
+  const lobbyState = lobbyRig && typeof lobbyRig.getAnimDebugState === "function" ? lobbyRig.getAnimDebugState() : null;
+  const matchState = matchRig && typeof matchRig.getAnimDebugState === "function" ? matchRig.getAnimDebugState() : null;
+  return {
+    mode: typeof mode !== "undefined" ? mode : "unknown",
+    lobby: lobbyState,
+    match: matchState,
+    botCount: bots ? bots.length : 0,
+  };
 };
 
 requestAnimationFrame(animate);

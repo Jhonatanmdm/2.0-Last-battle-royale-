@@ -39,6 +39,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -71,9 +72,12 @@ import com.example.ui.theme.TextSecondary
 @Composable
 fun RankedScreen(
     profile: UserProfile,
+    selectedTeamMode: String = "SOLO",
+    onSelectTeamMode: (String) -> Unit = {},
     onPlayRanked: () -> Unit,
     onBack: () -> Unit
 ) {
+    val activeTeamMode = if (selectedTeamMode in listOf("SOLO", "DUO", "SQUAD")) selectedTeamMode else "SOLO"
     val status = remember(profile.matchesPlayed, profile.wins, profile.eliminations) {
         RankedCatalog.statusFor(profile)
     }
@@ -130,9 +134,9 @@ fun RankedScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Suba de patente vencendo partidas e eliminando oponentes",
+                            text = "50 jogadores em todas as partidas • Suba de patente vencendo!",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
+                            color = CyberCyan,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -255,6 +259,81 @@ fun RankedScreen(
                             RankStatChip("PARTIDAS", "${profile.matchesPlayed}", CyberCyan, Modifier.weight(1f))
                             RankStatChip("VITÓRIAS", "${profile.wins}", HudStartYellow, Modifier.weight(1f))
                             RankStatChip("ABATES", "${profile.eliminations}", Color(0xFFF87171), Modifier.weight(1f))
+                        }
+
+                        // SOLO / DUO / SQUAD selector — 50 players total in every mode
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "MODO DA RANQUEADA",
+                                    color = CyberCyan,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Surface(
+                                    color = Color(0x33FACC15),
+                                    shape = RoundedCornerShape(4.dp),
+                                    border = BorderStroke(0.8.dp, HudStartYellow.copy(alpha = 0.7f))
+                                ) {
+                                    Text(
+                                        text = "50 JOGADORES",
+                                        color = HudStartYellow,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    Triple("SOLO", "SOLO", "1"),
+                                    Triple("DUO", "DUO", "2"),
+                                    Triple("SQUAD", "SQUAD", "4")
+                                ).forEach { (id, label, count) ->
+                                    val selected = activeTeamMode == id
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (selected) HudStartYellow else Color(0xAA0F172A),
+                                        border = BorderStroke(
+                                            if (selected) 1.5.dp else 1.dp,
+                                            if (selected) HudStartYellow else CyberCyan.copy(alpha = 0.35f)
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .clickable { onSelectTeamMode(id) }
+                                            .testTag("ranked_mode_${id.lowercase()}")
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = if (selected) ObsidianDeep else Color.White,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                            Text(
+                                                text = "$count/EQUIPE • 50",
+                                                color = if (selected) ObsidianDeep.copy(alpha = 0.78f) else CyberCyan,
+                                                fontSize = 7.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         Text(

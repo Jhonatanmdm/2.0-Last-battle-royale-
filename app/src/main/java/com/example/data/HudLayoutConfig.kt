@@ -240,6 +240,9 @@ class HudPreferencesStore(context: Context) {
     )
     val vaultLoadout: StateFlow<VaultLoadout> = _vaultLoadout.asStateFlow()
 
+    private val _weaponSkins = MutableStateFlow(parseWeaponSkinsMap(prefs.getString(KEY_WEAPON_SKINS, null)))
+    val weaponSkins: StateFlow<Map<String, String>> = _weaponSkins.asStateFlow()
+
     fun saveHudLayout(config: HudLayoutConfig) {
         prefs.edit().putString(KEY_HUD_LAYOUT, config.toJsonString()).apply()
         _hudLayout.value = config
@@ -272,6 +275,36 @@ class HudPreferencesStore(context: Context) {
         _vaultLoadout.value = loadout
     }
 
+    fun setWeaponSkin(weaponId: String, skinId: String) {
+        if (weaponId.isBlank()) return
+        val cleanSkin = skinId.ifBlank { "skin_default" }
+        val next = _weaponSkins.value.toMutableMap()
+        if (cleanSkin == "skin_default") next.remove(weaponId) else next[weaponId] = cleanSkin
+        val json = JSONObject().apply {
+            next.forEach { (k, v) -> put(k, v) }
+        }.toString()
+        prefs.edit().putString(KEY_WEAPON_SKINS, json).apply()
+        _weaponSkins.value = next
+    }
+
+    fun weaponSkinsJson(map: Map<String, String> = _weaponSkins.value): String =
+        JSONObject().apply {
+            map.forEach { (k, v) -> put(k, v) }
+        }.toString()
+
+    private fun parseWeaponSkinsMap(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                obj.keys().forEach { key ->
+                    val value = obj.optString(key)
+                    if (key.isNotBlank() && value.isNotBlank()) put(key, value)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
     companion object {
         private const val PREFS_NAME = "lbr_hud_and_cosmetic_prefs"
         private const val KEY_HUD_LAYOUT = "hud_layout_v1"
@@ -279,5 +312,6 @@ class HudPreferencesStore(context: Context) {
         private const val KEY_CAR_SKIN = "selected_car_skin"
         private const val KEY_PET_SKIN = "selected_pet_skin"
         private const val KEY_VAULT_LOADOUT = "vault_loadout_v1"
+        private const val KEY_WEAPON_SKINS = "weapon_skins_map_v1"
     }
 }

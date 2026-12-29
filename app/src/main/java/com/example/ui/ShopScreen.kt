@@ -62,6 +62,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -386,14 +387,14 @@ fun ShopScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 10.dp)
-                            .padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 8.dp)
+                            .padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         // Left: Sub-tabs + Full-width Search + Smooth 2/3-col Product Grid
                         Column(
                             modifier = Modifier
-                                .weight(if (rm.isCompactWidth) 1.18f else 1.32f)
+                                .weight(if (rm.isCompactWidth) 1.24f else 1.38f)
                                 .fillMaxHeight()
                         ) {
                             ShopControlsBlock(
@@ -441,7 +442,7 @@ fun ShopScreen(
                         // Right: Enlarged Selected Product Showcase + Big Yellow COMPRAR Button
                         Column(
                             modifier = Modifier
-                                .weight(0.92f)
+                                .weight(if (rm.isCompactWidth) 0.90f else 0.88f)
                                 .fillMaxHeight(),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -537,6 +538,7 @@ private fun ShopTopHeader(
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.5f)),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .clickable(onClick = onBack)
                     .testTag("shop_back_button")
@@ -791,7 +793,7 @@ private fun ShopControlsBlock(
             if (searchQuery.isNotEmpty()) {
                 IconButton(
                     onClick = { onSearchChange("") },
-                    modifier = Modifier.size(36.dp).testTag("shop_search_clear")
+                    modifier = Modifier.testTag("shop_search_clear")
                 ) {
                     Icon(
                         Icons.Filled.Close,
@@ -838,13 +840,13 @@ private fun ShopPreviewCard(
                 .padding(if (compact) 8.dp else 10.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
         ) {
-            // Enlarged Product Artwork Showcase
+            // Enlarged Product Artwork Showcase — balanced height in portrait so cards stay visible above the fold
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
                         if (showBuyButton) Modifier.weight(1f)
-                        else Modifier.aspectRatio(16f / 10f)
+                        else Modifier.height(if (compact) 124.dp else 144.dp)
                     )
                     .clip(RoundedCornerShape(10.dp))
                     .background(
@@ -911,12 +913,13 @@ private fun ShopPreviewCard(
                             shape = CircleShape,
                             border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.55f)),
                             modifier = Modifier
-                                .size(26.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(30.dp)
                                 .clickable(onClick = onResetRotation)
                                 .testTag("shop_reset_rotation")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.RotateLeft, "Resetar rotação 3D", tint = ShopNeonCyan, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Filled.RotateLeft, "Resetar rotação 3D", tint = ShopNeonCyan, modifier = Modifier.size(15.dp))
                             }
                         }
                     }
@@ -1084,7 +1087,7 @@ private fun ShopStickyBuyFooter(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {

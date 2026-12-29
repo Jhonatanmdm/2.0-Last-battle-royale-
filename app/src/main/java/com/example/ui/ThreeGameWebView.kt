@@ -19,6 +19,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +43,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.data.RoomPlayer
@@ -112,7 +115,10 @@ class GameEngineController {
         zoneCenterZ: Double,
         zoneRadius: Double,
         sensitivity: Float,
-        glooSkinId: String = "gloo_default"
+        glooSkinId: String = "gloo_default",
+        teamMode: String = "SOLO",
+        targetPlayers: Int = 50,
+        weaponSkinsJson: String = "{}"
     ) {
         val cfg = JSONObject().apply {
             put("uid", uid)
@@ -121,6 +127,9 @@ class GameEngineController {
             put("weaponId", weaponId)
             put("weaponSkinId", skinId)
             put("glooSkinId", glooSkinId)
+            put("teamMode", teamMode)
+            put("targetPlayers", targetPlayers)
+            put("weaponSkins", runCatching { JSONObject(weaponSkinsJson) }.getOrElse { JSONObject() })
             put("planeAngleDeg", planeAngleDeg)
             put("zoneCenterX", zoneCenterX)
             put("zoneCenterZ", zoneCenterZ)
@@ -140,6 +149,9 @@ class GameEngineController {
     fun pickupLoot(lootId: String) = eval("window.LBR && window.LBR.pickupLoot(${JSONObject.quote(lootId)});")
     fun previewShopItem(json: String) = eval("window.LBR && window.LBR.previewShopItem(${JSONObject.quote(json)});")
     fun previewVaultItem(json: String) = eval("window.LBR && window.LBR.previewVaultItem(${JSONObject.quote(json)});")
+    fun previewShowcaseWeapon(weaponId: String, skinId: String) =
+        eval("window.LBR && window.LBR.previewShowcaseWeapon(${JSONObject.quote(weaponId)},${JSONObject.quote(skinId)});")
+    fun setWeaponSkins(json: String) = eval("window.LBR && window.LBR.setWeaponSkins(${JSONObject.quote(json)});")
     fun applyVaultLoadout(json: String) = eval("window.LBR && window.LBR.applyVaultLoadout(${JSONObject.quote(json)});")
     fun playEmote(emoteId: String) = eval("window.LBR && window.LBR.playEmote(${JSONObject.quote(emoteId)});")
     fun playMatchEmote(emoteId: String) = eval("window.LBR && window.LBR.playMatchEmote(${JSONObject.quote(emoteId)});")
@@ -448,7 +460,7 @@ fun ThreeGameWebView(
                             allowFileAccess = false
                             allowContentAccess = false
                             mediaPlaybackRequiresUserGesture = false
-                            cacheMode = WebSettings.LOAD_NO_CACHE
+                            cacheMode = WebSettings.LOAD_DEFAULT
                             useWideViewPort = true
                             loadWithOverviewMode = true
                         }
@@ -464,9 +476,13 @@ fun ThreeGameWebView(
                                     if (relPath.isNotEmpty() && !relPath.contains("..")) {
                                         return try {
                                             val stream = context.assets.open(relPath)
+                                            val isStaticBinary = relPath.endsWith(".glb") || relPath.endsWith(".gltf") ||
+                                                relPath.endsWith(".jpg") || relPath.endsWith(".jpeg") ||
+                                                relPath.endsWith(".png") || relPath.endsWith(".webp") ||
+                                                relPath.endsWith(".bin")
                                             val headers = mapOf(
                                                 "Access-Control-Allow-Origin" to "https://appassets.androidplatform.net",
-                                                "Cache-Control" to "no-store"
+                                                "Cache-Control" to if (isStaticBinary) "public, max-age=3600" else "no-store"
                                             )
                                             val isText = relPath.endsWith(".html") || relPath.endsWith(".js") || relPath.endsWith(".mjs") || relPath.endsWith(".css") || relPath.endsWith(".json") || relPath.endsWith(".svg")
                                             WebResourceResponse(
@@ -521,17 +537,21 @@ fun ThreeGameWebView(
                     }
                 }
             )
-            // Seamless game-art backdrop while the 3D scene warms up (prevents black screen flash!)
+            // Seamless lobby-art backdrop while the 3D scene warms up (prevents black screen flash or image jump!)
             AnimatedVisibility(
                 visible = !webReady,
                 exit = fadeOut(animationSpec = tween(durationMillis = 450))
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_entry_keyart),
-                    contentDescription = "Carregando cenário 3D",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                    val isPortrait = maxHeight > maxWidth
+                    Image(
+                        painter = painterResource(id = R.drawable.img_lobby_bg),
+                        contentDescription = "Carregando cenário 3D",
+                        contentScale = ContentScale.Crop,
+                        alignment = if (isPortrait) BiasAlignment(0.0f, 0.08f) else Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

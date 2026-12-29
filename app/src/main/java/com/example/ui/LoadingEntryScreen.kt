@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,8 +40,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -129,17 +132,23 @@ fun LoadingEntryScreen(
         onFinished()
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianDeep)
+            .clipToBounds()
             .testTag("loading_entry_screen")
     ) {
+        val isPortrait = maxHeight > maxWidth
+        // img_entry_keyart has empty blue gradient on the left third and the hero on the right (55%-90%)
+        val artAlignment = if (isPortrait) BiasAlignment(0.46f, -0.05f) else Alignment.CenterEnd
+
         // Full-bleed Battle Royale key art matching the game's island, plane, crates & explosive barrels
         Image(
             painter = painterResource(id = R.drawable.img_entry_keyart),
             contentDescription = "Arte oficial Last Stand Battle Royale na Ilha Solaris",
             contentScale = ContentScale.Crop,
+            alignment = artAlignment,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -148,7 +157,21 @@ fun LoadingEntryScreen(
                 }
         )
 
-        // Atmospheric top & bottom vignette so logo and progress bar stay razor-sharp
+        // Subtle horizontal + vertical vignette so logo, left blank edge and progress bar blend cinematically
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0x99040A18),
+                            0.32f to Color(0x33040A18),
+                            0.55f to Color.Transparent,
+                            1.0f to Color(0x44040A18)
+                        )
+                    )
+                )
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()

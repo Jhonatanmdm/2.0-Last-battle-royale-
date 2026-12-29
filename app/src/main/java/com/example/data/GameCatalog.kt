@@ -12,24 +12,24 @@ enum class GameModeOption(
     SOLO(
         id = "SOLO",
         label = "BATTLE ROYALE SOLO",
-        shortDesc = "Todos contra todos • Online",
-        maxPlayers = 8,
+        shortDesc = "50 jogadores • Todos contra todos",
+        maxPlayers = 50,
         teamSize = 1,
         mapName = "Ilha Solaris"
     ),
     DUO(
         id = "DUO",
         label = "DUPLA TÁTICA",
-        shortDesc = "2 jogadores por equipe • Online",
-        maxPlayers = 8,
+        shortDesc = "50 jogadores • Equipes de 2",
+        maxPlayers = 50,
         teamSize = 2,
         mapName = "Ilha Solaris"
     ),
     SQUAD(
         id = "SQUAD",
         label = "ESQUADRÃO 4X4",
-        shortDesc = "Equipes táticas • Online",
-        maxPlayers = 8,
+        shortDesc = "50 jogadores • Equipes de 4",
+        maxPlayers = 50,
         teamSize = 4,
         mapName = "Ilha Solaris"
     ),

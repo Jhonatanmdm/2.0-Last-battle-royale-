@@ -170,17 +170,22 @@ function loadWeaponGlbTemplate(weaponId) {
                   m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
                 }
                 if ("envMapIntensity" in m) {
-                  m.envMapIntensity = m.map ? 1.25 : 1.35;
+                  m.envMapIntensity = m.map ? 1.48 : 1.55;
                 }
-                // Upgrade flat chalky low-poly weapon PBR (metallic=0, roughness=1) into crisp gunmetal / tactical polymer
+                // Upgrade flat chalky low-poly weapon PBR (metallic=0, roughness=1) into crisp gunmetal / glossy tactical polymer
                 if (!m.map && typeof m.metalness === "number" && typeof m.roughness === "number") {
-                  if (m.metalness < 0.08 && m.roughness > 0.85) {
-                    const isColored = m.color && (m.color.getHSL(hslTmp), hslTmp.s > 0.18);
-                    m.metalness = isColored ? 0.22 : 0.42;
-                    m.roughness = isColored ? 0.44 : 0.36;
+                  if (m.metalness < 0.14 && m.roughness > 0.78) {
+                    const isColored = m.color && (m.color.getHSL(hslTmp), hslTmp.s > 0.16);
+                    m.metalness = isColored ? 0.30 : 0.56;
+                    m.roughness = isColored ? 0.36 : 0.28;
+                  } else if (m.metalness >= 0.4) {
+                    m.roughness = Math.min(m.roughness, 0.34);
                   }
                 } else if (m.map && typeof m.roughness === "number") {
-                  m.roughness = Math.min(m.roughness, 0.72);
+                  m.roughness = Math.min(m.roughness, 0.60);
+                  if (typeof m.metalness === "number") {
+                    m.metalness = Math.max(m.metalness, 0.18);
+                  }
                 }
                 m.needsUpdate = true;
               });

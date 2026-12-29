@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,8 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -276,22 +279,43 @@ fun AuthScreen(
         )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianDeep)
+            .clipToBounds()
     ) {
+        val isPortrait = maxHeight > maxWidth
+        val artAlignment = if (isPortrait) BiasAlignment(0.46f, -0.05f) else Alignment.CenterEnd
+
         // Full-bleed Battle Royale key art with gentle breathing motion (unobstructed!)
         Image(
             painter = painterResource(id = R.drawable.img_entry_keyart),
             contentDescription = "Cenário oficial Last Stand Battle Royale",
             contentScale = ContentScale.Crop,
+            alignment = artAlignment,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     scaleX = heroScale
                     scaleY = heroScale
                 }
+        )
+
+        // Subtle left-edge Navy vignette blends the sky cleanly on wide displays
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0x99040A18),
+                            0.32f to Color(0x33040A18),
+                            0.55f to Color.Transparent,
+                            1.0f to Color(0x44040A18)
+                        )
+                    )
+                )
         )
 
         // Clean top & bottom cinematic gradient scrim leaving the heroes vivid across the center

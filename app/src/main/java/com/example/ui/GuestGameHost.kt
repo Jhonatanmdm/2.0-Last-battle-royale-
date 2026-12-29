@@ -84,9 +84,11 @@ fun GuestGameHostScreen(
     val selectedCarSkinId by hudPrefs.selectedCarSkinId.collectAsStateWithLifecycle()
     val selectedPetId by hudPrefs.selectedPetId.collectAsStateWithLifecycle()
     val vaultLoadout by hudPrefs.vaultLoadout.collectAsStateWithLifecycle()
+    val weaponSkins by hudPrefs.weaponSkins.collectAsStateWithLifecycle()
 
     var screen by remember { mutableStateOf(AppScreen.LOBBY) }
     var selectedMode by remember { mutableStateOf(GameModeOption.TRAINING) }
+    var rankedTeamMode by remember { mutableStateOf("SOLO") }
     var muted by remember { mutableStateOf(false) }
     var hud by remember { mutableStateOf(HudState()) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -104,23 +106,30 @@ fun GuestGameHostScreen(
         )
     }
 
-    fun startLocalMatch() {
-        val weapon = GameCatalog.weaponById(profile.selectedWeaponId)
-        hud = HudState(magSize = weapon.magSize, ammo = weapon.magSize, phase = "PLANE")
+    fun startLocalMatch(overrideTeamMode: String? = null) {
+        val resolvedTeamMode = overrideTeamMode ?: when (selectedMode) {
+            GameModeOption.DUO -> "DUO"
+            GameModeOption.SQUAD -> "SQUAD"
+            else -> "SOLO"
+        }
+        hud = HudState(magSize = 0, ammo = 0, phase = "PLANE", aliveTargets = 50)
         showOnlinePrompt = false
         screen = AppScreen.MATCH_3D
         engineController.enterMatch(
             uid = "guest_local",
             training = true,
             charId = profile.selectedCharacterId,
-            weaponId = profile.selectedWeaponId,
+            weaponId = "melee_fists",
             skinId = profile.selectedWeaponSkinId,
             planeAngleDeg = 28.0,
             zoneCenterX = 0.0,
             zoneCenterZ = 0.0,
             zoneRadius = 245.0,
             sensitivity = profile.sensitivity.toFloat(),
-            glooSkinId = selectedGlooSkinId
+            glooSkinId = selectedGlooSkinId,
+            teamMode = resolvedTeamMode,
+            targetPlayers = 50,
+            weaponSkinsJson = hudPrefs.weaponSkinsJson(weaponSkins)
         )
     }
 
@@ -138,6 +147,10 @@ fun GuestGameHostScreen(
 
     LaunchedEffect(vaultLoadout) {
         engineController.applyVaultLoadout(VaultCatalog.buildFashionStyleJson(vaultLoadout).toString())
+    }
+
+    LaunchedEffect(weaponSkins) {
+        engineController.setWeaponSkins(hudPrefs.weaponSkinsJson(weaponSkins))
     }
 
     LaunchedEffect(
@@ -319,14 +332,20 @@ fun GuestGameHostScreen(
                 onGoShop = { screen = AppScreen.SHOP },
                 onClose = { screen = AppScreen.LOBBY }
             )
-            AppScreen.ARSENAL -> ArsenalPanel(
+            AppScreen.ARSENAL -> WeaponsScreen(
                 profile = profile,
-                onEquipWeapon = {
+                weaponSkins = weaponSkins,
+                onPreviewWeapon = { wId, sId -> engineController.previewShowcaseWeapon(wId, sId) },
+                onEquipWeaponSkin = { wId, sId ->
                     engineController.playUiClick()
-                    localStore.equipWeapon(it)
-                    toast = "Arma equipada: ${GameCatalog.weaponById(it).name}"
+                    hudPrefs.setWeaponSkin(wId, sId)
+                    engineController.setWeaponSkins(hudPrefs.weaponSkinsJson())
+                    val wName = GameCatalog.weaponById(wId).name
+                    toast = "Skin equipada na $wName!"
                 },
-                onClose = { screen = AppScreen.LOBBY }
+                onResetRotation = { engineController.resetPreviewRotation() },
+                onGoShop = { screen = AppScreen.SHOP },
+                onBack = { screen = AppScreen.LOBBY }
             )
             AppScreen.INVENTORY -> VaultScreen(
                 profile = profile,
@@ -439,9 +458,15 @@ fun GuestGameHostScreen(
             )
             AppScreen.RANKED -> RankedScreen(
                 profile = profile,
+                selectedTeamMode = rankedTeamMode,
+                onSelectTeamMode = { mode ->
+                    engineController.playUiClick()
+                    rankedTeamMode = mode
+                    selectedMode = GameModeOption.fromId(mode)
+                },
                 onPlayRanked = {
                     engineController.playUiClick()
-                    startLocalMatch()
+                    startLocalMatch(rankedTeamMode)
                 },
                 onBack = { screen = AppScreen.LOBBY }
             )

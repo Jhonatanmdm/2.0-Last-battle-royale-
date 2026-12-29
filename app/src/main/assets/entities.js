@@ -138,7 +138,7 @@ function enhanceModelQuality(root, { metalness = null, roughness = null, maxRoug
         const tex = m[slot];
         if (!tex) return;
         try {
-          tex.anisotropy = 4;
+          if (!globalSoftwareGl) tex.anisotropy = 4;
           tex.generateMipmaps = true;
           tex.minFilter = THREE.LinearMipmapLinearFilter;
           tex.magFilter = THREE.LinearFilter;
@@ -764,6 +764,15 @@ function loadAnimatedGlbAsset(path, opts = {}) {
               TEXTURE_SLOTS.forEach((slot) => {
                 if (mat[slot]) clampTextureInPlace(mat[slot], maxTexDim, seenImages);
               });
+              // Fix Sketchfab GLBs that export dark dead-metal materials without an environment map
+              if (mat.map && "colorSpace" in mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+              if (mat.emissiveMap && "colorSpace" in mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+              if (typeof mat.metalness === "number" && mat.metalness > 0.65 && typeof mat.roughness === "number" && mat.roughness > 0.72) {
+                mat.metalness = 0.25;
+                mat.roughness = 0.56;
+              }
+              if (typeof mat.roughness === "number" && mat.roughness > 0.88) mat.roughness = 0.72;
+              if ("envMapIntensity" in mat) mat.envMapIntensity = 1.15;
               mat.side = THREE.DoubleSide;
               mat.needsUpdate = true;
             });
@@ -854,37 +863,42 @@ const REAL_ACTION_GLB_FILES = {
 };
 
 const CANONICAL_BONE_ORDER = [
-  "hips", "spine", "spine1", "neck", "head",
+  "hips", "spine", "spine1", "spine2", "neck", "head",
   "clavL", "upperArmL", "lowerArmL", "handL",
   "clavR", "upperArmR", "lowerArmR", "handR",
-  "thighL", "calfL", "footL",
-  "thighR", "calfR", "footR",
+  "thighL", "calfL", "footL", "toeL",
+  "thighR", "calfR", "footR", "toeR",
 ];
 
-// Matches all 3 real skeleton conventions in the repo:
+// Matches all 4 real skeleton conventions in the repo:
 // 1) Mixamo (futuristic_soldier_lowpoly.glb)
 // 2) Free Fire (aura/boss_energy/funk_canival/phanter_move GLBs)
 // 3) Fortnite (splatterella / safety_first_steve GLBs)
+// 4) UE Mannequin (Acts_like_a_chicken / Aims_a_rifle / Shoots_a_rifle / Runs / Sprints / Stands / Claps / Laughs / Death)
+// Plus auto-rigged static GLBs (defiers_anthem / bonebruiser / chisel_dream / chisel_dream_beta)
 const CANONICAL_BONE_REGEXES = {
-  hips: /^(mixamorig:?Hips|bone_Hips|pelvis)/i,
-  spine: /^(mixamorig:?Spine_\d+|mixamorig:?Spine$|bone_Spine_\d+|spine_01)/i,
-  spine1: /^(mixamorig:?Spine1|bone_Spine1|spine_03|spine_02)/i,
-  neck: /^(mixamorig:?Neck|bone_Neck|neck_01)/i,
-  head: /^(mixamorig:?Head_\d+|mixamorig:?Head$|bone_Head_\d+|bone_Head$|head_\d+|head$)/i,
-  clavL: /^(mixamorig:?LeftShoulder|bone_LeftClav|clavicle_l)/i,
-  upperArmL: /^(mixamorig:?LeftArm|bone_LeftArm|upperarm_l)/i,
-  lowerArmL: /^(mixamorig:?LeftForeArm|bone_LeftForeArm|lowerarm_l)/i,
-  handL: /^(mixamorig:?LeftHand_\d+|mixamorig:?LeftHand$|bone_LeftHand_\d+|bone_LeftHand$|hand_l_\d+|hand_l$)/i,
-  clavR: /^(mixamorig:?RightShoulder|bone_RightClav|clavicle_r)/i,
-  upperArmR: /^(mixamorig:?RightArm|bone_RightArm|upperarm_r)/i,
-  lowerArmR: /^(mixamorig:?RightForeArm|bone_RightForeArm|lowerarm_r)/i,
-  handR: /^(mixamorig:?RightHand_\d+|mixamorig:?RightHand$|bone_RightHand_\d+|bone_RightHand$|hand_r_\d+|hand_r$)/i,
-  thighL: /^(mixamorig:?LeftUpLeg|bone_LeftLegUpper|thigh_l)/i,
-  calfL: /^(mixamorig:?LeftLeg_\d+|mixamorig:?LeftLeg$|bone_LeftLeg_\d+|bone_LeftLeg$|calf_l)/i,
-  footL: /^(mixamorig:?LeftFoot|bone_LeftAnkle|foot_l)/i,
-  thighR: /^(mixamorig:?RightUpLeg|bone_RightLegUpper|thigh_r)/i,
-  calfR: /^(mixamorig:?RightLeg_\d+|mixamorig:?RightLeg$|bone_RightLeg_\d+|bone_RightLeg$|calf_r)/i,
-  footR: /^(mixamorig:?RightFoot|bone_RightAnkle|foot_r)/i,
+  hips: /^(mixamorig:?Hips|bone_Hips|pelvis)(_\d+)?$/i,
+  spine: /^(mixamorig:?Spine|bone_Spine|spine_01)(_\d+)?$/i,
+  spine1: /^(mixamorig:?Spine1|bone_Spine1|spine_02)(_\d+)?$/i,
+  spine2: /^(mixamorig:?Spine2|spine_03|spine_04|spine_05)(_\d+)?$/i,
+  neck: /^(mixamorig:?Neck|bone_Neck|neck_01)(_\d+)?$/i,
+  head: /^(mixamorig:?Head|bone_Head|head)(_\d+)?$/i,
+  clavL: /^(mixamorig:?LeftShoulder|bone_LeftClav|clavicle_l)(_\d+)?$/i,
+  upperArmL: /^(mixamorig:?LeftArm|bone_LeftArm|upperarm_l)(_\d+)?$/i,
+  lowerArmL: /^(mixamorig:?LeftForeArm|bone_LeftForeArm|lowerarm_l)(_\d+)?$/i,
+  handL: /^(mixamorig:?LeftHand|bone_LeftHand|hand_l)(_\d+)?$/i,
+  clavR: /^(mixamorig:?RightShoulder|bone_RightClav|clavicle_r)(_\d+)?$/i,
+  upperArmR: /^(mixamorig:?RightArm|bone_RightArm|upperarm_r)(_\d+)?$/i,
+  lowerArmR: /^(mixamorig:?RightForeArm|bone_RightForeArm|lowerarm_r)(_\d+)?$/i,
+  handR: /^(mixamorig:?RightHand|bone_RightHand|hand_r)(_\d+)?$/i,
+  thighL: /^(mixamorig:?LeftUpLeg|bone_LeftLegUpper|thigh_l)(_\d+)?$/i,
+  calfL: /^(mixamorig:?LeftLeg|bone_LeftLeg|calf_l)(_\d+)?$/i,
+  footL: /^(mixamorig:?LeftFoot|bone_LeftAnkle|foot_l)(_\d+)?$/i,
+  toeL: /^(mixamorig:?LeftToeBase|bone_LeftToe|ball_l)(_\d+)?$/i,
+  thighR: /^(mixamorig:?RightUpLeg|bone_RightLegUpper|thigh_r)(_\d+)?$/i,
+  calfR: /^(mixamorig:?RightLeg|bone_RightLeg|calf_r)(_\d+)?$/i,
+  footR: /^(mixamorig:?RightFoot|bone_RightAnkle|foot_r)(_\d+)?$/i,
+  toeR: /^(mixamorig:?RightToeBase|bone_RightToe|ball_r)(_\d+)?$/i,
 };
 
 function findCanonicalBones(root) {
@@ -892,7 +906,7 @@ function findCanonicalBones(root) {
   root.traverse((n) => {
     const nm = n.name || "";
     if (!nm) return;
-    if (/end|dummy|twist|deform|finger|index|middle|pinky|ring|thumb|weapon|backpack|attach|helper|col|volume|top_end/i.test(nm)) return;
+    if (/\.001|end|leaf|dummy|twist|deform|finger|index|middle|pinky|ring|thumb|weapon|backpack|attach|helper|col|volume|top_end|dyn_|ik_|corrective/i.test(nm)) return;
     for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
       const key = CANONICAL_BONE_ORDER[i];
       if (!found[key] && CANONICAL_BONE_REGEXES[key].test(nm)) {
@@ -904,12 +918,21 @@ function findCanonicalBones(root) {
   return found;
 }
 
+const _Y_AXIS = new THREE.Vector3(0, 1, 0);
+const _X_AXIS = new THREE.Vector3(1, 0, 0);
+const _Z_AXIS = new THREE.Vector3(0, 0, 1);
 const _retargetRootQInv = new THREE.Quaternion();
 const _retargetLiveQ = new THREE.Quaternion();
 const _retargetParentQ = new THREE.Quaternion();
 const _retargetDesiredQ = new THREE.Quaternion();
+const _retargetDeltaQ = new THREE.Quaternion();
 const _retargetHipPos = new THREE.Vector3();
+const _retargetHipDelta = new THREE.Vector3();
+const _retargetVecA = new THREE.Vector3();
+const _retargetVecB = new THREE.Vector3();
 const _retargetEuler = new THREE.Euler(0, 0, 0, "XYZ");
+const _retargetEulerQ = new THREE.Quaternion();
+const _IDENTITY_Q = new THREE.Quaternion();
 
 function captureCharSpaceBoneRest(bone, charRoot) {
   if (!bone) return null;
@@ -931,14 +954,343 @@ function captureCharSpaceBoneRest(bone, charRoot) {
   };
 }
 
-function captureCanonicalRigRest(skelRoot, charRoot) {
+function computeRigAlignment(bones) {
+  let yawAlign = 0;
+  const pL = bones.thighL ? bones.thighL.restCharPos : (bones.upperArmL ? bones.upperArmL.restCharPos : null);
+  const pR = bones.thighR ? bones.thighR.restCharPos : (bones.upperArmR ? bones.upperArmR.restCharPos : null);
+  if (pL && pR) {
+    const dx = pL.x - pR.x;
+    const dz = pL.z - pR.z;
+    if (dx * dx + dz * dz > 1e-6) {
+      yawAlign = Math.atan2(dz, dx);
+    }
+  }
+  const alignQ = new THREE.Quaternion().setFromAxisAngle(_Y_AXIS, yawAlign);
+  const alignQInv = alignQ.clone().invert();
+  let minY = 0;
+  ["footL", "footR", "toeL", "toeR"].forEach((fk) => {
+    if (bones[fk] && bones[fk].restCharPos.y < minY) minY = bones[fk].restCharPos.y;
+  });
+  const rawHipY = bones.hips ? (bones.hips.restCharPos.y - minY) : 0.92;
+  const hipHeight = THREE.MathUtils.clamp(Number.isFinite(rawHipY) && rawHipY > 0.2 ? rawHipY : 0.92, 0.35, 1.45);
+  return { yawAlign, alignQ, alignQInv, hipHeight };
+}
+
+function captureCanonicalRigData(skelRoot, charRoot, isAutoRigged = false) {
   const raw = findCanonicalBones(skelRoot);
-  const out = {};
+  const bones = {};
+  const presentKeys = [];
   for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
     const k = CANONICAL_BONE_ORDER[i];
-    if (raw[k]) out[k] = captureCharSpaceBoneRest(raw[k], charRoot);
+    if (raw[k]) {
+      bones[k] = captureCharSpaceBoneRest(raw[k], charRoot);
+      presentKeys.push(k);
+    }
   }
-  return out;
+  const align = computeRigAlignment(bones);
+  return {
+    bones,
+    presentKeys,
+    boneCount: presentKeys.length,
+    hipHeight: align.hipHeight,
+    yawAlign: align.yawAlign,
+    alignQ: align.alignQ,
+    alignQInv: align.alignQInv,
+    isAutoRigged,
+  };
+}
+
+function captureCanonicalRigRest(skelRoot, charRoot) {
+  return captureCanonicalRigData(skelRoot, charRoot, false).bones;
+}
+
+function createBonePoseMap() {
+  const m = {};
+  for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
+    m[CANONICAL_BONE_ORDER[i]] = new THREE.Quaternion();
+  }
+  return m;
+}
+
+function resetBonePoseMap(map) {
+  for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
+    map[CANONICAL_BONE_ORDER[i]].identity();
+  }
+}
+
+// Smooth anatomical bone-weight auto-rigging for unrigged static Free Fire GLB bundles
+// (defiers_anthem, bonebruiser, chisel_dream, chisel_dream_beta).
+// Preserves 100% of original geometry, normals, UVs, textures, and materials while converting
+// static meshes into real THREE.SkinnedMesh bound to a 20-bone THREE.Skeleton!
+const AUTO_RIG_PROFILES = {
+  defiers_anthem: {
+    hipY: 0.45, waistY: 0.56, spine1Y: 0.65, spine2Y: 0.73, shoulderY: 0.795, neckY: 0.84, headY: 0.885,
+    hipX: 0.052, kneeX: 0.056, ankleX: 0.058, kneeY: 0.255, ankleY: 0.055,
+    clavX: 0.04, shoulderX: 0.112, elbowX: 0.132, handX: 0.145, elbowY: 0.635, handY: 0.485,
+    armStartX: 0.106, armFullX: 0.138, armMinY: 0.44, armMaxY: 0.83,
+  },
+  bonebruiser: {
+    hipY: 0.47, waistY: 0.56, spine1Y: 0.64, spine2Y: 0.71, shoulderY: 0.765, neckY: 0.815, headY: 0.865,
+    hipX: 0.072, kneeX: 0.088, ankleX: 0.098, kneeY: 0.26, ankleY: 0.058,
+    clavX: 0.055, shoulderX: 0.15, elbowX: 0.215, handX: 0.275, elbowY: 0.625, handY: 0.485,
+    armStartX: 0.145, armFullX: 0.195, armMinY: 0.42, armMaxY: 0.81,
+  },
+  chisel_dream: {
+    hipY: 0.47, waistY: 0.56, spine1Y: 0.645, spine2Y: 0.72, shoulderY: 0.78, neckY: 0.83, headY: 0.88,
+    hipX: 0.068, kneeX: 0.078, ankleX: 0.082, kneeY: 0.255, ankleY: 0.055,
+    clavX: 0.05, shoulderX: 0.142, elbowX: 0.228, handX: 0.305, elbowY: 0.65, handY: 0.515,
+    armStartX: 0.138, armFullX: 0.188, armMinY: 0.45, armMaxY: 0.82,
+  },
+  chisel_dream_beta: {
+    hipY: 0.47, waistY: 0.56, spine1Y: 0.645, spine2Y: 0.72, shoulderY: 0.78, neckY: 0.83, headY: 0.88,
+    hipX: 0.062, kneeX: 0.068, ankleX: 0.072, kneeY: 0.255, ankleY: 0.055,
+    clavX: 0.048, shoulderX: 0.135, elbowX: 0.205, handX: 0.265, elbowY: 0.635, handY: 0.49,
+    armStartX: 0.132, armFullX: 0.182, armMinY: 0.43, armMaxY: 0.82,
+  },
+};
+
+function _smooth01(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function autoRigStaticHumanoid(holder, charId) {
+  if (!holder) return null;
+  let alreadySkinned = false;
+  const staticMeshes = [];
+  holder.updateMatrixWorld(true);
+  holder.traverse((obj) => {
+    if (obj.isSkinnedMesh) alreadySkinned = true;
+    else if (obj.isMesh && obj.geometry && obj.geometry.attributes.position) {
+      staticMeshes.push(obj);
+    }
+  });
+  if (alreadySkinned || staticMeshes.length === 0) return null;
+
+  const box = new THREE.Box3().setFromObject(holder);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const h = Number.isFinite(size.y) && size.y > 0.4 ? size.y : 1.76;
+  const minY = Number.isFinite(box.min.y) ? box.min.y : 0;
+  const cx = Number.isFinite(center.x) ? center.x : 0;
+  const cz = Number.isFinite(center.z) ? center.z : 0;
+  const p = AUTO_RIG_PROFILES[charId] || AUTO_RIG_PROFILES.defiers_anthem;
+
+  const makeBone = (name, parent, wx, wy, wz, pwx, pwy, pwz) => {
+    const b = new THREE.Bone();
+    b.name = name;
+    b.position.set(wx - pwx, wy - pwy, wz - pwz);
+    parent.add(b);
+    return b;
+  };
+
+  const hipY = minY + h * p.hipY;
+  const waistY = minY + h * p.waistY;
+  const spine1Y = minY + h * p.spine1Y;
+  const spine2Y = minY + h * p.spine2Y;
+  const shY = minY + h * p.shoulderY;
+  const neckY = minY + h * p.neckY;
+  const headY = minY + h * p.headY;
+  const kneeY = minY + h * p.kneeY;
+  const ankleY = minY + h * p.ankleY;
+  const elbowY = minY + h * p.elbowY;
+  const handY = minY + h * p.handY;
+
+  const hips = makeBone("pelvis", holder, cx, hipY, cz, 0, 0, 0);
+  const spine = makeBone("spine_01", hips, cx, waistY, cz, cx, hipY, cz);
+  const spine1 = makeBone("spine_02", spine, cx, spine1Y, cz, cx, waistY, cz);
+  const spine2 = makeBone("spine_03", spine1, cx, spine2Y, cz, cx, spine1Y, cz);
+  const neck = makeBone("neck_01", spine2, cx, neckY, cz, cx, spine2Y, cz);
+  const head = makeBone("head", neck, cx, headY, cz, cx, neckY, cz);
+
+  // Left = +X, Right = -X in right-handed +Z-forward space (matches all real GLBs in repo!)
+  const clavL = makeBone("clavicle_l", spine2, cx + h * p.clavX, shY, cz, cx, spine2Y, cz);
+  const upperArmL = makeBone("upperarm_l", clavL, cx + h * p.shoulderX, shY, cz, cx + h * p.clavX, shY, cz);
+  const lowerArmL = makeBone("lowerarm_l", upperArmL, cx + h * p.elbowX, elbowY, cz, cx + h * p.shoulderX, shY, cz);
+  const handL = makeBone("hand_l", lowerArmL, cx + h * p.handX, handY, cz, cx + h * p.elbowX, elbowY, cz);
+
+  const clavR = makeBone("clavicle_r", spine2, cx - h * p.clavX, shY, cz, cx, spine2Y, cz);
+  const upperArmR = makeBone("upperarm_r", clavR, cx - h * p.shoulderX, shY, cz, cx - h * p.clavX, shY, cz);
+  const lowerArmR = makeBone("lowerarm_r", upperArmR, cx - h * p.elbowX, elbowY, cz, cx - h * p.shoulderX, shY, cz);
+  const handR = makeBone("hand_r", lowerArmR, cx - h * p.handX, handY, cz, cx - h * p.elbowX, elbowY, cz);
+
+  const thighL = makeBone("thigh_l", hips, cx + h * p.hipX, hipY, cz, cx, hipY, cz);
+  const calfL = makeBone("calf_l", thighL, cx + h * p.kneeX, kneeY, cz, cx + h * p.hipX, hipY, cz);
+  const footL = makeBone("foot_l", calfL, cx + h * p.ankleX, ankleY, cz, cx + h * p.kneeX, kneeY, cz);
+
+  const thighR = makeBone("thigh_r", hips, cx - h * p.hipX, hipY, cz, cx, hipY, cz);
+  const calfR = makeBone("calf_r", thighR, cx - h * p.kneeX, kneeY, cz, cx - h * p.hipX, hipY, cz);
+  const footR = makeBone("foot_r", calfR, cx - h * p.ankleX, ankleY, cz, cx - h * p.kneeX, kneeY, cz);
+
+  const bones = [
+    hips, spine, spine1, spine2, neck, head,
+    clavL, upperArmL, lowerArmL, handL,
+    clavR, upperArmR, lowerArmR, handR,
+    thighL, calfL, footL,
+    thighR, calfR, footR,
+  ];
+  // Bone index table
+  const IDX = {
+    hips: 0, spine: 1, spine1: 2, spine2: 3, neck: 4, head: 5,
+    clavL: 6, upperArmL: 7, lowerArmL: 8, handL: 9,
+    clavR: 10, upperArmR: 11, lowerArmR: 12, handR: 13,
+    thighL: 14, calfL: 15, footL: 16,
+    thighR: 17, calfR: 18, footR: 19,
+  };
+
+  holder.updateMatrixWorld(true);
+  const holderInv = holder.matrixWorld.clone().invert();
+  const skeleton = new THREE.Skeleton(bones);
+  const meshToHolder = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+
+  // Compute vertex-space skin weights & replace each static mesh with a real SkinnedMesh
+  for (let mIdx = 0; mIdx < staticMeshes.length; mIdx++) {
+    const srcMesh = staticMeshes[mIdx];
+    const parent = srcMesh.parent;
+    if (!parent) continue;
+    const geo = srcMesh.geometry.clone();
+    const posAttr = geo.attributes.position;
+    const vCount = posAttr.count;
+    const skinIndices = new Uint16Array(vCount * 4);
+    const skinWeights = new Float32Array(vCount * 4);
+
+    meshToHolder.multiplyMatrices(holderInv, srcMesh.matrixWorld);
+
+    for (let i = 0; i < vCount; i++) {
+      v.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)).applyMatrix4(meshToHolder);
+      const ny = (v.y - minY) / h;
+      const nx = (v.x - cx) / h;
+      const ax = Math.abs(nx);
+
+      let i0 = 0, i1 = 0, i2 = 0, i3 = 0;
+      let w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+
+      const assign2 = (a, wa, b, wb) => {
+        i0 = a; w0 = wa; i1 = b; w1 = wb;
+      };
+      const assign4 = (a, wa, b, wb, c, wc, d, wd) => {
+        i0 = a; w0 = wa; i1 = b; w1 = wb; i2 = c; w2 = wc; i3 = d; w3 = wd;
+      };
+
+      if (ny >= p.neckY) {
+        // Head & Neck
+        const tH = _smooth01(p.neckY, p.headY - 0.015, ny);
+        assign2(IDX.neck, 1 - tH, IDX.head, tH);
+      } else if (ny < p.hipY + 0.025) {
+        // Lower body (strict L/R leg separation across x = cx!)
+        const isL = nx >= 0;
+        const th = isL ? IDX.thighL : IDX.thighR;
+        const cf = isL ? IDX.calfL : IDX.calfR;
+        const ft = isL ? IDX.footL : IDX.footR;
+        if (ny < p.ankleY + 0.03) {
+          const tF = _smooth01(p.ankleY + 0.03, p.ankleY - 0.015, ny);
+          assign2(cf, 1 - tF, ft, tF);
+        } else if (ny < p.kneeY + 0.055) {
+          const tK = _smooth01(p.kneeY - 0.05, p.kneeY + 0.055, ny);
+          assign2(cf, 1 - tK, th, tK);
+        } else {
+          const tHip = _smooth01(p.hipY - 0.045, p.hipY + 0.035, ny);
+          assign2(th, 1 - tHip, IDX.hips, tHip);
+        }
+      } else {
+        // Upper body: smooth blend between torso spine chain and left/right arm chains
+        let spA = IDX.hips, spB = IDX.spine, tS = 0;
+        if (ny < p.waistY) {
+          tS = _smooth01(p.hipY + 0.01, p.waistY, ny);
+          spA = IDX.hips; spB = IDX.spine;
+        } else if (ny < p.spine1Y) {
+          tS = _smooth01(p.waistY, p.spine1Y, ny);
+          spA = IDX.spine; spB = IDX.spine1;
+        } else if (ny < p.spine2Y) {
+          tS = _smooth01(p.spine1Y, p.spine2Y, ny);
+          spA = IDX.spine1; spB = IDX.spine2;
+        } else {
+          tS = _smooth01(p.spine2Y, p.neckY, ny);
+          spA = IDX.spine2; spB = IDX.neck;
+        }
+        const inArmBand = ny >= p.armMinY && ny <= p.armMaxY;
+        const armMask = inArmBand
+          ? _smooth01(p.armStartX, p.armFullX, ax) * (1 - _smooth01(p.armMaxY - 0.025, p.armMaxY + 0.01, ny))
+          : 0;
+
+        if (armMask > 0.005) {
+          const isL = nx >= 0;
+          const cl = isL ? IDX.clavL : IDX.clavR;
+          const ua = isL ? IDX.upperArmL : IDX.upperArmR;
+          const la = isL ? IDX.lowerArmL : IDX.lowerArmR;
+          const ha = isL ? IDX.handL : IDX.handR;
+          // Project along arm segment (shoulder -> elbow -> hand)
+          const shX = p.shoulderX, shY = p.shoulderY;
+          const elX = p.elbowX, elY = p.elbowY;
+          const haX = p.handX, haY = p.handY;
+          const dShEl = Math.hypot(elX - shX, elY - shY);
+          const dElHa = Math.hypot(haX - elX, haY - elY);
+          const dFromSh = Math.hypot(ax - shX, ny - shY);
+          let armBoneA = ua, armBoneB = la, tA = 0;
+          if (ny > p.shoulderY - 0.015 && ax < p.shoulderX + 0.035) {
+            const tC = _smooth01(p.clavX + 0.01, p.shoulderX + 0.025, ax);
+            armBoneA = cl; armBoneB = ua; tA = tC;
+          } else if (dFromSh < dShEl + 0.02) {
+            tA = _smooth01(dShEl - 0.045, dShEl + 0.035, dFromSh);
+            armBoneA = ua; armBoneB = la;
+          } else {
+            const dFromEl = Math.hypot(ax - elX, ny - elY);
+            tA = _smooth01(dElHa - 0.055, dElHa - 0.005, dFromEl);
+            armBoneA = la; armBoneB = ha;
+          }
+          assign4(
+            spA, (1 - armMask) * (1 - tS),
+            spB, (1 - armMask) * tS,
+            armBoneA, armMask * (1 - tA),
+            armBoneB, armMask * tA
+          );
+        } else {
+          assign2(spA, 1 - tS, spB, tS);
+        }
+      }
+
+      const sum = w0 + w1 + w2 + w3;
+      const invSum = sum > 1e-6 ? 1 / sum : 0;
+      const o = i * 4;
+      skinIndices[o] = i0;
+      skinIndices[o + 1] = i1;
+      skinIndices[o + 2] = i2;
+      skinIndices[o + 3] = i3;
+      if (invSum > 0) {
+        skinWeights[o] = w0 * invSum;
+        skinWeights[o + 1] = w1 * invSum;
+        skinWeights[o + 2] = w2 * invSum;
+        skinWeights[o + 3] = w3 * invSum;
+      } else {
+        skinIndices[o] = IDX.hips;
+        skinWeights[o] = 1;
+      }
+    }
+
+    geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4));
+    geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4));
+
+    const skinned = new THREE.SkinnedMesh(geo, srcMesh.material);
+    skinned.name = srcMesh.name ? `${srcMesh.name}_skinned` : `auto_skinned_${mIdx}`;
+    skinned.position.copy(srcMesh.position);
+    skinned.quaternion.copy(srcMesh.quaternion);
+    skinned.scale.copy(srcMesh.scale);
+    skinned.castShadow = srcMesh.castShadow;
+    skinned.receiveShadow = srcMesh.receiveShadow;
+    skinned.frustumCulled = false;
+    skinned.userData = Object.assign({}, srcMesh.userData, { autoRigged: true });
+
+    const bindMat = srcMesh.matrixWorld.clone();
+    parent.add(skinned);
+    parent.remove(srcMesh);
+    skinned.bind(skeleton, bindMat);
+  }
+
+  holder.updateMatrixWorld(true);
+  return { skeleton, bones, boneCount: bones.length };
 }
 
 function createGlbPoseDriver(assetData, clipName = null) {
@@ -950,7 +1302,8 @@ function createGlbPoseDriver(assetData, clipName = null) {
   wrap.add(cloned);
   wrap.updateMatrixWorld(true);
 
-  const bones = captureCanonicalRigRest(cloned, wrap);
+  const srcData = captureCanonicalRigData(cloned, wrap, false);
+  const { bones, presentKeys, alignQ, alignQInv, hipHeight } = srcData;
   const hipsInfo = bones.hips || null;
 
   const clips = {};
@@ -961,22 +1314,85 @@ function createGlbPoseDriver(assetData, clipName = null) {
   const mixer = new THREE.AnimationMixer(cloned);
   const actions = {};
   assetData.animations.forEach((c) => {
-    actions[c.name] = mixer.clipAction(c);
+    const a = mixer.clipAction(c);
+    a.enabled = true;
+    actions[c.name] = a;
   });
   let currentActionName = chosenClip.name;
   let activeAction = actions[currentActionName];
   activeAction.reset().play();
 
-  const deltas = {};
-  for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
-    deltas[CANONICAL_BONE_ORDER[i]] = new THREE.Quaternion();
-  }
+  const deltas = createBonePoseMap();
+  const present = {};
   const hipPosDelta = new THREE.Vector3();
+
+  const sampleCache = new Map();
+  const MAX_CACHE_ENTRIES = 128;
+
+  function sampleInto(timeSec, outDeltas, outHipDelta, outPresent, loop = true) {
+    const dur = Math.max(0.05, (clips[currentActionName] && clips[currentActionName].duration) || 1.0);
+    const tMod = loop
+      ? ((timeSec % dur) + dur) % dur
+      : Math.max(0, Math.min(dur - 0.02, timeSec));
+    // Quantize to 30Hz buckets so 18+ bots sharing a clip reuse cached bone deltas instead of re-evaluating AnimationMixer every frame!
+    const qTick = Math.round(tMod * 30);
+    const cacheKey = `${currentActionName}|${loop ? 1 : 0}|${qTick}`;
+    let cached = sampleCache.get(cacheKey);
+    if (!cached) {
+      mixer.setTime(tMod);
+      wrap.updateMatrixWorld(true);
+
+      const cDeltas = createBonePoseMap();
+      const cPresent = {};
+      for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) cPresent[CANONICAL_BONE_ORDER[i]] = false;
+      for (let i = 0; i < presentKeys.length; i++) {
+        const k = presentKeys[i];
+        const info = bones[k];
+        if (!info) continue;
+        info.bone.getWorldQuaternion(_retargetLiveQ);
+        // srcDelta = liveWorldQ * restCharQInv, then aligned into canonical +Z-forward space:
+        // canonicalDelta = alignQ * srcDelta * alignQInv
+        _retargetDeltaQ.copy(_retargetLiveQ).multiply(info.restCharQInv);
+        cDeltas[k].copy(alignQ).multiply(_retargetDeltaQ).multiply(alignQInv);
+        cPresent[k] = true;
+      }
+      const cHip = new THREE.Vector3(0, 0, 0);
+      if (hipsInfo) {
+        hipsInfo.bone.getWorldPosition(_retargetHipPos);
+        cHip.subVectors(_retargetHipPos, hipsInfo.restCharPos);
+        cHip.applyQuaternion(alignQ);
+        const invH = 1 / Math.max(0.25, hipHeight);
+        cHip.multiplyScalar(invH);
+      }
+      cached = { deltas: cDeltas, hip: cHip, present: cPresent };
+      if (sampleCache.size >= MAX_CACHE_ENTRIES) {
+        const firstKey = sampleCache.keys().next().value;
+        sampleCache.delete(firstKey);
+      }
+      sampleCache.set(cacheKey, cached);
+    }
+
+    if (outPresent) {
+      for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
+        const k = CANONICAL_BONE_ORDER[i];
+        outPresent[k] = !!cached.present[k];
+      }
+    }
+    for (let i = 0; i < presentKeys.length; i++) {
+      const k = presentKeys[i];
+      outDeltas[k].copy(cached.deltas[k]);
+    }
+    outHipDelta.copy(cached.hip);
+    return { deltas: outDeltas, hipPosDelta: outHipDelta, present: outPresent || present };
+  }
 
   return {
     duration: chosenClip.duration || 1.0,
     actions,
     clips,
+    presentKeys,
+    boneCount: presentKeys.length,
+    hipHeight,
     getClipName: () => currentActionName,
     getDuration: (name) => (clips[name] ? clips[name].duration : chosenClip.duration) || 1.0,
     setClip(name) {
@@ -987,61 +1403,450 @@ function createGlbPoseDriver(assetData, clipName = null) {
       activeAction.reset().play();
       return true;
     },
+    sampleInto,
     sampleAt(timeSec, loop = true) {
-      const dur = Math.max(0.05, (clips[currentActionName] && clips[currentActionName].duration) || 1.0);
-      const tMod = loop
-        ? ((timeSec % dur) + dur) % dur
-        : Math.max(0, Math.min(dur - 0.02, timeSec));
-      mixer.setTime(tMod);
-      wrap.updateMatrixWorld(true);
-      for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
-        const k = CANONICAL_BONE_ORDER[i];
-        const info = bones[k];
-        if (!info) continue;
-        info.bone.getWorldQuaternion(_retargetLiveQ);
-        // srcDeltaQ = liveWorldQ * restCharQInv (wrap has identity rotation)
-        deltas[k].copy(_retargetLiveQ).multiply(info.restCharQInv);
-      }
-      if (hipsInfo) {
-        hipsInfo.bone.getWorldPosition(_retargetHipPos);
-        hipPosDelta.subVectors(_retargetHipPos, hipsInfo.restCharPos);
-      } else {
-        hipPosDelta.set(0, 0, 0);
-      }
-      return { deltas, hipPosDelta };
+      return sampleInto(timeSec, deltas, hipPosDelta, present, loop);
     },
-    applyToTargetRig(targetBones, targetCharRoot, sample) {
-      if (!targetBones || !sample) return;
-      targetCharRoot.updateMatrixWorld(true);
-      targetCharRoot.getWorldQuaternion(_retargetRootQInv).invert();
-      for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
-        const k = CANONICAL_BONE_ORDER[i];
-        const tInfo = targetBones[k];
-        const dq = sample.deltas[k];
-        if (!tInfo || !dq) continue;
-        // Skip empty/missing source bones (identity check handled if src didn't exist)
-        _retargetDesiredQ.copy(dq).multiply(tInfo.restCharQ);
-        const parent = tInfo.bone.parent;
-        if (parent) {
-          parent.updateWorldMatrix(true, false);
-          parent.getWorldQuaternion(_retargetParentQ);
-          _retargetParentQ.premultiply(_retargetRootQInv).invert();
-          tInfo.bone.quaternion.copy(_retargetParentQ).multiply(_retargetDesiredQ);
-        } else {
-          tInfo.bone.quaternion.copy(_retargetDesiredQ);
-        }
-        tInfo.bone.updateMatrixWorld(false);
-      }
+    applyToTargetRig(targetRigData, targetCharRoot, sample) {
+      applyCanonicalPoseToRig(targetRigData, targetCharRoot, sample && sample.deltas, sample && sample.hipPosDelta, sample && sample.present);
     },
     resetTargetRig(targetBones) {
-      if (!targetBones) return;
+      resetCanonicalRigBones(targetBones);
+    },
+  };
+}
+
+function resetCanonicalRigBones(targetRigOrBones) {
+  const bones = (targetRigOrBones && targetRigOrBones.bones) ? targetRigOrBones.bones : targetRigOrBones;
+  if (!bones) return;
+  for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
+    const tInfo = bones[CANONICAL_BONE_ORDER[i]];
+    if (!tInfo) continue;
+    tInfo.bone.quaternion.copy(tInfo.restLocalQ);
+    tInfo.bone.position.copy(tInfo.restLocalPos);
+  }
+}
+
+const _retargetDecompPos = new THREE.Vector3();
+const _retargetDecompScale = new THREE.Vector3();
+const _retargetChain = [];
+const _retargetUpdatedBones = new Set();
+
+function _syncChainToRoot(node, stopRoot) {
+  if (!node || node === stopRoot) return;
+  _retargetChain.length = 0;
+  let cur = node;
+  let hops = 0;
+  while (cur && cur !== stopRoot && hops < 12) {
+    _retargetChain.push(cur);
+    if (_retargetUpdatedBones.has(cur)) break;
+    cur = cur.parent;
+    hops++;
+  }
+  for (let i = _retargetChain.length - 1; i >= 0; i--) {
+    const n = _retargetChain[i];
+    if (n.parent) {
+      n.matrixWorld.multiplyMatrices(n.parent.matrixWorld, n.matrix);
+    }
+    _retargetUpdatedBones.add(n);
+  }
+}
+
+function applyCanonicalPoseToRig(targetRigOrBones, targetCharRoot, deltas, hipDeltaNorm, presentMask, maxHipXZ = 0.28, maxHipY = 0.42) {
+  if (!targetRigOrBones || !deltas || !targetCharRoot) return;
+  const isWrapped = !!targetRigOrBones.bones;
+  const targetBones = isWrapped ? targetRigOrBones.bones : targetRigOrBones;
+  const tgtAlignQ = isWrapped ? targetRigOrBones.alignQ : _IDENTITY_Q;
+  const tgtAlignQInv = isWrapped ? targetRigOrBones.alignQInv : _IDENTITY_Q;
+  const tgtHipH = isWrapped ? targetRigOrBones.hipHeight : 0.92;
+
+  // One ancestor walk + subtree refresh; everything inside the bone loop reads matrixWorld directly!
+  targetCharRoot.updateWorldMatrix(true, true);
+  targetCharRoot.matrixWorld.decompose(_retargetDecompPos, _retargetRootQInv, _retargetVecB);
+  _retargetRootQInv.invert();
+  _retargetUpdatedBones.clear();
+  _retargetUpdatedBones.add(targetCharRoot);
+
+  // Apply normalized hip translation onto real hips bone so jump/land/crouch/emote bounce stays grounded
+  const hipsInfo = targetBones.hips;
+  if (hipsInfo && hipDeltaNorm && hipsInfo.bone.parent) {
+    _retargetHipDelta.set(
+      THREE.MathUtils.clamp(hipDeltaNorm.x * tgtHipH, -maxHipXZ, maxHipXZ),
+      THREE.MathUtils.clamp(hipDeltaNorm.y * tgtHipH, -maxHipY, maxHipY),
+      THREE.MathUtils.clamp(hipDeltaNorm.z * tgtHipH, -maxHipXZ, maxHipXZ)
+    );
+    _retargetHipDelta.applyQuaternion(tgtAlignQInv);
+    const hParent = hipsInfo.bone.parent;
+    _syncChainToRoot(hParent, targetCharRoot);
+    hParent.matrixWorld.decompose(_retargetDecompPos, _retargetParentQ, _retargetVecA);
+    _retargetParentQ.premultiply(_retargetRootQInv).invert();
+    _retargetHipDelta.applyQuaternion(_retargetParentQ);
+    const sx = Math.abs(_retargetVecA.x) > 1e-4 ? Math.abs(_retargetVecB.x / _retargetVecA.x) : 1;
+    const sy = Math.abs(_retargetVecA.y) > 1e-4 ? Math.abs(_retargetVecB.y / _retargetVecA.y) : 1;
+    const sz = Math.abs(_retargetVecA.z) > 1e-4 ? Math.abs(_retargetVecB.z / _retargetVecA.z) : 1;
+    _retargetHipDelta.set(_retargetHipDelta.x * sx, _retargetHipDelta.y * sy, _retargetHipDelta.z * sz);
+    hipsInfo.bone.position.copy(hipsInfo.restLocalPos).add(_retargetHipDelta);
+    hipsInfo.bone.updateMatrix();
+    hipsInfo.bone.matrixWorld.multiplyMatrices(hParent.matrixWorld, hipsInfo.bone.matrix);
+    _retargetUpdatedBones.add(hipsInfo.bone);
+  }
+
+  for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
+    const k = CANONICAL_BONE_ORDER[i];
+    if (presentMask && !presentMask[k]) continue;
+    const tInfo = targetBones[k];
+    const dqCanon = deltas[k];
+    if (!tInfo || !dqCanon) continue;
+    // Transform canonical delta into target rig's own yaw frame: tgtDelta = tgtAlignQInv * dqCanon * tgtAlignQ
+    if (isWrapped && targetRigOrBones.yawAlign !== 0) {
+      _retargetDeltaQ.copy(tgtAlignQInv).multiply(dqCanon).multiply(tgtAlignQ);
+      _retargetDesiredQ.copy(_retargetDeltaQ).multiply(tInfo.restCharQ);
+    } else {
+      _retargetDesiredQ.copy(dqCanon).multiply(tInfo.restCharQ);
+    }
+    const parent = tInfo.bone.parent;
+    if (parent) {
+      _syncChainToRoot(parent, targetCharRoot);
+      parent.matrixWorld.decompose(_retargetDecompPos, _retargetParentQ, _retargetDecompScale);
+      _retargetParentQ.premultiply(_retargetRootQInv).invert();
+      tInfo.bone.quaternion.copy(_retargetParentQ).multiply(_retargetDesiredQ);
+      tInfo.bone.updateMatrix();
+      tInfo.bone.matrixWorld.multiplyMatrices(parent.matrixWorld, tInfo.bone.matrix);
+      _retargetUpdatedBones.add(tInfo.bone);
+    } else {
+      tInfo.bone.quaternion.copy(_retargetDesiredQ);
+      tInfo.bone.updateMatrix();
+    }
+  }
+}
+
+// Multiply an extra anatomical Euler rotation (in canonical +Z-forward char space) onto a bone delta
+function addBoneEulerDelta(deltas, boneKey, rx, ry, rz) {
+  const dq = deltas[boneKey];
+  if (!dq) return;
+  _retargetEuler.set(rx, ry, rz, "XYZ");
+  _retargetEulerQ.setFromEuler(_retargetEuler);
+  dq.premultiply(_retargetEulerQ);
+}
+
+// === Priority-based Skeletal Animation Controller (Zero conflicts, smooth crossfades!) ===
+const ANIM_STATE_BLEND_SEC = {
+  DEATH: 0.14,
+  EMOTE: 0.20,
+  RELOAD: 0.11,
+  SHOOT: 0.06,
+  AIM: 0.10,
+  LAND: 0.08,
+  FALL: 0.13,
+  JUMP: 0.08,
+  PRONE: 0.18,
+  CROUCH: 0.14,
+  FREEFALL: 0.16,
+  PARACHUTE: 0.16,
+  SPRINT: 0.14,
+  RUN: 0.14,
+  WALK: 0.16,
+  IDLE: 0.22,
+};
+
+function createSkeletalAnimationController() {
+  const blendedDeltas = createBonePoseMap();
+  const targetDeltas = createBonePoseMap();
+  const overlayDeltas = createBonePoseMap();
+  const blendedHip = new THREE.Vector3();
+  const targetHip = new THREE.Vector3();
+  const targetPresent = {};
+  const overlayPresent = {};
+  let currentState = "IDLE";
+  let prevState = "IDLE";
+  let stateElapsed = 0;
+  let blendWeight = 1;
+  let wasOnGround = true;
+  let landTimer = 0;
+  let lastActionKey = "";
+  let hasPrimed = false;
+
+  function resolveState(ctx) {
+    if (ctx.dead) return "DEATH";
+    if (ctx.emoteActive) return "EMOTE";
+    if (ctx.dropping) return ctx.dropStage === "FREEFALL" ? "FREEFALL" : "PARACHUTE";
+    if (ctx.reloading) return "RELOAD";
+    if (ctx.recoil > 0.08) return "SHOOT";
+    if (ctx.aiming) return "AIM";
+    if (!ctx.onGround) return ctx.vy > 1.2 ? "JUMP" : "FALL";
+    if (landTimer > 0) return "LAND";
+    if (ctx.proning) return "PRONE";
+    if (ctx.crouching) return "CROUCH";
+    if (ctx.speed > 9.3) return "SPRINT";
+    if (ctx.speed > 2.2) return "RUN";
+    if (ctx.speed > 0.35) return "WALK";
+    return "IDLE";
+  }
+
+  function applyProceduralSkeletalPose(state, t, ctx) {
+    // Full-body real skeletal layers — NEVER whole-mesh bobbing!
+    const cycle = Math.sin(t * (ctx.speed > 9.3 ? 13.5 : (ctx.speed > 2.2 ? 10.6 : 6.2)));
+    const stride = THREE.MathUtils.clamp(ctx.speed / 7.5, 0, 1.0);
+    const pitch = THREE.MathUtils.clamp(ctx.aimPitch || 0, -0.68, 0.68);
+    const recoil = THREE.MathUtils.clamp(ctx.recoil || 0, 0, 1.5);
+
+    if (state === "IDLE" || state === "CROUCH") {
+      // Natural breathing & alive upper-body micro-sway on real spine/clavicle/head bones
+      const breath = Math.sin(t * 2.15);
+      const sway = Math.sin(t * 0.92);
+      addBoneEulerDelta(targetDeltas, "spine", breath * 0.022, sway * 0.025, sway * 0.014);
+      addBoneEulerDelta(targetDeltas, "spine1", breath * 0.028, -sway * 0.015, 0);
+      addBoneEulerDelta(targetDeltas, "spine2", breath * 0.032, 0, 0);
+      addBoneEulerDelta(targetDeltas, "clavL", 0, 0, breath * 0.022);
+      addBoneEulerDelta(targetDeltas, "clavR", 0, 0, -breath * 0.022);
+      addBoneEulerDelta(targetDeltas, "head", -breath * 0.018 + Math.sin(t * 1.1) * 0.025, Math.sin(t * 0.65) * 0.06, 0);
+      if (state === "CROUCH") {
+        // True articulated crouch kneel on hips, thighs, calves, ankles & torso
+        targetHip.y -= 0.28;
+        addBoneEulerDelta(targetDeltas, "spine", 0.24, 0, 0);
+        addBoneEulerDelta(targetDeltas, "spine1", 0.14, 0, 0);
+        addBoneEulerDelta(targetDeltas, "head", -0.22, 0, 0);
+        addBoneEulerDelta(targetDeltas, "thighL", -0.88 + cycle * stride * 0.28, 0, 0.08);
+        addBoneEulerDelta(targetDeltas, "calfL", 1.28 + Math.max(0, -cycle) * stride * 0.22, 0, 0);
+        addBoneEulerDelta(targetDeltas, "footL", -0.40, 0, 0);
+        addBoneEulerDelta(targetDeltas, "thighR", -0.78 - cycle * stride * 0.28, 0, -0.08);
+        addBoneEulerDelta(targetDeltas, "calfR", 1.18 + Math.max(0, cycle) * stride * 0.22, 0, 0);
+        addBoneEulerDelta(targetDeltas, "footR", -0.40, 0, 0);
+      }
+      return;
+    }
+
+    if (state === "WALK" || state === "RUN" || state === "SPRINT") {
+      // Fallback / enrichment stride directly on real bones (ensures natural full-body motion even before GLB action finishes loading!)
+      const amp = state === "SPRINT" ? 0.68 : (state === "RUN" ? 0.48 : 0.30);
+      const useFallbackLegs = !ctx.hasLocomotionDriver;
+      if (useFallbackLegs) {
+        targetHip.y += Math.abs(Math.sin(t * (state === "SPRINT" ? 13.5 : 10.6))) * (state === "SPRINT" ? 0.045 : 0.025) - 0.02;
+        addBoneEulerDelta(targetDeltas, "hips", state === "SPRINT" ? 0.14 : 0.07, -cycle * 0.12, cycle * 0.04);
+        addBoneEulerDelta(targetDeltas, "spine", state === "SPRINT" ? 0.12 : 0.05, cycle * 0.12, 0);
+        addBoneEulerDelta(targetDeltas, "spine1", 0.04, cycle * 0.08, 0);
+        addBoneEulerDelta(targetDeltas, "thighL", cycle * amp, 0, 0);
+        addBoneEulerDelta(targetDeltas, "calfL", Math.max(0, -cycle) * amp * 1.15 + 0.08, 0, 0);
+        addBoneEulerDelta(targetDeltas, "footL", -cycle * 0.18, 0, 0);
+        addBoneEulerDelta(targetDeltas, "thighR", -cycle * amp, 0, 0);
+        addBoneEulerDelta(targetDeltas, "calfR", Math.max(0, cycle) * amp * 1.15 + 0.08, 0, 0);
+        addBoneEulerDelta(targetDeltas, "footR", cycle * 0.18, 0, 0);
+        addBoneEulerDelta(targetDeltas, "upperArmL", -cycle * amp * 0.72, 0, 0.12);
+        addBoneEulerDelta(targetDeltas, "lowerArmL", -0.42 - Math.max(0, -cycle) * 0.25, 0, 0);
+        addBoneEulerDelta(targetDeltas, "upperArmR", cycle * amp * 0.65, 0, -0.12);
+        addBoneEulerDelta(targetDeltas, "lowerArmR", -0.48 - Math.max(0, cycle) * 0.22, 0, 0);
+      } else {
+        // Subtle pitch/turn responsiveness on top of real GLB Run/Sprint clip
+        addBoneEulerDelta(targetDeltas, "spine1", 0.03, THREE.MathUtils.clamp(ctx.yawVel * 0.04, -0.16, 0.16), 0);
+        addBoneEulerDelta(targetDeltas, "head", -0.04, THREE.MathUtils.clamp(ctx.yawVel * 0.06, -0.22, 0.22), 0);
+      }
+      return;
+    }
+
+    if (state === "JUMP") {
+      targetHip.y += 0.07;
+      addBoneEulerDelta(targetDeltas, "spine", -0.08, 0, 0);
+      addBoneEulerDelta(targetDeltas, "spine1", -0.06, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighL", -0.62, 0, 0.08);
+      addBoneEulerDelta(targetDeltas, "calfL", 0.96, 0, 0);
+      addBoneEulerDelta(targetDeltas, "footL", 0.22, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighR", -0.32, 0, -0.08);
+      addBoneEulerDelta(targetDeltas, "calfR", 0.58, 0, 0);
+      addBoneEulerDelta(targetDeltas, "footR", 0.28, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -0.45, 0, 0.34);
+      addBoneEulerDelta(targetDeltas, "lowerArmL", -0.52, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -0.38, 0, -0.30);
+      addBoneEulerDelta(targetDeltas, "lowerArmR", -0.60, 0, 0);
+      return;
+    }
+
+    if (state === "FALL") {
+      const flutter = Math.sin(t * 7.5) * 0.06;
+      addBoneEulerDelta(targetDeltas, "spine", 0.14, 0, 0);
+      addBoneEulerDelta(targetDeltas, "spine1", 0.08, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighL", -0.36 + flutter, 0, 0.14);
+      addBoneEulerDelta(targetDeltas, "calfL", 0.54, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighR", 0.18 - flutter, 0, -0.14);
+      addBoneEulerDelta(targetDeltas, "calfR", 0.42, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -0.32 + flutter, 0, 0.62);
+      addBoneEulerDelta(targetDeltas, "lowerArmL", -0.42, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -0.28 - flutter, 0, -0.58);
+      addBoneEulerDelta(targetDeltas, "lowerArmR", -0.48, 0, 0);
+      return;
+    }
+
+    if (state === "LAND") {
+      const k = Math.sin(Math.min(1, landTimer / 0.26) * Math.PI);
+      targetHip.y -= 0.19 * k;
+      addBoneEulerDelta(targetDeltas, "spine", 0.24 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "spine1", 0.12 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "head", -0.18 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighL", -0.68 * k, 0, 0.08 * k);
+      addBoneEulerDelta(targetDeltas, "calfL", 1.05 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "footL", -0.36 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighR", -0.62 * k, 0, -0.08 * k);
+      addBoneEulerDelta(targetDeltas, "calfR", 0.98 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "footR", -0.34 * k, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -0.28 * k, 0, 0.26 * k);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -0.28 * k, 0, -0.26 * k);
+      return;
+    }
+
+    if (state === "FREEFALL") {
+      const wind = Math.sin(t * 7.2) * 0.09;
+      addBoneEulerDelta(targetDeltas, "spine", -0.22, 0, 0);
+      addBoneEulerDelta(targetDeltas, "spine1", -0.14, 0, 0);
+      addBoneEulerDelta(targetDeltas, "head", -0.35, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighL", 0.26 + wind, 0, 0.22);
+      addBoneEulerDelta(targetDeltas, "calfL", 0.92, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighR", 0.22 - wind, 0, -0.22);
+      addBoneEulerDelta(targetDeltas, "calfR", 0.88, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -0.22, 0, 1.02 + wind * 0.5);
+      addBoneEulerDelta(targetDeltas, "lowerArmL", -0.46, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -0.22, 0, -1.02 - wind * 0.5);
+      addBoneEulerDelta(targetDeltas, "lowerArmR", -0.46, 0, 0);
+      return;
+    }
+
+    if (state === "PARACHUTE") {
+      const sway = Math.sin(t * 2.2) * 0.06;
+      addBoneEulerDelta(targetDeltas, "thighL", -0.28 + sway, 0, 0.10);
+      addBoneEulerDelta(targetDeltas, "calfL", 0.44, 0, 0);
+      addBoneEulerDelta(targetDeltas, "thighR", -0.22 - sway, 0, -0.10);
+      addBoneEulerDelta(targetDeltas, "calfR", 0.36, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -2.18 + ctx.fwd * 0.12, 0, 0.32 - ctx.strafe * 0.12);
+      addBoneEulerDelta(targetDeltas, "lowerArmL", -0.40, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -2.18 + ctx.fwd * 0.12, 0, -0.32 - ctx.strafe * 0.12);
+      addBoneEulerDelta(targetDeltas, "lowerArmR", -0.40, 0, 0);
+      return;
+    }
+
+    if (state === "PRONE") {
+      addBoneEulerDelta(targetDeltas, "head", -0.52, 0, 0);
+      addBoneEulerDelta(targetDeltas, "spine2", -0.18, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -0.95 + cycle * stride * 0.22, 0, 0.28);
+      addBoneEulerDelta(targetDeltas, "lowerArmL", -0.78, 0, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -0.95 - cycle * stride * 0.22, 0, -0.28);
+      addBoneEulerDelta(targetDeltas, "lowerArmR", -0.78, 0, 0);
+      addBoneEulerDelta(targetDeltas, "calfL", 0.22 + Math.max(0, cycle) * stride * 0.32, 0, 0);
+      addBoneEulerDelta(targetDeltas, "calfR", 0.22 + Math.max(0, -cycle) * stride * 0.32, 0, 0);
+      return;
+    }
+
+    if (state === "AIM" || state === "SHOOT") {
+      // Distributed upper-body skeletal aim pitch + recoil kick!
+      addBoneEulerDelta(targetDeltas, "spine1", -pitch * 0.18 - recoil * 0.06, 0, 0);
+      addBoneEulerDelta(targetDeltas, "spine2", -pitch * 0.24 - recoil * 0.10, 0, 0);
+      addBoneEulerDelta(targetDeltas, "neck", -pitch * 0.14, 0, 0);
+      addBoneEulerDelta(targetDeltas, "head", -pitch * 0.30 - recoil * 0.05, 0, 0);
+      if (!ctx.hasActionDriver) {
+        addBoneEulerDelta(targetDeltas, "upperArmR", -1.18 - pitch * 0.55 - recoil * 0.22, 0.12, -0.18);
+        addBoneEulerDelta(targetDeltas, "lowerArmR", -0.45 - recoil * 0.14, 0, 0);
+        addBoneEulerDelta(targetDeltas, "upperArmL", -1.12 - pitch * 0.48 - recoil * 0.16, -0.38, 0.22);
+        addBoneEulerDelta(targetDeltas, "lowerArmL", -0.72, 0, 0);
+      } else if (recoil > 0.02) {
+        addBoneEulerDelta(targetDeltas, "upperArmR", -recoil * 0.18, 0, 0);
+        addBoneEulerDelta(targetDeltas, "upperArmL", -recoil * 0.14, 0, 0);
+      }
+      return;
+    }
+
+    if (state === "RELOAD") {
+      // Realistic magazine-change skeletal gesture across upper body & head
+      const p = (Math.sin(t * 6.2) * 0.5 + 0.5);
+      const magOut = Math.sin(p * Math.PI);
+      addBoneEulerDelta(targetDeltas, "spine1", 0.12, -0.10, 0);
+      addBoneEulerDelta(targetDeltas, "spine2", 0.16, -0.18 + magOut * 0.12, -0.06);
+      addBoneEulerDelta(targetDeltas, "head", 0.26, -0.08, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmR", -0.82 - magOut * 0.22, 0.24, -0.26);
+      addBoneEulerDelta(targetDeltas, "lowerArmR", -0.92 + magOut * 0.18, 0.18, 0);
+      addBoneEulerDelta(targetDeltas, "upperArmL", -0.68 - magOut * 0.46, -0.36 + magOut * 0.22, 0.18);
+      addBoneEulerDelta(targetDeltas, "lowerArmL", -1.18 + magOut * 0.48, 0, 0);
+      return;
+    }
+  }
+
+  return {
+    getState: () => currentState,
+    getPrevState: () => prevState,
+    getBlendWeight: () => blendWeight,
+    getActionKey: () => lastActionKey,
+    step(ctx, dt, t, primaryDriver, primaryLoop = true, overlayDriver = null) {
+      const clampedDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+      // Trigger automatic skeletal Land impact absorption on touchdown
+      if (!ctx.dropping && !wasOnGround && ctx.onGround) {
+        landTimer = 0.26;
+      }
+      wasOnGround = !!ctx.onGround || !!ctx.dropping;
+      if (landTimer > 0) landTimer = Math.max(0, landTimer - clampedDt);
+
+      const nextState = resolveState(ctx);
+      if (nextState !== currentState) {
+        prevState = currentState;
+        currentState = nextState;
+        stateElapsed = 0;
+        blendWeight = 0;
+      } else {
+        stateElapsed += clampedDt;
+      }
+      lastActionKey = ctx.actionKey || "";
+
+      // 1. Sample primary real GLB clip into targetDeltas (or identity rest pose)
+      resetBonePoseMap(targetDeltas);
+      targetHip.set(0, 0, 0);
+      for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) targetPresent[CANONICAL_BONE_ORDER[i]] = true;
+
+      if (primaryDriver) {
+        const sampleTime = (nextState === "EMOTE" || nextState === "DEATH") ? ctx.clipTime : t;
+        primaryDriver.sampleInto(sampleTime, targetDeltas, targetHip, targetPresent, primaryLoop);
+        // Keep missing source bones at rest delta cleanly (except during emotes/death where full-body matters)
+        for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
+          const k = CANONICAL_BONE_ORDER[i];
+          if (!targetPresent[k]) targetDeltas[k].identity();
+        }
+      }
+
+      // 2. If running/walking while reloading/aiming/shooting, keep REAL lower-body GLB clip driving legs!
+      if (overlayDriver && (nextState === "RELOAD" || nextState === "AIM" || nextState === "SHOOT")) {
+        overlayDriver.sampleInto(t, overlayDeltas, _retargetHipDelta, overlayPresent, true);
+        const legKeys = ["hips", "thighL", "calfL", "footL", "toeL", "thighR", "calfR", "footR", "toeR"];
+        for (let i = 0; i < legKeys.length; i++) {
+          const lk = legKeys[i];
+          if (overlayPresent[lk]) targetDeltas[lk].copy(overlayDeltas[lk]);
+        }
+        targetHip.y = _retargetHipDelta.y;
+      }
+
+      // 3. Apply procedural real-bone layers (breathing, jump, fall, land, crouch, aim pitch, recoil, reload)
+      if (nextState !== "EMOTE" && nextState !== "DEATH") {
+        applyProceduralSkeletalPose(nextState, t, ctx);
+      }
+
+      // 4. Smooth per-bone Quaternion.slerp + hip Vector3.lerp crossfade!
+      const blendDur = ANIM_STATE_BLEND_SEC[nextState] || 0.14;
+      const alpha = !hasPrimed ? 1.0 : Math.min(1.0, clampedDt / Math.max(0.02, blendDur * 0.42));
+      blendWeight = !hasPrimed ? 1.0 : Math.min(1.0, blendWeight + clampedDt / Math.max(0.02, blendDur));
+      hasPrimed = true;
+
       for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
         const k = CANONICAL_BONE_ORDER[i];
-        const tInfo = targetBones[k];
-        if (!tInfo) continue;
-        tInfo.bone.quaternion.copy(tInfo.restLocalQ);
-        tInfo.bone.position.copy(tInfo.restLocalPos);
+        blendedDeltas[k].slerp(targetDeltas[k], alpha);
       }
+      blendedHip.lerp(targetHip, alpha);
+
+      return { deltas: blendedDeltas, hipPosDelta: blendedHip, present: null };
+    },
+    reset() {
+      resetBonePoseMap(blendedDeltas);
+      resetBonePoseMap(targetDeltas);
+      blendedHip.set(0, 0, 0);
+      targetHip.set(0, 0, 0);
+      currentState = "IDLE";
+      prevState = "IDLE";
+      stateElapsed = 0;
+      blendWeight = 1;
+      landTimer = 0;
+      hasPrimed = false;
     },
   };
 }
@@ -2058,6 +2863,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       packAnchor,
       muzzle: muzzleSlot,
       weaponModel: null,
+      retargetRig: null,
+      retargetBones: null,
+      skeleton: null,
       loaded: false,
       loading: false,
       ensureLoaded() {
@@ -2079,6 +2887,33 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
               packMountSlot.position.set(0, targetY, safeBackZ);
             }
           } catch (_) {}
+          // Normalize dark dead-metal PBR exports so characters stay crisp & vibrant in daylight and shadow
+          mesh.traverse((c) => {
+            if (!c.isMesh || !c.material) return;
+            const mats = Array.isArray(c.material) ? c.material : [c.material];
+            mats.forEach((m) => {
+              if (!m) return;
+              if (m.map && "colorSpace" in m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+              if (m.emissiveMap && "colorSpace" in m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+              if (typeof m.metalness === "number" && m.metalness > 0.65 && typeof m.roughness === "number" && m.roughness > 0.72) {
+                m.metalness = 0.25;
+                m.roughness = 0.56;
+              }
+              if (typeof m.roughness === "number" && m.roughness > 0.88) m.roughness = 0.72;
+              if ("envMapIntensity" in m) m.envMapIntensity = 1.15;
+            });
+          });
+          // Automatically build a real 20-bone SkinnedMesh skeleton on static unrigged GLB bundles!
+          try {
+            const rigged = autoRigStaticHumanoid(mesh, name);
+            if (rigged) {
+              slot.skeleton = rigged.skeleton;
+              slot.retargetRig = captureCanonicalRigData(mesh, torsoPivot, true);
+              slot.retargetBones = slot.retargetRig.bones;
+            }
+          } catch (err) {
+            reportGlbError(`Auto-rig warning (${name}): ${(err && err.message) || err}`);
+          }
           slot.loaded = true;
         });
       },
@@ -2104,7 +2939,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       soldierSlot.group.remove(soldierSlot.ring);
       soldierSlot.torsoPivot.add(cloned);
       soldierSlot.torsoPivot.updateMatrixWorld(true);
-      soldierSlot.retargetBones = captureCanonicalRigRest(cloned, soldierSlot.torsoPivot);
+      soldierSlot.retargetRig = captureCanonicalRigData(cloned, soldierSlot.torsoPivot, false);
+      soldierSlot.retargetBones = soldierSlot.retargetRig.bones;
       if (data.animations && data.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(cloned);
         data.animations.forEach((clip) => {
@@ -2124,6 +2960,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   splatterSlot.mixer = null;
   splatterSlot.mainAction = null;
   splatterSlot.retargetBones = null;
+  splatterSlot.retargetRig = null;
   splatterSlot.ensureLoaded = function ensureSplatterLoaded() {
     if (splatterSlot.loaded || splatterSlot.loading) return;
     splatterSlot.loading = true;
@@ -2133,7 +2970,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       splatterSlot.group.remove(splatterSlot.ring);
       splatterSlot.torsoPivot.add(cloned);
       splatterSlot.torsoPivot.updateMatrixWorld(true);
-      splatterSlot.retargetBones = captureCanonicalRigRest(cloned, splatterSlot.torsoPivot);
+      splatterSlot.retargetRig = captureCanonicalRigData(cloned, splatterSlot.torsoPivot, false);
+      splatterSlot.retargetBones = splatterSlot.retargetRig.bones;
       if (data.animations && data.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(cloned);
         const action = mixer.clipAction(data.animations[0]);
@@ -2143,13 +2981,16 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       splatterSlot.loaded = true;
     });
   };
-  // Local per-rig cache of resolved real GLB animation drivers (ZERO invented rings/orbs/halos!)
+  // Local per-rig cache of resolved real GLB animation drivers + priority Animation Controller
+  const animController = createSkeletalAnimationController();
   const emoteDrivers = {};
   const actionDrivers = {};
   let soldierDriver = null;
   let lastEmoteApplied = false;
   let soldierActionOverride = false;
+  let lastSoldierOverride = false;
   let deathElapsed = 0;
+  let lastFrameDt = 0.016;
   getSharedSoldierDriver().then((drv) => { soldierDriver = drv; });
   function ensureEmoteDriver(emoteId) {
     if (!emoteId || !REAL_EMOTE_GLB_FILES[emoteId]) return null;
@@ -2173,12 +3014,33 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (recoil > 0.08) return "shoot_rifle";
     if (aiming) return "aim_rifle";
     if (isSprinting) return "sprint_soldier";
-    if (speed > 0.7) return "run_soldier";
+    if (speed > 2.2) return "run_soldier";
     return "stand_fight";
+  }
+  function getActiveSlotForChar(cId) {
+    if (cId === "chisel_dream") return chiselSlot;
+    if (cId === "chisel_dream_beta") return chiselBetaSlot;
+    if (cId === "bonebruiser") return boneSlot;
+    if (cId === "defiers_anthem") return defierSlot;
+    if (cId === "futuristic_soldier") return soldierSlot;
+    if (cId === "splatterella") return splatterSlot;
+    if (cId === "steve_aegis") return steveSlot;
+    return null;
+  }
+  function resetAllRetargetRigs() {
+    resetCanonicalRigBones(chiselSlot.retargetRig);
+    resetCanonicalRigBones(chiselBetaSlot.retargetRig);
+    resetCanonicalRigBones(boneSlot.retargetRig);
+    resetCanonicalRigBones(defierSlot.retargetRig);
+    resetCanonicalRigBones(soldierSlot.retargetRig);
+    resetCanonicalRigBones(splatterSlot.retargetRig);
+    resetCanonicalRigBones(steveSlot.retargetRig);
+    resetCanonicalRigBones(kaelenRetargetBones);
   }
   const steveSlot = createBundleSlot("steve_aegis", CHARACTER_PALETTES.steve_aegis.accent, () => Promise.resolve(null));
   steveSlot.bones = null;
   steveSlot.retargetBones = null;
+  steveSlot.retargetRig = null;
   steveSlot.ensureLoaded = function ensureSteveLoaded() {
     if (steveSlot.loaded || steveSlot.loading) return;
     steveSlot.loading = true;
@@ -2189,7 +3051,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       steveSlot.torsoPivot.add(inst.wrapper);
       steveSlot.torsoPivot.updateMatrixWorld(true);
       steveSlot.bones = inst.bones;
-      steveSlot.retargetBones = captureCanonicalRigRest(inst.wrapper, steveSlot.torsoPivot);
+      steveSlot.retargetRig = captureCanonicalRigData(inst.wrapper, steveSlot.torsoPivot, false);
+      steveSlot.retargetBones = steveSlot.retargetRig.bones;
       steveSlot.loaded = true;
     });
   };
@@ -2717,14 +3580,37 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     claimChimpanski() {},
     updateAnim(dt = 0.016) {
       const d = Math.min(0.05, Math.max(0.001, dt || 0.016));
+      lastFrameDt = d;
       const emActive = !!activeEmoteId && performance.now() < emoteEndMs;
-      // Pause soldier native mixer while a real GLB emote or combat/death action overrides its bones!
-      if (soldierSlot.mixer && currentCharId === "futuristic_soldier" && !emActive && !soldierActionOverride) {
+      // Pause soldier native mixer whenever retargeted GLB emote/action/death owns the skeleton (zero conflicts!)
+      if (soldierSlot.mixer && currentCharId === "futuristic_soldier" && !emActive && !soldierActionOverride && !phys.dead) {
+        if (lastSoldierOverride) {
+          resetCanonicalRigBones(soldierSlot.retargetRig);
+          const act = soldierSlot.actions && soldierSlot.actions[soldierSlot.activeActionName];
+          if (act) act.reset().fadeIn(0.18).play();
+          lastSoldierOverride = false;
+        }
         soldierSlot.mixer.update(d);
       }
-      if (splatterSlot.mixer && currentCharId === "splatterella" && emActive && activeEmoteId === "emote_criss_cross") {
+      if (splatterSlot.mixer && currentCharId === "splatterella" && emActive && activeEmoteId === "emote_criss_cross" && !phys.dead) {
         splatterSlot.mixer.update(d);
       }
+    },
+    getAnimDebugState() {
+      const activeSlot = getActiveSlotForChar(currentCharId);
+      const rRig = activeSlot ? activeSlot.retargetRig : null;
+      return {
+        charId: currentCharId,
+        rigType: activeSlot ? (rRig && rRig.isAutoRigged ? "auto_skinned_glb" : "native_skinned_glb") : "procedural",
+        boneCount: rRig ? rRig.boneCount : (kaelenRetargetBones ? Object.keys(kaelenRetargetBones).length : 0),
+        state: animController.getState(),
+        prevState: animController.getPrevState(),
+        blendWeight: Number(animController.getBlendWeight().toFixed(3)),
+        activeEmote: activeEmoteId || null,
+        soldierNativeAction: currentCharId === "futuristic_soldier" ? (soldierSlot.activeActionName || null) : null,
+        soldierOverride: soldierActionOverride,
+        loaded: activeSlot ? !!activeSlot.loaded : true,
+      };
     },
     setCharacter(nextCharId) {
       const normalized = normalizeCharId(nextCharId);
@@ -2918,10 +3804,11 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       emoteEndMs = 0;
       if (lastEmoteApplied) {
         lastEmoteApplied = false;
-        resetTargetRigBones(soldierSlot.retargetBones);
-        resetTargetRigBones(splatterSlot.retargetBones);
-        resetTargetRigBones(steveSlot.retargetBones);
-        resetTargetRigBones(kaelenRetargetBones);
+        if (currentCharId === "futuristic_soldier" && soldierActionOverride) {
+          soldierActionOverride = false;
+          lastSoldierOverride = true;
+        }
+        resetAllRetargetRigs();
       }
       if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
     },
@@ -2992,12 +3879,15 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       phys.dead = !!flag;
       if (!phys.dead) {
         phys.deathProgress = 0;
+        deathElapsed = 0;
         root.rotation.x = 0;
         root.rotation.z = 0;
+        soldierActionOverride = false;
+        animController.reset();
+        resetAllRetargetRigs();
       }
     },
     poseLobby(t) {
-      soldierActionOverride = false;
       deathElapsed = 0;
       chute.visible = chutePreviewActive;
       if (chutePreviewActive) {
@@ -3010,20 +3900,43 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         if (activeEmoteId || lastEmoteApplied) {
           activeEmoteId = "";
           lastEmoteApplied = false;
-          resetTargetRigBones(soldierSlot.retargetBones);
-          resetTargetRigBones(splatterSlot.retargetBones);
-          resetTargetRigBones(steveSlot.retargetBones);
-          resetTargetRigBones(kaelenRetargetBones);
+          if (currentCharId === "futuristic_soldier") {
+            soldierActionOverride = false;
+            lastSoldierOverride = true;
+          }
+          resetAllRetargetRigs();
           if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
         }
       }
       const emDrv = emActive ? ensureEmoteDriver(activeEmoteId) : null;
-      const emSample = emDrv ? emDrv.sampleAt(emT) : null;
       const useSoldierIdle = !emActive && !!soldierDriver;
       if (useSoldierIdle && soldierDriver.getClipName() !== "Idle") {
         soldierDriver.setClip("Idle");
       }
-      const idleSample = useSoldierIdle ? soldierDriver.sampleAt(t) : null;
+      const lobbyPrimaryDrv = emActive ? emDrv : (useSoldierIdle ? soldierDriver : null);
+      const lobbyCtx = {
+        dead: false,
+        emoteActive: emActive,
+        dropping: false,
+        dropStage: "PARACHUTE",
+        reloading: false,
+        recoil: 0,
+        aiming: false,
+        onGround: true,
+        vy: 0,
+        proning: false,
+        crouching: false,
+        speed: 0,
+        yawVel: 0,
+        fwd: 0,
+        strafe: 0,
+        aimPitch: 0,
+        clipTime: emT,
+        actionKey: emActive ? activeEmoteId : "lobby_idle",
+        hasLocomotionDriver: false,
+        hasActionDriver: !!lobbyPrimaryDrv,
+      };
+      const lobbyPose = animController.step(lobbyCtx, lastFrameDt, t, lobbyPrimaryDrv, true, null);
 
       contactShadow.visible = true;
       contactShadow.scale.set(1.0, 1.0, 1.0);
@@ -3058,26 +3971,18 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           steveSlot.ring.position.y = 0.9 + Math.sin(t * 3.0) * 0.12;
         }
         steveSlot.torsoPivot.scale.set(1, 1, 1);
-        if (emActive && emDrv && emSample && steveSlot.retargetBones) {
-          lastEmoteApplied = true;
-          applyHipDeltaToPivot(steveSlot.torsoPivot, emSample, 0, 0, 0);
-          emDrv.applyToTargetRig(steveSlot.retargetBones, steveSlot.torsoPivot, emSample);
-        } else if (!emActive && soldierDriver && idleSample && steveSlot.retargetBones) {
-          steveSlot.torsoPivot.position.set(0, 0, 0);
-          steveSlot.torsoPivot.rotation.set(0, 0, 0);
-          soldierDriver.applyToTargetRig(steveSlot.retargetBones, steveSlot.torsoPivot, idleSample);
-        } else {
-          steveSlot.torsoPivot.position.set(0, 0, 0);
-          steveSlot.torsoPivot.rotation.set(0, 0, 0);
+        steveSlot.torsoPivot.position.set(0, 0, 0);
+        steveSlot.torsoPivot.rotation.set(0, 0, 0);
+        if (steveSlot.retargetRig) {
+          if (emActive && emDrv) lastEmoteApplied = true;
+          applyCanonicalPoseToRig(steveSlot.retargetRig, steveSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
         }
         steveSlot.packMount.position.set(steveSlot.packAnchor.x, steveSlot.packAnchor.y, steveSlot.packAnchor.z);
         return;
       }
 
       if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem" || currentCharId === "futuristic_soldier" || currentCharId === "splatterella") {
-        const activeSlot = currentCharId === "chisel_dream"
-          ? chiselSlot
-          : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot : (currentCharId === "bonebruiser" ? boneSlot : (currentCharId === "futuristic_soldier" ? soldierSlot : (currentCharId === "splatterella" ? splatterSlot : defierSlot))));
+        const activeSlot = getActiveSlotForChar(currentCharId);
         activeSlot.ensureLoaded();
         activeSlot.weaponMount.visible = false;
         activeSlot.packMount.visible = backpackVisible;
@@ -3087,15 +3992,20 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           activeSlot.ring.position.y = 0.9 + Math.sin(t * 3.0) * 0.12;
         }
         activeSlot.torsoPivot.scale.set(1, 1, 1);
+        activeSlot.torsoPivot.position.set(0, 0, 0);
+        activeSlot.torsoPivot.rotation.set(0, 0, 0);
 
         if (currentCharId === "futuristic_soldier") {
-          if (emActive && emDrv && emSample && soldierSlot.retargetBones) {
+          if (emActive && emDrv && soldierSlot.retargetRig) {
+            if (!soldierActionOverride) lastSoldierOverride = true;
+            soldierActionOverride = true;
             lastEmoteApplied = true;
-            applyHipDeltaToPivot(soldierSlot.torsoPivot, emSample, 0, 0, 0);
-            emDrv.applyToTargetRig(soldierSlot.retargetBones, soldierSlot.torsoPivot, emSample);
+            applyCanonicalPoseToRig(soldierSlot.retargetRig, soldierSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
           } else {
-            soldierSlot.torsoPivot.position.set(0, 0, 0);
-            soldierSlot.torsoPivot.rotation.set(0, 0, 0);
+            if (soldierActionOverride) {
+              soldierActionOverride = false;
+              lastSoldierOverride = true;
+            }
             if (soldierSlot.mixer && soldierSlot.actions) {
               const desired = soldierSlot.actions.Idle ? "Idle" : (soldierSlot.actions.Rifle_stand ? "Rifle_stand" : "");
               if (desired && soldierSlot.activeActionName !== desired) {
@@ -3110,48 +4020,36 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         } else if (currentCharId === "splatterella") {
           if (emActive && activeEmoteId === "emote_criss_cross" && splatterSlot.mainAction) {
             lastEmoteApplied = true;
-            splatterSlot.torsoPivot.position.set(0, 0, 0);
-            splatterSlot.torsoPivot.rotation.set(0, 0, 0);
             if (!splatterSlot.mainAction.isRunning()) {
-              splatterSlot.mainAction.reset().play();
+              splatterSlot.mainAction.reset().fadeIn(0.18).play();
             }
-          } else if (emActive && emDrv && emSample && splatterSlot.retargetBones) {
-            lastEmoteApplied = true;
+          } else if (splatterSlot.retargetRig) {
             if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
-            applyHipDeltaToPivot(splatterSlot.torsoPivot, emSample, 0, 0, 0);
-            emDrv.applyToTargetRig(splatterSlot.retargetBones, splatterSlot.torsoPivot, emSample);
-          } else if (!emActive && soldierDriver && idleSample && splatterSlot.retargetBones) {
-            if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
-            splatterSlot.torsoPivot.position.set(0, 0, 0);
-            splatterSlot.torsoPivot.rotation.set(0, 0, 0);
-            soldierDriver.applyToTargetRig(splatterSlot.retargetBones, splatterSlot.torsoPivot, idleSample);
-          } else {
-            splatterSlot.torsoPivot.position.set(0, 0, 0);
-            splatterSlot.torsoPivot.rotation.set(0, 0, 0);
+            if (emActive && emDrv) lastEmoteApplied = true;
+            applyCanonicalPoseToRig(splatterSlot.retargetRig, splatterSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
           }
-        } else {
-          // Static unrigged GLB bundles (no skeleton inside file): apply real GLB hips motion delta only
-          const srcSample = emActive ? emSample : idleSample;
-          if (emActive && srcSample) lastEmoteApplied = true;
-          applyHipDeltaToPivot(activeSlot.torsoPivot, srcSample, 0, 0, 0);
+        } else if (activeSlot.retargetRig) {
+          // Real 20-bone auto-rigged SkinnedMesh bundles (defiers_anthem, bonebruiser, chisel_dream, chisel_dream_beta)!
+          if (emActive && emDrv) lastEmoteApplied = true;
+          applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
         }
 
-        activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + activeSlot.torsoPivot.position.y * 0.35, activeSlot.packAnchor.z);
+        activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + lobbyPose.hipPosDelta.y * 0.25, activeSlot.packAnchor.z);
         return;
       }
 
-      // Kaelen (articulated rig): driven by real GLB emote/idle drivers
+      // Kaelen (articulated rig): driven by smooth Animation Controller
       proceduralPackMount.visible = backpackVisible;
       weaponMount.position.set(0.01, -0.16, 0.24);
-      if (emActive && emDrv && emSample) {
+      if (emActive && emDrv) {
         lastEmoteApplied = true;
         weaponMount.visible = false;
-        applyHipDeltaToPivot(body, emSample, 0, 0.92, 0);
-        emDrv.applyToTargetRig(kaelenRetargetBones, proceduralGroup, emSample);
+        body.position.set(0, 0.92 + THREE.MathUtils.clamp(lobbyPose.hipPosDelta.y * 0.9, -0.35, 0.35), 0);
+        applyCanonicalPoseToRig(kaelenRetargetBones, proceduralGroup, lobbyPose.deltas, null, null);
       } else {
-        if (soldierDriver && idleSample) {
-          applyHipDeltaToPivot(body, idleSample, 0, 0.92, 0);
-          soldierDriver.applyToTargetRig(kaelenRetargetBones, proceduralGroup, idleSample);
+        if (soldierDriver) {
+          body.position.set(0, 0.92 + THREE.MathUtils.clamp(lobbyPose.hipPosDelta.y * 0.8, -0.18, 0.18), 0);
+          applyCanonicalPoseToRig(kaelenRetargetBones, proceduralGroup, lobbyPose.deltas, null, null);
         } else {
           body.position.set(0, 0.92, 0);
           body.rotation.set(0, 0, 0);
@@ -3196,24 +4094,24 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         deathElapsed += Math.min(0.05, Math.max(0.001, dt));
         phys.deathProgress = Math.min(1, phys.deathProgress + dt * 3.1);
         const deathDrv = ensureActionDriver("death_fall");
-        const deathRigBones = currentCharId === "futuristic_soldier"
-          ? soldierSlot.retargetBones
-          : (currentCharId === "splatterella"
-            ? splatterSlot.retargetBones
-            : (currentCharId === "steve_aegis"
-              ? steveSlot.retargetBones
-              : (currentCharId === "kaelen" ? kaelenRetargetBones : null)));
-        if (deathDrv && deathRigBones) {
-          soldierActionOverride = currentCharId === "futuristic_soldier";
-          const dSample = deathDrv.sampleAt(deathElapsed, false);
-          const pivot = currentCharId === "futuristic_soldier"
-            ? soldierSlot.torsoPivot
-            : (currentCharId === "splatterella"
-              ? splatterSlot.torsoPivot
-              : (currentCharId === "steve_aegis" ? steveSlot.torsoPivot : body));
+        const deathSlot = getActiveSlotForChar(currentCharId);
+        const deathRig = deathSlot ? deathSlot.retargetRig : (currentCharId === "kaelen" ? kaelenRetargetBones : null);
+        if (deathDrv && deathRig) {
+          if (currentCharId === "futuristic_soldier") {
+            if (!soldierActionOverride) lastSoldierOverride = true;
+            soldierActionOverride = true;
+          }
+          const dPose = animController.step({
+            dead: true,
+            emoteActive: false,
+            dropping: false,
+            onGround: true,
+            clipTime: deathElapsed,
+            actionKey: "death_fall",
+          }, Math.min(0.05, Math.max(0.001, dt)), t, deathDrv, false, null);
+          const pivot = deathSlot ? deathSlot.torsoPivot : body;
           root.rotation.set(0, root.rotation.y, 0);
-          applyHipDeltaToPivot(pivot, dSample, 0, currentCharId === "kaelen" ? 0.92 : 0, 0, 0.9, 0.95);
-          deathDrv.applyToTargetRig(deathRigBones, pivot, dSample);
+          applyCanonicalPoseToRig(deathRig, pivot, dPose.deltas, dPose.hipPosDelta, null, 0.95, 0.95);
           return;
         }
         const p = phys.deathProgress;
@@ -3353,9 +4251,46 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         ? pickCombatActionKey(speed, aiming, recoil, isSprinting)
         : null;
       const actionDrv = actionKey ? ensureActionDriver(actionKey) : null;
-      // Pre-warm death & fighting-stance drivers lazily on first match frame
-      if (!dropping && actionDrivers.death_fall === undefined) ensureActionDriver("death_fall");
-      soldierActionOverride = false;
+      // Lazily pre-warm all core real GLB combat/movement/death drivers on match entry
+      if (!dropping) {
+        if (actionDrivers.death_fall === undefined) ensureActionDriver("death_fall");
+        if (actionDrivers.stand_fight === undefined) ensureActionDriver("stand_fight");
+        if (actionDrivers.run_soldier === undefined) ensureActionDriver("run_soldier");
+        if (actionDrivers.sprint_soldier === undefined) ensureActionDriver("sprint_soldier");
+        if (actionDrivers.aim_rifle === undefined) ensureActionDriver("aim_rifle");
+        if (actionDrivers.shoot_rifle === undefined) ensureActionDriver("shoot_rifle");
+      }
+
+      const activeSlot = getActiveSlotForChar(currentCharId);
+      const locoKey = isSprinting ? "sprint_soldier" : (speed > 0.7 ? "run_soldier" : null);
+      const locoDrv = (!dropping && !crouching && !proning && onGround && locoKey) ? ensureActionDriver(locoKey) : null;
+      const isActionState = !dropping && onGround && !crouching && !proning && (recoil > 0.08 || aiming);
+      const primaryDrv = isActionState
+        ? actionDrv
+        : ((!dropping && onGround && !crouching && !proning) ? (locoDrv || actionDrv || soldierDriver) : null);
+
+      const matchCtx = {
+        dead: false,
+        emoteActive: false,
+        dropping,
+        dropStage,
+        reloading,
+        recoil,
+        aiming,
+        onGround,
+        vy,
+        proning,
+        crouching,
+        speed,
+        yawVel: clampedYawVel,
+        fwd,
+        strafe,
+        aimPitch: pitchClamp,
+        clipTime: t,
+        actionKey: actionKey || locoKey || "",
+        hasLocomotionDriver: !!locoDrv,
+        hasActionDriver: !!actionDrv,
+      };
 
       if (currentCharId === "steve_aegis") {
         steveSlot.ensureLoaded();
@@ -3364,65 +4299,12 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         animateCustomBackpack(steveSlot.packMount, t);
         if (steveSlot.ring.parent === steveSlot.group) steveSlot.ring.rotation.z = t * 2.2;
 
-        if (!dropping && actionDrv && steveSlot.retargetBones) {
-          const aSample = actionDrv.sampleAt(t, true);
-          steveSlot.torsoPivot.position.set(0, -phys.crouchBlend * 0.08, 0);
-          steveSlot.torsoPivot.rotation.set(proneBlend * 1.35, phys.twistY * 0.45, 0);
-          actionDrv.applyToTargetRig(steveSlot.retargetBones, steveSlot.torsoPivot, aSample);
-        } else if (!dropping && soldierDriver && steveSlot.retargetBones) {
-          const desired = desiredSoldierClip(dropping, crouching, moveAmt, isMelee);
-          if (soldierDriver.getClipName() !== desired) soldierDriver.setClip(desired);
-          const sSample = soldierDriver.sampleAt(t);
-          steveSlot.torsoPivot.position.set(0, -phys.crouchBlend * 0.08, 0);
-          steveSlot.torsoPivot.rotation.set(proneBlend * 1.35, phys.twistY * 0.45, 0);
-          soldierDriver.applyToTargetRig(steveSlot.retargetBones, steveSlot.torsoPivot, sSample);
-        } else {
-          const strideAmt = dropping ? 0 : Math.min(1, moveAmt) * (1 - phys.airBlend);
-          const legSwing = cycle * (isSprinting ? 0.78 : (crouching ? 0.42 : 0.62)) * strideAmt;
-          const bobY = dropping ? 0 : (-phys.crouchBlend * 0.24);
-          steveSlot.torsoPivot.position.set(0, bobY, 0);
-          steveSlot.torsoPivot.rotation.set(
-            phys.leanX * 0.7 + (isSprinting ? 0.16 : 0) + proneBlend * 1.35,
-            phys.twistY * 0.75,
-            phys.leanZ * 0.65
-          );
-          const sb = steveSlot.bones;
-          if (sb) {
-            setBoneCharEuler(sb.spine1, -pitchClamp * 0.18 + (crouching ? 0.16 : 0), phys.twistY * 0.35 + cycle * 0.08 * strideAmt, 0);
-            setBoneCharEuler(sb.spine2, -pitchClamp * 0.22 - recoil * 0.09, -phys.twistY * 0.18, 0);
-            setBoneCharEuler(sb.head, -pitchClamp * 0.55, phys.twistY * 0.55, 0);
-            if (isFreefall) {
-              setBoneCharEuler(sb.thighL, 0.28, 0, -0.22);
-              setBoneCharEuler(sb.calfL, 0.92, 0, 0);
-              setBoneCharEuler(sb.thighR, 0.24, 0, 0.22);
-              setBoneCharEuler(sb.calfR, 0.88, 0, 0);
-              setBoneCharEuler(sb.upperArmL, -0.25, 0, -0.95);
-              setBoneCharEuler(sb.lowerArmL, -0.45, 0, 0);
-              setBoneCharEuler(sb.upperArmR, -0.25, 0, 0.95);
-              setBoneCharEuler(sb.lowerArmR, -0.45, 0, 0);
-            } else if (isParachute) {
-              setBoneCharEuler(sb.thighL, -0.28, 0, -0.10);
-              setBoneCharEuler(sb.calfL, 0.42, 0, 0);
-              setBoneCharEuler(sb.thighR, -0.22, 0, 0.10);
-              setBoneCharEuler(sb.calfR, 0.36, 0, 0);
-              setBoneCharEuler(sb.upperArmL, -2.05, 0, -0.32);
-              setBoneCharEuler(sb.lowerArmL, -0.42, 0, 0);
-              setBoneCharEuler(sb.upperArmR, -2.05, 0, 0.32);
-              setBoneCharEuler(sb.lowerArmR, -0.42, 0, 0);
-            } else {
-              const crouchHip = phys.crouchBlend * -0.58;
-              const crouchKnee = phys.crouchBlend * 0.92;
-              setBoneCharEuler(sb.thighL, crouchHip + legSwing - phys.airBlend * 0.32, 0, -0.05);
-              setBoneCharEuler(sb.calfL, crouchKnee + Math.max(0, -legSwing) * 0.95 + phys.airBlend * 0.58, 0, 0);
-              setBoneCharEuler(sb.thighR, crouchHip - legSwing - phys.airBlend * 0.18, 0, 0.05);
-              setBoneCharEuler(sb.calfR, crouchKnee + Math.max(0, legSwing) * 0.95 + phys.airBlend * 0.38, 0, 0);
-              const armPitch = -0.82 - pitchClamp * 0.65 - recoil * 0.25 + reloadTilt * 0.55;
-              setBoneCharEuler(sb.upperArmR, armPitch, -0.22, 0.96);
-              setBoneCharEuler(sb.lowerArmR, -0.58 + recoil * 0.18, 0, 0);
-              setBoneCharEuler(sb.upperArmL, armPitch + 0.08, 0.48, -0.88);
-              setBoneCharEuler(sb.lowerArmL, -0.78 - reloadTilt * 0.4, 0, 0);
-            }
-          }
+        const mPose = animController.step(matchCtx, clampedDt, t, primaryDrv, true, locoDrv);
+        steveSlot.torsoPivot.scale.set(1, 1, 1);
+        steveSlot.torsoPivot.position.set(0, 0, 0);
+        steveSlot.torsoPivot.rotation.set(phys.flinchX * 0.25, phys.twistY * 0.3, phys.flinchZ * 0.25);
+        if (steveSlot.retargetRig) {
+          applyCanonicalPoseToRig(steveSlot.retargetRig, steveSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
         }
         const ws = WEAPON_SOCKETS.steve_aegis;
         steveSlot.weaponMount.position.set(
@@ -3444,9 +4326,6 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       }
 
       if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem" || currentCharId === "futuristic_soldier" || currentCharId === "splatterella") {
-        const activeSlot = currentCharId === "chisel_dream"
-          ? chiselSlot
-          : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot : (currentCharId === "bonebruiser" ? boneSlot : (currentCharId === "futuristic_soldier" ? soldierSlot : (currentCharId === "splatterella" ? splatterSlot : defierSlot))));
         activeSlot.ensureLoaded();
         const desired = desiredSoldierClip(dropping, crouching, moveAmt, isMelee);
         activeSlot.weaponMount.visible = !dropping && (currentWeaponId !== "melee_fists");
@@ -3455,60 +4334,52 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         }
         activeSlot.torsoPivot.scale.set(1, 1, 1);
 
+        // Compute smooth crossfaded skeletal pose once per frame
+        const mPose = animController.step(matchCtx, clampedDt, t, primaryDrv, true, locoDrv);
+        const curState = animController.getState();
+
         if (currentCharId === "futuristic_soldier") {
-          if (!dropping && actionDrv && soldierSlot.retargetBones) {
-            soldierActionOverride = true;
-            const aSample = actionDrv.sampleAt(t, true);
-            soldierSlot.torsoPivot.position.set(0, 0, 0);
-            soldierSlot.torsoPivot.rotation.set(phys.leanX * 0.2 + phys.flinchX * 0.35, phys.twistY * 0.3, phys.leanZ * 0.2 + phys.flinchZ * 0.35);
-            actionDrv.applyToTargetRig(soldierSlot.retargetBones, soldierSlot.torsoPivot, aSample);
-          } else {
-            // Native GLB animation clips from futuristic_soldier_lowpoly.glb while action GLB loads or when crouching/dropping
-            if (soldierSlot.mixer && soldierSlot.actions && soldierSlot.actions[desired] && soldierSlot.activeActionName !== desired) {
+          const useNativeMix = !dropping && onGround && !proning && !reloading && !aiming && recoil <= 0.08
+            && curState !== "LAND" && curState !== "JUMP" && curState !== "FALL"
+            && !(actionDrv && (curState === "SPRINT" || curState === "RUN"));
+          if (useNativeMix && soldierSlot.mixer && soldierSlot.actions && soldierSlot.actions[desired]) {
+            if (soldierActionOverride) {
+              soldierActionOverride = false;
+              lastSoldierOverride = true;
+            }
+            if (soldierSlot.activeActionName !== desired) {
               const prev = soldierSlot.actions[soldierSlot.activeActionName];
               const next = soldierSlot.actions[desired];
-              if (prev) prev.fadeOut(0.16);
-              next.reset().fadeIn(0.16).play();
+              if (prev) prev.fadeOut(0.18);
+              next.reset().fadeIn(0.18).play();
               soldierSlot.activeActionName = desired;
             }
             soldierSlot.torsoPivot.position.set(0, 0, 0);
-            soldierSlot.torsoPivot.rotation.set(phys.leanX * 0.25 + phys.flinchX * 0.4, phys.twistY * 0.35, phys.leanZ * 0.25 + phys.flinchZ * 0.4);
+            soldierSlot.torsoPivot.rotation.set(phys.flinchX * 0.28, phys.twistY * 0.25, phys.flinchZ * 0.28);
+          } else if (soldierSlot.retargetRig) {
+            if (!soldierActionOverride) lastSoldierOverride = true;
+            soldierActionOverride = true;
+            soldierSlot.torsoPivot.position.set(0, 0, 0);
+            soldierSlot.torsoPivot.rotation.set(phys.flinchX * 0.28, phys.twistY * 0.25, phys.flinchZ * 0.28);
+            applyCanonicalPoseToRig(soldierSlot.retargetRig, soldierSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
           }
         } else if (currentCharId === "splatterella") {
           if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
-          if (!dropping && actionDrv && splatterSlot.retargetBones) {
-            const aSample = actionDrv.sampleAt(t, true);
-            splatterSlot.torsoPivot.position.set(0, -phys.crouchBlend * 0.08, 0);
-            splatterSlot.torsoPivot.rotation.set(phys.leanX * 0.2 + phys.flinchX * 0.35, phys.twistY * 0.3, phys.leanZ * 0.2 + phys.flinchZ * 0.35);
-            actionDrv.applyToTargetRig(splatterSlot.retargetBones, splatterSlot.torsoPivot, aSample);
-          } else if (!dropping && soldierDriver && splatterSlot.retargetBones) {
-            if (soldierDriver.getClipName() !== desired) soldierDriver.setClip(desired);
-            const sSample = soldierDriver.sampleAt(t);
-            splatterSlot.torsoPivot.position.set(0, -phys.crouchBlend * 0.08, 0);
-            splatterSlot.torsoPivot.rotation.set(phys.leanX * 0.25 + phys.flinchX * 0.4, phys.twistY * 0.35, phys.leanZ * 0.25 + phys.flinchZ * 0.4);
-            soldierDriver.applyToTargetRig(splatterSlot.retargetBones, splatterSlot.torsoPivot, sSample);
-          } else {
-            splatterSlot.torsoPivot.position.set(0, 0, 0);
-            splatterSlot.torsoPivot.rotation.set(phys.leanX * 0.6, phys.twistY * 0.5, phys.leanZ * 0.6);
+          splatterSlot.torsoPivot.position.set(0, 0, 0);
+          splatterSlot.torsoPivot.rotation.set(phys.flinchX * 0.28, phys.twistY * 0.25, phys.flinchZ * 0.28);
+          if (splatterSlot.retargetRig) {
+            applyCanonicalPoseToRig(splatterSlot.retargetRig, splatterSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
           }
+        } else if (activeSlot.retargetRig) {
+          // Real auto-rigged 20-bone SkinnedMesh (defiers_anthem, bonebruiser, chisel_dream, chisel_dream_beta):
+          // Full-body skeletal animation with ZERO wooden mesh tilting or scale squashing!
+          activeSlot.torsoPivot.position.set(0, 0, 0);
+          activeSlot.torsoPivot.rotation.set(phys.flinchX * 0.26, phys.twistY * 0.22, phys.flinchZ * 0.26);
+          applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
         } else {
-          // Unrigged static GLB bundles: real GLB hips delta for grounded motion + crouch scale
-          let sSample = null;
-          if (!dropping && actionDrv) {
-            sSample = actionDrv.sampleAt(t, true);
-          } else if (!dropping && soldierDriver) {
-            if (soldierDriver.getClipName() !== desired) soldierDriver.setClip(desired);
-            sSample = soldierDriver.sampleAt(t);
-          }
-          const crouchScale = THREE.MathUtils.lerp(1.0, 0.78, phys.crouchBlend * (1 - proneBlend));
-          const hipY = sSample ? THREE.MathUtils.clamp(sSample.hipPosDelta.y, -0.35, 0.25) : 0;
-          activeSlot.torsoPivot.position.set(0, hipY * (1 - proneBlend), -recoil * 0.03);
-          activeSlot.torsoPivot.scale.set(1, crouchScale, 1);
-          activeSlot.torsoPivot.rotation.set(
-            phys.leanX * 0.75 + phys.flinchX - recoil * 0.05,
-            phys.twistY * 0.65,
-            phys.leanZ * 0.75 + phys.flinchZ
-          );
+          // Brief 1-frame pre-load fallback only while GLB is still downloading
+          activeSlot.torsoPivot.position.set(0, 0, 0);
+          activeSlot.torsoPivot.rotation.set(0, 0, 0);
         }
         // Subtle altitude-responsive contact shadow
         if (contactShadow) {
