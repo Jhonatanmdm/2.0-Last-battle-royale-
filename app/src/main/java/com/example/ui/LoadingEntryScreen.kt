@@ -57,16 +57,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.BarlowCondensedFont
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.HudDarkGlass
 import com.example.ui.theme.HudStartAmber
 import com.example.ui.theme.HudStartYellow
-import com.example.ui.theme.HudStrokeBlue
+import com.example.ui.theme.JetBrainsMonoFont
 import com.example.ui.theme.ObsidianDeep
+import com.example.ui.theme.RajdhaniFont
 import com.example.ui.theme.SunsetGold
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlinx.coroutines.delay
 
 @Composable
@@ -219,11 +222,19 @@ fun LoadingEntryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = HudDarkGlass,
-                    border = BorderStroke(1.dp, SunsetGold.copy(alpha = 0.7f))
+                Box(
+                    modifier = Modifier.clip(TacticalChamferSm)
                 ) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawChamferPlate(
+                            cutPx = 7f,
+                            topColor = TacticalCarbonTop,
+                            bottomColor = TacticalCarbonBottom,
+                            borderColor = TacticalGoldMid.copy(alpha = 0.78f),
+                            strokePx = 1.6f,
+                            cornerAccent = TacticalGoldBright
+                        )
+                    }
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -233,28 +244,37 @@ fun LoadingEntryScreen(
                             contentDescription = "Emblema do jogo",
                             modifier = Modifier
                                 .size(22.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(TacticalChamferSm)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "TEMPORADA 1  •  ILHA SOLARIS",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.1.sp
-                            ),
-                            color = SunsetGold
+                            fontFamily = BarlowCondensedFont,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            color = TacticalGoldBright
                         )
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = HudDarkGlass,
-                    border = BorderStroke(1.dp, HudStrokeBlue)
+                Box(
+                    modifier = Modifier.clip(TacticalChamferSm)
                 ) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawChamferPlate(
+                            cutPx = 6f,
+                            topColor = TacticalCarbonTop,
+                            bottomColor = TacticalCarbonBottom,
+                            borderColor = TacticalSteelBorder,
+                            strokePx = 1.5f
+                        )
+                    }
                     Text(
                         text = "v1.0 • LIVE 3D",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        fontFamily = JetBrainsMonoFont,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
                         color = CyberCyan,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -317,37 +337,38 @@ fun LoadingEntryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = statusText.uppercase(),
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            letterSpacing = 1.0.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = SunsetGold,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    )
-                    Text(
-                        text = "${(animatedProgress * 100).toInt()}%",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = TextPrimary
-                    )
+                        Text(
+                            text = statusText.uppercase(),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            fontFamily = BarlowCondensedFont,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = 0.9.sp,
+                            color = TacticalGoldBright,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = "${(animatedProgress * 100).toInt()}%",
+                            fontFamily = JetBrainsMonoFont,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
                 }
 
                 Spacer(Modifier.height(6.dp))
 
-                // Custom slanted AAA progress bar with animated gleam
+                // Custom slanted tactical progress bar with strictly clipped gleam
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth(rm.entryProgressFraction)
-                        .height(12.dp)
+                        .height(11.dp)
                 ) {
                     val w = size.width
                     val h = size.height
-                    val skew = 8f
+                    val skew = 9f
 
                     val trackPath = Path().apply {
                         moveTo(skew, 0f)
@@ -356,39 +377,44 @@ fun LoadingEntryScreen(
                         lineTo(0f, h)
                         close()
                     }
-                    drawPath(trackPath, color = Color(0xBB0A1426))
+                    drawPath(trackPath, color = Color(0xDC080D17))
 
                     val fillW = (w * animatedProgress).coerceIn(0f, w)
                     if (fillW > skew + 2f) {
-                        val fillPath = Path().apply {
-                            moveTo(skew, 0f)
-                            lineTo(fillW, 0f)
-                            lineTo((fillW - skew).coerceAtLeast(0f), h)
-                            lineTo(0f, h)
-                            close()
-                        }
-                        drawPath(
-                            path = fillPath,
-                            brush = Brush.horizontalGradient(
-                                listOf(ElectricBlue, CyberCyan, HudStartAmber, HudStartYellow)
+                        clipPath(trackPath) {
+                            val fillPath = Path().apply {
+                                moveTo(skew, 0f)
+                                lineTo(fillW, 0f)
+                                lineTo((fillW - skew).coerceAtLeast(0f), h)
+                                lineTo(0f, h)
+                                close()
+                            }
+                            drawPath(
+                                path = fillPath,
+                                brush = Brush.horizontalGradient(
+                                    listOf(HudStartAmber, TacticalGoldBright, Color(0xFFFFF49C))
+                                )
                             )
-                        )
-                        val gleamX = w * shimmerOffset
-                        if (gleamX in 0f..fillW) {
-                            drawLine(
-                                color = Color(0x99FFFFFF),
-                                start = Offset(gleamX, 0f),
-                                end = Offset(gleamX - skew * 1.4f, h),
-                                strokeWidth = 10f
-                            )
+                            val gleamX = w * shimmerOffset
+                            if (gleamX in 0f..fillW) {
+                                drawPath(
+                                    Path().apply {
+                                        moveTo(gleamX + 10f, 0f)
+                                        lineTo(gleamX + 24f, 0f)
+                                        lineTo(gleamX + 14f - skew, h)
+                                        lineTo(gleamX - skew, h)
+                                        close()
+                                    },
+                                    color = Color(0x70FFFFFF)
+                                )
+                            }
                         }
                     }
 
-                    // Crisp glowing edge frame
                     drawPath(
                         path = trackPath,
-                        color = Color(0x8838BDF8),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f)
+                        color = TacticalSteelBorder,
+                        style = Stroke(width = 1.6f)
                     )
                 }
             }

@@ -92,6 +92,10 @@ import com.example.data.GlooSkinCatalog
 import com.example.data.ShopCategory
 import com.example.data.ShopItemDef
 import com.example.data.ShopSubTab
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.example.ui.theme.BarlowCondensedFont
 import com.example.data.UserProfile
 import org.json.JSONObject
 
@@ -1183,30 +1187,72 @@ private fun ShopPrimaryCtaButton(
         isOwned && item.kind == "GLOO_SKIN" -> Icons.Filled.Shield
         else -> Icons.Filled.ShoppingCart
     }
-    Button(
-        onClick = onClick,
-        enabled = !isMissingModel && !isEquipped && (isOwned || canAfford),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (isOwned) ShopNeonCyan else ShopNeonYellow,
-            contentColor = ShopBgNavy,
-            disabledContainerColor = if (isEquipped) Color(0x4410B981) else Color(0xFF1E293B),
-            disabledContentColor = if (isEquipped) Color(0xFF6EE7B7) else Color(0xFF94A3B8)
-        ),
-        shape = RoundedCornerShape(10.dp),
+    val enabled = !isMissingModel && !isEquipped && (isOwned || canAfford)
+    val topCol = when {
+        !enabled && isEquipped -> Color(0xCC0D4F3B)
+        !enabled -> Color(0xE01A2230)
+        isOwned -> Color(0xFF38E8FF)
+        else -> TacticalGoldBright
+    }
+    val botCol = when {
+        !enabled && isEquipped -> Color(0xE0073327)
+        !enabled -> Color(0xE8101621)
+        isOwned -> Color(0xFF0891B2)
+        else -> TacticalGoldMid
+    }
+    val borderCol = when {
+        !enabled && isEquipped -> Color(0xFF10B981)
+        !enabled -> TacticalSteelBorder
+        isOwned -> Color(0xFF0E7490)
+        else -> TacticalGoldDeep
+    }
+    val inkCol = when {
+        !enabled && isEquipped -> Color(0xFF6EE7B7)
+        !enabled -> Color(0xFF94A3B8)
+        else -> TacticalGoldInk
+    }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .testTag("shop_buy_button")
+            .clip(TacticalChamferSm)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = if (enabled) TacticalGoldInk else Color.Transparent),
+                onClick = onClick
+            )
+            .testTag("shop_buy_button"),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(ctaIcon, contentDescription = null, modifier = Modifier.size(19.dp))
-        Spacer(Modifier.width(7.dp))
-        Text(
-            label,
-            fontWeight = FontWeight.Black,
-            fontStyle = FontStyle.Italic,
-            fontSize = 14.sp,
-            maxLines = 1
-        )
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawChamferPlate(
+                cutPx = 9f,
+                topColor = topCol,
+                bottomColor = botCol,
+                borderColor = borderCol,
+                strokePx = 1.8f,
+                topHighlight = if (enabled) Color(0xDDFFFBEB) else Color(0x28FFFFFF)
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        ) {
+            Icon(ctaIcon, contentDescription = null, tint = inkCol, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = label,
+                color = inkCol,
+                fontFamily = BarlowCondensedFont,
+                fontWeight = FontWeight.ExtraBold,
+                fontStyle = FontStyle.Italic,
+                letterSpacing = 0.8.sp,
+                fontSize = 16.sp,
+                maxLines = 1
+            )
+        }
     }
 }
 

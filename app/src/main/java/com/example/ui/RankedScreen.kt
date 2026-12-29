@@ -61,10 +61,13 @@ import androidx.compose.ui.unit.sp
 import com.example.data.RankedCatalog
 import com.example.data.RankedTierDef
 import com.example.data.UserProfile
+import com.example.ui.theme.BarlowCondensedFont
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.EmeraldReady
 import com.example.ui.theme.HudStartYellow
+import com.example.ui.theme.JetBrainsMonoFont
 import com.example.ui.theme.ObsidianDeep
+import com.example.ui.theme.RajdhaniFont
 import com.example.ui.theme.SunsetGold
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -107,11 +110,16 @@ fun RankedScreen(
                     modifier = Modifier.weight(1f).padding(end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        color = Color(0xCC0D1B32),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color(0x55FFFFFF))
-                    ) {
+                    Box(modifier = Modifier.clip(TacticalChamferSm)) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawChamferPlate(
+                                cutPx = 7f,
+                                topColor = TacticalCarbonTop,
+                                bottomColor = TacticalCarbonBottom,
+                                borderColor = TacticalSteelBorder,
+                                strokePx = 1.6f
+                            )
+                        }
                         IconButton(onClick = onBack, modifier = Modifier.testTag("ranked_back_button")) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
@@ -124,18 +132,20 @@ fun RankedScreen(
                     Column {
                         Text(
                             text = "RANQUEADA • TEMPORADA 1",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = rm.sp(19f),
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic
-                            ),
-                            color = HudStartYellow,
+                            fontFamily = BarlowCondensedFont,
+                            fontSize = rm.sp(21f),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = 0.8.sp,
+                            color = TacticalGoldBright,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "50 jogadores em todas as partidas • Suba de patente vencendo!",
-                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = RajdhaniFont,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = CyberCyan,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -143,19 +153,12 @@ fun RankedScreen(
                     }
                 }
 
-                Button(
-                    onClick = onPlayRanked,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = HudStartYellow,
-                        contentColor = ObsidianDeep
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.height(48.dp).testTag("ranked_play_button")
-                ) {
-                    Icon(Icons.Filled.SportsEsports, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("JOGAR AGORA", fontWeight = FontWeight.Black, fontSize = 13.sp)
-                }
+                TacticalStartButton(
+                    label = "JOGAR AGORA »",
+                    modifier = Modifier.width(168.dp),
+                    tag = "ranked_play_button",
+                    onClick = onPlayRanked
+                )
             }
 
             Spacer(Modifier.height(10.dp))
@@ -240,14 +243,12 @@ fun RankedScreen(
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
-                            LinearProgressIndicator(
-                                progress = { status.progressFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
-                                color = tierColor,
-                                trackColor = Color(0xFF1E293B)
+                            TacticalSegmentedProgressBar(
+                                progress = status.progressFraction,
+                                fillColor = tierColor,
+                                trackColor = Color(0xFF1E293B),
+                                segments = 12,
+                                heightDp = 7.dp
                             )
                         }
 
@@ -301,33 +302,43 @@ fun RankedScreen(
                                     Triple("SQUAD", "SQUAD", "4")
                                 ).forEach { (id, label, count) ->
                                     val selected = activeTeamMode == id
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (selected) HudStartYellow else Color(0xAA0F172A),
-                                        border = BorderStroke(
-                                            if (selected) 1.5.dp else 1.dp,
-                                            if (selected) HudStartYellow else CyberCyan.copy(alpha = 0.35f)
-                                        ),
+                                    Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
+                                            .clip(TacticalChamferSm)
                                             .clickable { onSelectTeamMode(id) }
-                                            .testTag("ranked_mode_${id.lowercase()}")
+                                            .testTag("ranked_mode_${id.lowercase()}"),
+                                        contentAlignment = Alignment.Center
                                     ) {
+                                        Canvas(modifier = Modifier.matchParentSize()) {
+                                            drawChamferPlate(
+                                                cutPx = 7f,
+                                                topColor = if (selected) TacticalGoldBright else TacticalCarbonTop,
+                                                bottomColor = if (selected) TacticalGoldMid else TacticalCarbonBottom,
+                                                borderColor = if (selected) TacticalGoldDeep else TacticalSteelBorder,
+                                                strokePx = if (selected) 2f else 1.5f,
+                                                cornerAccent = if (selected) null else CyberCyan.copy(alpha = 0.5f)
+                                            )
+                                        }
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Text(
                                                 text = label,
-                                                color = if (selected) ObsidianDeep else Color.White,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Black
+                                                fontFamily = BarlowCondensedFont,
+                                                color = if (selected) TacticalGoldInk else Color.White,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontStyle = FontStyle.Italic,
+                                                letterSpacing = 0.6.sp
                                             )
                                             Text(
                                                 text = "$count/EQUIPE • 50",
-                                                color = if (selected) ObsidianDeep.copy(alpha = 0.78f) else CyberCyan,
-                                                fontSize = 7.5.sp,
+                                                fontFamily = JetBrainsMonoFont,
+                                                color = if (selected) TacticalGoldInk.copy(alpha = 0.8f) else CyberCyan,
+                                                fontSize = 7.2.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -399,18 +410,22 @@ fun RankedScreen(
 
 @Composable
 private fun RankStatChip(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = Color(0xAA0F172A),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.4f)),
-        modifier = modifier
-    ) {
+    Box(modifier = modifier.clip(TacticalChamferSm)) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawChamferPlate(
+                cutPx = 6f,
+                topColor = TacticalCarbonTop,
+                bottomColor = TacticalCarbonBottom,
+                borderColor = color.copy(alpha = 0.5f),
+                strokePx = 1.4f
+            )
+        }
         Column(
-            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, color = color, fontWeight = FontWeight.Black, fontSize = 15.sp)
-            Text(label, color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, color = color, fontFamily = JetBrainsMonoFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(label, color = TextSecondary, fontFamily = BarlowCondensedFont, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

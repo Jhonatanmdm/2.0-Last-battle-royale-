@@ -490,6 +490,7 @@ internal fun TacticalSegmentedProgressBar(
 internal fun TacticalStartButton(
     label: String,
     modifier: Modifier = Modifier,
+    tag: String = "play_button",
     onClick: () -> Unit
 ) {
     val rm = LocalResponsiveMetrics.current
@@ -513,7 +514,7 @@ internal fun TacticalStartButton(
                 indication = ripple(color = ObsidianDeep),
                 onClick = onClick
             )
-            .testTag("play_button"),
+            .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

@@ -67,6 +67,10 @@ import com.example.data.UserProfile
 import com.example.data.VaultCatalog
 import com.example.data.VaultCategory
 import com.example.data.VaultItemDef
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import com.example.ui.theme.BarlowCondensedFont
 import com.example.data.WeaponDef
 
 private val WpnBgNavy = Color(0xFF050A16)
@@ -784,57 +788,89 @@ private fun WeaponStatsAndSkinsPanel(
 
             // ONLY Skin Equip CTA (no starting-weapon equip!)
             if (isSelectedSkinOwned) {
-                Button(
-                    onClick = onEquipSkin,
-                    enabled = !isSelectedSkinEquipped,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WpnYellow,
-                        contentColor = WpnBgNavy,
-                        disabledContainerColor = Color(0x4410B981),
-                        disabledContentColor = Color(0xFF6EE7B7)
-                    ),
-                    shape = RoundedCornerShape(9.dp),
+                val enabled = !isSelectedSkinEquipped
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .testTag("weapons_equip_skin_button")
+                        .clip(TacticalChamferSm)
+                        .clickable(
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = TacticalGoldInk),
+                            onClick = onEquipSkin
+                        )
+                        .testTag("weapons_equip_skin_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (isSelectedSkinEquipped) Icons.Filled.CheckCircle else Icons.Filled.Style,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (isSelectedSkinEquipped) "SKIN EQUIPADA NESTA ARMA" else "EQUIPAR SKIN",
-                        fontWeight = FontWeight.Black,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 12.sp,
-                        maxLines = 1
-                    )
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawChamferPlate(
+                            cutPx = 8f,
+                            topColor = if (enabled) TacticalGoldBright else Color(0xCC0D4F3B),
+                            bottomColor = if (enabled) TacticalGoldMid else Color(0xE0073327),
+                            borderColor = if (enabled) TacticalGoldDeep else WpnEmerald,
+                            strokePx = 1.8f,
+                            topHighlight = if (enabled) Color(0xDDFFFBEB) else Color(0x33FFFFFF)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (isSelectedSkinEquipped) Icons.Filled.CheckCircle else Icons.Filled.Style,
+                            contentDescription = null,
+                            tint = if (enabled) TacticalGoldInk else Color(0xFF6EE7B7),
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (isSelectedSkinEquipped) "SKIN EQUIPADA NESTA ARMA" else "EQUIPAR SKIN",
+                            color = if (enabled) TacticalGoldInk else Color(0xFF6EE7B7),
+                            fontFamily = BarlowCondensedFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 14.5.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             } else {
-                Button(
-                    onClick = onGoShop,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WpnCyan,
-                        contentColor = WpnBgNavy
-                    ),
-                    shape = RoundedCornerShape(9.dp),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .testTag("weapons_go_shop_button")
+                        .clip(TacticalChamferSm)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = TacticalGoldInk),
+                            onClick = onGoShop
+                        )
+                        .testTag("weapons_go_shop_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "OBTER SKIN NA LOJA",
-                        fontWeight = FontWeight.Black,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 12.sp,
-                        maxLines = 1
-                    )
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawChamferPlate(
+                            cutPx = 8f,
+                            topColor = Color(0xFF38E8FF),
+                            bottomColor = Color(0xFF0891B2),
+                            borderColor = Color(0xFF0E7490),
+                            strokePx = 1.8f,
+                            topHighlight = Color(0xDDFFFFFF)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = TacticalGoldInk, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "OBTER SKIN NA LOJA",
+                            color = TacticalGoldInk,
+                            fontFamily = BarlowCondensedFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 14.5.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

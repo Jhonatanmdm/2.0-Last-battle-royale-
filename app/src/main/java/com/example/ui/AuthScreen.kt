@@ -72,14 +72,15 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.example.ui.theme.BarlowCondensedFont
 import com.example.ui.theme.CyberCyan
-import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.EmeraldReady
-import com.example.ui.theme.HudDarkGlass
-import com.example.ui.theme.HudStartAmber
-import com.example.ui.theme.HudStartYellow
+import com.example.ui.theme.JetBrainsMonoFont
 import com.example.ui.theme.MoltenOrange
 import com.example.ui.theme.ObsidianDeep
+import com.example.ui.theme.RajdhaniFont
 import com.example.ui.theme.SunsetGold
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -366,11 +367,17 @@ fun AuthScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = HudDarkGlass,
-                    border = BorderStroke(1.dp, SunsetGold.copy(alpha = 0.72f))
-                ) {
+                Box(modifier = Modifier.clip(TacticalChamferSm)) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawChamferPlate(
+                            cutPx = 7f,
+                            topColor = TacticalCarbonTop,
+                            bottomColor = TacticalCarbonBottom,
+                            borderColor = TacticalGoldMid.copy(alpha = 0.78f),
+                            strokePx = 1.6f,
+                            cornerAccent = TacticalGoldBright
+                        )
+                    }
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -380,16 +387,16 @@ fun AuthScreen(
                             contentDescription = "Emblema Last Stand Battle Royale",
                             modifier = Modifier
                                 .size(24.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(TacticalChamferSm)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "ILHA SOLARIS  •  TEMPORADA 1",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
-                            ),
-                            color = SunsetGold
+                            fontFamily = BarlowCondensedFont,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            color = TacticalGoldBright
                         )
                     }
                 }
@@ -456,7 +463,7 @@ fun AuthScreen(
                     horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 10.dp else 14.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Primary slanted golden-yellow Google Sign-In button
+                    // Primary forged gold slanted Google Sign-In button
                     Box(
                         modifier = Modifier
                             .weight(1.2f)
@@ -487,86 +494,110 @@ fun AuthScreen(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val w = size.width
                             val h = size.height
-                            val slant = 16f
+                            val slant = h * 0.28f
+                            val topH = h - 3f
+                            val basePath = Path().apply {
+                                moveTo(slant + 2f, 3f)
+                                lineTo(w, 3f)
+                                lineTo(w - slant * 0.6f, h)
+                                lineTo(2f, h)
+                                close()
+                            }
+                            drawPath(basePath, color = Color(0xE6080C14))
                             val path = Path().apply {
                                 moveTo(slant, 0f)
-                                lineTo(w, 0f)
-                                lineTo(w - slant * 0.65f, h)
-                                lineTo(0f, h)
+                                lineTo(w - 2f, 0f)
+                                lineTo(w - 2f - slant * 0.6f, topH)
+                                lineTo(0f, topH)
                                 close()
                             }
                             drawPath(
                                 path = path,
-                                brush = Brush.verticalGradient(listOf(HudStartYellow, HudStartAmber))
+                                brush = Brush.verticalGradient(listOf(TacticalGoldBright, TacticalGoldMid))
                             )
-                            for (i in 0 until 2) {
-                                val xOff = 10f + i * 13f
-                                drawLine(
-                                    color = Color(0xC20B0F19),
-                                    start = Offset(xOff + 8f, 0f),
-                                    end = Offset(xOff - 5f, h),
-                                    strokeWidth = 5f
+                            clipPath(path) {
+                                for (i in 0 until 2) {
+                                    val xOff = 10f + i * 11f
+                                    drawPath(
+                                        Path().apply {
+                                            moveTo(xOff + slant * 0.5f, 0f)
+                                            lineTo(xOff + slant * 0.5f + 5f, 0f)
+                                            lineTo(xOff + 5f, topH)
+                                            lineTo(xOff, topH)
+                                            close()
+                                        },
+                                        color = Color(0xD8101318)
+                                    )
+                                }
+                                val sx = w * shimmerX
+                                drawPath(
+                                    Path().apply {
+                                        moveTo(sx + 14f, 0f)
+                                        lineTo(sx + 30f, 0f)
+                                        lineTo(sx + 8f, topH)
+                                        lineTo(sx - 8f, topH)
+                                        close()
+                                    },
+                                    color = Color(0x46FFFDF0)
                                 )
                             }
-                            val sx = w * shimmerX
-                            drawLine(
-                                color = Color(0x66FFFFFF),
-                                start = Offset(sx + 16f, 0f),
-                                end = Offset(sx - 16f, h),
-                                strokeWidth = 20f
-                            )
-                            drawLine(
-                                color = Color(0xEEFFFFFF),
-                                start = Offset(slant + 2f, 2f),
-                                end = Offset(w - 2f, 2f),
-                                strokeWidth = 2.2f
-                            )
+                            drawLine(Color(0xF0FFFBEB), Offset(slant + 2f, 1.8f), Offset(w - 4f, 1.8f), strokeWidth = 2f)
+                            drawLine(TacticalGoldDeep, Offset(1f, topH - 1.8f), Offset(w - 3f - slant * 0.6f, topH - 1.8f), strokeWidth = 3f)
+                            drawPath(path, color = Color(0xFF704200), style = Stroke(width = 1.6f))
                         }
                         if (isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = ObsidianDeep,
+                                color = TacticalGoldInk,
                                 strokeWidth = 2.5.dp
                             )
                         } else {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(start = 14.dp)
+                                modifier = Modifier.padding(start = 16.dp, bottom = 3.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Login,
                                     contentDescription = null,
-                                    tint = ObsidianDeep,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = TacticalGoldInk,
+                                    modifier = Modifier.size(19.dp)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(7.dp))
                                 Text(
                                     text = "ENTRAR COM GOOGLE",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Black,
-                                        fontStyle = FontStyle.Italic,
-                                        letterSpacing = 0.8.sp
-                                    ),
-                                    color = ObsidianDeep
+                                    fontFamily = BarlowCondensedFont,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontStyle = FontStyle.Italic,
+                                    letterSpacing = 0.8.sp,
+                                    color = TacticalGoldInk
                                 )
                             }
                         }
                     }
 
-                    // Secondary sleek translucent tactical Guest button
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = HudDarkGlass,
-                        border = BorderStroke(1.5.dp, ElectricBlue),
+                    // Secondary chamfered dark-carbon Guest button
+                    Box(
                         modifier = Modifier
                             .weight(1.0f)
                             .height(50.dp)
+                            .clip(TacticalChamferSm)
                             .clickable(enabled = !isLoading, onClick = onContinueWithoutGoogle)
-                            .testTag("continue_without_google_button")
+                            .testTag("continue_without_google_button"),
+                        contentAlignment = Alignment.Center
                     ) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawChamferPlate(
+                                cutPx = 10f,
+                                topColor = TacticalCarbonTop,
+                                bottomColor = TacticalCarbonBottom,
+                                borderColor = TacticalSteelBorder,
+                                strokePx = 1.8f,
+                                cornerAccent = CyberCyan
+                            )
+                        }
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -574,17 +605,18 @@ fun AuthScreen(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = null,
                                 tint = CyberCyan,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text(
                                 text = "JOGAR SEM GOOGLE",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.6.sp
-                                ),
-                                color = TextPrimary
+                                fontFamily = BarlowCondensedFont,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontStyle = FontStyle.Italic,
+                                letterSpacing = 0.6.sp,
+                                color = TextPrimary,
+                                maxLines = 1
                             )
                         }
                     }
@@ -619,14 +651,21 @@ fun AuthScreen(
 
 @Composable
 private fun InfoPill(text: String, accent: Color) {
-    Surface(
-        shape = RoundedCornerShape(5.dp),
-        color = HudDarkGlass,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.7f))
-    ) {
+    Box(modifier = Modifier.clip(TacticalChamferSm)) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawChamferPlate(
+                cutPx = 6f,
+                topColor = TacticalCarbonTop,
+                bottomColor = TacticalCarbonBottom,
+                borderColor = accent.copy(alpha = 0.65f),
+                strokePx = 1.4f
+            )
+        }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+            fontFamily = JetBrainsMonoFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 9.5.sp,
             color = accent,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
