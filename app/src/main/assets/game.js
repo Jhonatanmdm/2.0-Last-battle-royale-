@@ -738,7 +738,13 @@ function deployGlooWall() {
   const rotY = player.yaw;
 
   ensureGlooTemplate().then((tpl) => {
-    if (!tpl || !matchWorld || mode !== "MATCH") return;
+    if (!tpl || !matchWorld || mode !== "MATCH") {
+      if (mode === "MATCH" && !player.matchEnded) {
+        player.glooWalls++;
+        pushHud();
+      }
+      return;
+    }
     const wall = tpl.clone(true);
     matchWorld.registerWorldGlooWall(wall, gx, gy, gz, rotY);
     spawnSparks(new THREE.Vector3(gx, gy + 0.9, gz), 0x7dd3fc, 16, 11);
@@ -771,11 +777,11 @@ function explodeAt(x, y, z, radius = 11.5, sourceLabel = "Você (Granada)") {
       const dmg = Math.round(135 * (1 - d / radius));
       b.hp -= dmg;
       b.rig.kickHitFlash();
-      spawnDamageNumber(new THREE.Vector3(b.x, b.y + 1.5, b.z), dmg, dmg >= 80);
+      spawnDamageNumber(new THREE.Vector3(b.x, b.y + 1.5, b.z), dmg, dmg >= 80 ? "crit" : "body");
       if (b.hp <= 0) {
-        showHitMarker(true);
-        soundEngine.playHit(true, true);
-        eliminateBot(b, sourceLabel, true, true);
+        showHitMarker(false);
+        soundEngine.playHit(false, true);
+        eliminateBot(b, sourceLabel, true, false);
       }
     }
   });
@@ -1036,6 +1042,7 @@ function recycleBotFromVirtual(bot, now) {
   bot.recycleAt = 0;
   bot.deathRemoveAt = 0;
   bot.muzzleOffAt = 0;
+  bot.lastAttackerWeapon = null;
   if (bot.rig && bot.rig.muzzle) bot.rig.muzzle.visible = false;
   bot.goalX = player.zoneCenterX + (Math.random() - 0.5) * Math.max(16, player.zoneRadius * 0.65);
   bot.goalZ = player.zoneCenterZ + (Math.random() - 0.5) * Math.max(16, player.zoneRadius * 0.65);
@@ -1096,6 +1103,9 @@ function disposeMatchWorld() {
   }
   bots.length = 0;
   remotePlayers.clear();
+  if (matchWorld.lootItems) matchWorld.lootItems.length = 0;
+  if (matchWorld.glooWalls) matchWorld.glooWalls.length = 0;
+  if (matchWorld.explosiveBarrels) matchWorld.explosiveBarrels.length = 0;
   if (matchWorld.scene) {
     matchWorld.scene.clear();
   }
@@ -1309,7 +1319,7 @@ function startReload() {
 
 function switchWeapon(nextWeaponId) {
   if (!nextWeaponId || !WEAPON_STATS[nextWeaponId] || nextWeaponId === selectedWeaponId) return;
-  const ownedSlots = [player.weaponSlots.primary, player.weaponSlots.secondary, player.weaponSlots.pistol, "melee_fists"];
+  const ownedSlots = [player.weaponSlots.primary, player.weaponSlots.secondary, player.weaponSlots.pistol, player.weaponSlots.melee, "melee_fists"];
   if (!ownedSlots.includes(nextWeaponId)) return;
   // Save current ammo state
   if (selectedWeaponId !== "melee_fists" && selectedWeaponId !== "melee_katana_cobra") {
@@ -1464,7 +1474,7 @@ function applyAimAssist() {
       bestAngleDiff = Math.abs(diff);
       bestTargetYaw = player.yaw + diff * 0.22;
     }
-  });
+  }
   if (bestTargetYaw !== null) player.yaw = bestTargetYaw;
 }
 
@@ -1911,6 +1921,7 @@ function updateBots(dt, now, t) {
           } else {
             if (Math.random() < 0.55) {
               target.bot.hp -= 18 + Math.floor(Math.random() * 14);
+              target.bot.lastAttackerWeapon = b.weaponId || "ar_valkyrie";
               target.bot.vx = (target.bot.vx || 0) + (dx / bestDist) * 2.8;
               target.bot.vz = (target.bot.vz || 0) + (dz / bestDist) * 2.8;
               target.bot.rig.kickHitFlash(dx / bestDist, dz / bestDist);
@@ -3397,6 +3408,7 @@ window.LBR = {
         });
       }
     } else if (shopPreviewType === "FASHION") {
+      if (typeof lobbyRig.stopEmote === "function") lobbyRig.stopEmote();
       lobbyRig.setCharacter(shopPreviewCharId || selectedCharId);
       if (typeof lobbyRig.setFashionStyle === "function" && shopPreviewFashion) {
         lobbyRig.setFashionStyle(shopPreviewFashion);
@@ -3406,6 +3418,7 @@ window.LBR = {
       }
       lobbyRig.setWeaponSkin(selectedSkinId);
     } else {
+      if (typeof lobbyRig.stopEmote === "function") lobbyRig.stopEmote();
       lobbyRig.setCharacter(shopPreviewCharId);
       if (savedVaultLoadout && savedVaultLoadout.backpackId && typeof lobbyRig.setBackpackStyle === "function") {
         lobbyRig.setBackpackStyle(savedVaultLoadout.backpackId);
@@ -3448,6 +3461,9 @@ window.LBR = {
       lobbyYawVel = 0;
       if (p.thumbKey) scheduleThumbCapture(p.thumbKey, "GLOO");
       return;
+    }
+    if (vaultPreviewType !== "EMOTE" && typeof lobbyRig.stopEmote === "function") {
+      lobbyRig.stopEmote();
     }
     if (vaultPreviewType === "CHARACTER") {
       lobbyRig.setCharacter(p.charId || selectedCharId);
@@ -3630,7 +3646,16 @@ window.LBR = {
         matchWorld.scene.add(hitBox);
         const labelEl = document.createElement("div");
         labelEl.className = "tag";
-        labelEl.innerHTML = `${p.displayName || "Jogador"}<div class="hpbar"><div class="hpfill" style="width:100%"></div></div>`;
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = p.displayName || "Jogador";
+        const hpBar = document.createElement("div");
+        hpBar.className = "hpbar";
+        const hpFill = document.createElement("div");
+        hpFill.className = "hpfill";
+        hpFill.style.width = "100%";
+        hpBar.appendChild(hpFill);
+        labelEl.appendChild(nameSpan);
+        labelEl.appendChild(hpBar);
         labelsLayer.appendChild(labelEl);
         rp = { rig, hitBox, data: p, labelEl, lastFireSeq: p.fireSeq || 0 };
         remotePlayers.set(p.playerId, rp);

@@ -119,6 +119,8 @@ export function buildLobbyScene(isSoftwareGl = false) {
     lobbyBgTex = tex;
     updateBgAspect();
     if (!inVaultMode) scene.background = tex;
+  }, undefined, (err) => {
+    console.warn("Falha ao carregar img_lobby_bg.jpg:", err);
   });
   scene.background = new THREE.Color(0x1a5fa8);
 
@@ -473,7 +475,8 @@ export function buildLobbyScene(isSoftwareGl = false) {
       customPack.userData.isProceduralPreview = true;
       // Orient outward face (+Z towards viewer initially) for clean Shop showcase
       customPack.rotation.y = Math.PI;
-      normalizeAndAttachItem(customPack, modelId === "pack_dragon_wings" ? 1.82 : 1.48, false);
+      const isWinged = modelId === "pack_dragon_wings" || modelId === "pack_shadow_dragon";
+      normalizeAndAttachItem(customPack, isWinged ? 1.82 : 1.48, false);
       if (typeof onReady === "function") onReady(modelId, variantId);
     }
   }

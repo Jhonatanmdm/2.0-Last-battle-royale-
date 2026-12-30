@@ -66,6 +66,7 @@ export function loadGlbModel(path, opts = {}) {
       },
       undefined,
       (err) => {
+        modelCache.delete(cacheKey);
         reportGlbError(`Falha ao carregar ${path}: ${(err && err.message) || err}`);
         resolve(new THREE.Group());
       }
@@ -121,9 +122,6 @@ function clampTextureInPlace(tex, maxDim, seenImages) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
-    if (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap && typeof img.close === "function") {
-      try { img.close(); } catch (_) {}
-    }
   } catch (_) {}
 }
 
@@ -225,12 +223,14 @@ export function loadClampedGlbModel(path, opts = {}) {
           });
           resolve(gltf.scene);
         } catch (err) {
+          modelCache.delete(cacheKey);
           reportGlbError(`Erro ao preparar ${path}: ${(err && err.message) || err}`);
           resolve(new THREE.Group());
         }
       },
       undefined,
       (err) => {
+        modelCache.delete(cacheKey);
         reportGlbError(`Falha ao carregar ${path}: ${(err && err.message) || err}`);
         resolve(new THREE.Group());
       }
@@ -632,6 +632,7 @@ export function loadBackpackTemplate(isSoftwareGl = false) {
       cacheKey: "mochila_raw_" + maxTexDim,
     }).then((raw) => {
       if (!raw || raw.children.length === 0) {
+        backpackPromise = null;
         resolve(null);
         return;
       }
@@ -658,6 +659,7 @@ export function loadBackpackTemplate(isSoftwareGl = false) {
         holder.add(raw);
         resolve(holder);
       } catch (err) {
+        backpackPromise = null;
         reportGlbError("Erro ao preparar mochila_militar.glb: " + ((err && err.message) || err));
         resolve(null);
       }
@@ -681,6 +683,7 @@ export function loadElectrifyBunnyBackpackTemplate(isSoftwareGl = false) {
       cacheKey: "electrify_bunny_raw_" + maxTexDim,
     }).then((raw) => {
       if (!raw || raw.children.length === 0) {
+        bunnyBackpackPromise = null;
         resolve(null);
         return;
       }
@@ -704,6 +707,7 @@ export function loadElectrifyBunnyBackpackTemplate(isSoftwareGl = false) {
         holder.add(raw);
         resolve(holder);
       } catch (err) {
+        bunnyBackpackPromise = null;
         reportGlbError("Erro ao preparar electrify_bunny_free_fire_backpack.glb: " + ((err && err.message) || err));
         resolve(null);
       }
@@ -738,7 +742,10 @@ function createNormalizedGlbLoader(path, opts = {}) {
       disableLights: true,
       cacheKey: `${path}_norm_${maxTexDim}`,
     }).then((raw) => {
-      if (!raw || raw.children.length === 0) return null;
+      if (!raw || raw.children.length === 0) {
+        promise = null;
+        return null;
+      }
       try {
         raw.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(raw);
@@ -842,11 +849,15 @@ function loadRamAirParachuteTemplate() {
           wrap.add(inner);
           resolve(wrap);
         } catch (_) {
+          _ramChutePromise = null;
           resolve(null);
         }
       },
       undefined,
-      () => resolve(null)
+      () => {
+        _ramChutePromise = null;
+        resolve(null);
+      }
     );
   });
   return _ramChutePromise.then((g) => (g ? g.clone(true) : null));
@@ -864,7 +875,10 @@ export function loadSimpleParachuteTemplate() {
     doubleSide: true,
     cacheKey: "parachute_simple_" + maxTexDim,
   }).then((raw) => {
-    if (!raw || raw.children.length === 0) return null;
+    if (!raw || raw.children.length === 0) {
+      _simpleChutePromise = null;
+      return null;
+    }
     try {
       raw.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(raw);
@@ -892,6 +906,7 @@ export function loadSimpleParachuteTemplate() {
       wrap.add(raw);
       return wrap;
     } catch (_) {
+      _simpleChutePromise = null;
       return null;
     }
   });
@@ -980,12 +995,14 @@ function loadAnimatedGlbAsset(path, opts = {}) {
           }
           resolve({ scene: root, animations: gltf.animations || [] });
         } catch (err) {
+          _animatedGlbCache.delete(cacheKey);
           reportGlbError(`Erro ao carregar animado ${path}: ${(err && err.message) || err}`);
           resolve(null);
         }
       },
       undefined,
       (err) => {
+        _animatedGlbCache.delete(cacheKey);
         reportGlbError(`Falha ao carregar ${path}: ${(err && err.message) || err}`);
         resolve(null);
       }
@@ -1226,6 +1243,17 @@ function _smooth01(edge0, edge1, x) {
 
 function autoRigStaticHumanoid(holder, charId) {
   if (!holder) return null;
+  // Isolate holder at identity origin so world position/yaw/scale NEVER corrupts bone rest frames or skin weights!
+  const savedParent = holder.parent;
+  const savedPos = holder.position.clone();
+  const savedQuat = holder.quaternion.clone();
+  const savedScale = holder.scale.clone();
+  if (savedParent) savedParent.remove(holder);
+  holder.position.set(0, 0, 0);
+  holder.quaternion.identity();
+  holder.scale.set(1, 1, 1);
+
+  try {
   let alreadySkinned = false;
   const staticMeshes = [];
   holder.updateMatrixWorld(true);
@@ -1461,6 +1489,13 @@ function autoRigStaticHumanoid(holder, charId) {
 
   holder.updateMatrixWorld(true);
   return { skeleton, bones, boneCount: bones.length };
+  } finally {
+    holder.position.copy(savedPos);
+    holder.quaternion.copy(savedQuat);
+    holder.scale.copy(savedScale);
+    if (savedParent) savedParent.add(holder);
+    holder.updateMatrixWorld(true);
+  }
 }
 
 function createGlbPoseDriver(assetData, clipName = null) {
@@ -2137,7 +2172,10 @@ function loadChickenPetGltf() {
           resolve(gltf);
         },
         undefined,
-        () => resolve(null)
+        () => {
+          _chickenPetPromise = null;
+          resolve(null);
+        }
       );
     });
   }
@@ -2272,12 +2310,14 @@ function loadSteveAegisSource() {
           });
           resolve(gltf.scene);
         } catch (err) {
+          _stevePromise = null;
           reportGlbError("Steve Aegis parse failed: " + err);
           resolve(null);
         }
       },
       undefined,
       (err) => {
+        _stevePromise = null;
         reportGlbError("Falha ao carregar safety_first_steve: " + err);
         resolve(null);
       }
@@ -2373,7 +2413,10 @@ function createChiselHalfLoader(keepNames, keepLeftFallback, name) {
       disableLights: true,
       cacheKey: `./models/chisel_dream.glb_norm_${maxTexDim}`,
     }).then((raw) => {
-      if (!raw || raw.children.length === 0) return null;
+      if (!raw || raw.children.length === 0) {
+        promise = null;
+        return null;
+      }
       try {
         raw.updateMatrixWorld(true);
         const meshes = [];
@@ -3005,7 +3048,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     weaponMountSlot.visible = false;
     torsoPivot.add(weaponMountSlot);
 
-    const packAnchor = PACK_ANCHORS[name] || { x: 0, y: 1.16, z: -0.11, scale: 0.88 };
+    const packAnchor = { ...(PACK_ANCHORS[name] || { x: 0, y: 1.16, z: -0.11, scale: 0.88 }) };
     const packMountSlot = new THREE.Group();
     packMountSlot.position.set(packAnchor.x, packAnchor.y, packAnchor.z);
     torsoPivot.add(packMountSlot);
@@ -3042,24 +3085,16 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         if (slot.loaded || slot.loading) return;
         slot.loading = true;
         loaderFn(isSoftwareGl).then((mesh) => {
-          if (!mesh) return;
-          group.remove(ring);
-          torsoPivot.add(mesh);
-          // Universal upper-back calibration so backpacks always sit flush on the character's rear torso
-          try {
-            mesh.updateMatrixWorld(true);
-            const mb = new THREE.Box3().setFromObject(mesh);
-            const mSize = new THREE.Vector3();
-            mb.getSize(mSize);
-            if (Number.isFinite(mSize.y) && mSize.y > 0.8) {
-              const targetY = mb.min.y + mSize.y * 0.69;
-              const safeBackZ = Math.min(packAnchor.z, -0.105);
-              packMountSlot.position.set(0, targetY, safeBackZ);
-            }
-          } catch (_) {}
-          // Normalize dark dead-metal PBR exports so characters stay crisp & vibrant in daylight and shadow
+          if (!mesh) {
+            slot.loading = false;
+            return;
+          }
+          let meshCount = 0;
           mesh.traverse((c) => {
-            if (!c.isMesh || !c.material) return;
+            if (!c.isMesh) return;
+            meshCount++;
+            c.frustumCulled = false;
+            if (!c.material) return;
             const mats = Array.isArray(c.material) ? c.material : [c.material];
             mats.forEach((m) => {
               if (!m) return;
@@ -3071,24 +3106,59 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
               }
               if (typeof m.roughness === "number" && m.roughness > 0.88) m.roughness = 0.72;
               if ("envMapIntensity" in m) m.envMapIntensity = 1.15;
+              m.side = THREE.DoubleSide;
+              m.needsUpdate = true;
             });
           });
-          // Automatically build a real 20-bone SkinnedMesh skeleton on static unrigged GLB bundles!
+          if (meshCount === 0) {
+            slot.loading = false;
+            return;
+          }
+          // Calibrate backpack anchor and auto-rig BEFORE attaching to torsoPivot (strict local space!)
           try {
-            const rigged = autoRigStaticHumanoid(mesh, name);
+            mesh.position.set(0, 0, 0);
+            mesh.quaternion.identity();
+            mesh.scale.set(1, 1, 1);
+            mesh.updateMatrixWorld(true);
+            const mb = new THREE.Box3().setFromObject(mesh);
+            const mSize = new THREE.Vector3();
+            mb.getSize(mSize);
+            if (Number.isFinite(mSize.y) && mSize.y > 0.8) {
+              const targetY = THREE.MathUtils.clamp(mb.min.y + mSize.y * 0.69, 0.95, 1.38);
+              const safeBackZ = Math.min(packAnchor.z, -0.105);
+              packAnchor.y = targetY;
+              packAnchor.z = safeBackZ;
+              packMountSlot.position.set(0, targetY, safeBackZ);
+            }
+          } catch (_) {}
+          let rigged = null;
+          try {
+            rigged = autoRigStaticHumanoid(mesh, name);
             if (rigged) {
               slot.skeleton = rigged.skeleton;
-              slot.retargetRig = captureCanonicalRigData(mesh, torsoPivot, true);
-              slot.retargetBones = slot.retargetRig.bones;
             }
           } catch (err) {
             reportGlbError(`Auto-rig warning (${name}): ${(err && err.message) || err}`);
           }
+          group.remove(ring);
+          torsoPivot.add(mesh);
+          if (rigged) {
+            try {
+              slot.retargetRig = captureCanonicalRigData(mesh, torsoPivot, true);
+              slot.retargetBones = slot.retargetRig.bones;
+            } catch (err) {
+              reportGlbError(`Retarget capture warning (${name}): ${(err && err.message) || err}`);
+            }
+          }
           slot.loaded = true;
+          slot.loading = false;
           try {
+            if (typeof syncActiveVisibility === "function") syncActiveVisibility();
             if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
             if (slot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(slot.weaponModel, rig.skinId);
           } catch (_) {}
+        }).catch(() => {
+          slot.loading = false;
         });
       },
     };
@@ -3108,7 +3178,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (soldierSlot.loaded || soldierSlot.loading) return;
     soldierSlot.loading = true;
     loadFuturisticSoldierAsset().then((data) => {
-      if (!data || !data.scene) return;
+      if (!data || !data.scene) {
+        soldierSlot.loading = false;
+        return;
+      }
       const cloned = cloneSkinnedRoot(data.scene);
       soldierSlot.group.remove(soldierSlot.ring);
       soldierSlot.torsoPivot.add(cloned);
@@ -3128,10 +3201,14 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         soldierSlot.mixer = mixer;
       }
       soldierSlot.loaded = true;
+      soldierSlot.loading = false;
       try {
+        if (typeof syncActiveVisibility === "function") syncActiveVisibility();
         if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
         if (soldierSlot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(soldierSlot.weaponModel, rig.skinId);
       } catch (_) {}
+    }).catch(() => {
+      soldierSlot.loading = false;
     });
   };
   const splatterSlot = createBundleSlot("splatterella", CHARACTER_PALETTES.splatterella.accent, () => Promise.resolve(null));
@@ -3143,7 +3220,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (splatterSlot.loaded || splatterSlot.loading) return;
     splatterSlot.loading = true;
     loadSplatterellaAsset().then((data) => {
-      if (!data || !data.scene) return;
+      if (!data || !data.scene) {
+        splatterSlot.loading = false;
+        return;
+      }
       const cloned = cloneSkinnedRoot(data.scene);
       splatterSlot.group.remove(splatterSlot.ring);
       splatterSlot.torsoPivot.add(cloned);
@@ -3157,10 +3237,14 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         splatterSlot.mainAction = action;
       }
       splatterSlot.loaded = true;
+      splatterSlot.loading = false;
       try {
+        if (typeof syncActiveVisibility === "function") syncActiveVisibility();
         if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
         if (splatterSlot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(splatterSlot.weaponModel, rig.skinId);
       } catch (_) {}
+    }).catch(() => {
+      splatterSlot.loading = false;
     });
   };
   // Local per-rig cache of resolved real GLB animation drivers + priority Animation Controller
@@ -3227,7 +3311,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (steveSlot.loaded || steveSlot.loading) return;
     steveSlot.loading = true;
     loadSteveAegisSource().then((src) => {
-      if (!src) return;
+      if (!src) {
+        steveSlot.loading = false;
+        return;
+      }
       const inst = buildSteveInstance(src);
       steveSlot.group.remove(steveSlot.ring);
       steveSlot.torsoPivot.add(inst.wrapper);
@@ -3236,6 +3323,12 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       steveSlot.retargetRig = captureCanonicalRigData(inst.wrapper, steveSlot.torsoPivot, false);
       steveSlot.retargetBones = steveSlot.retargetRig.bones;
       steveSlot.loaded = true;
+      steveSlot.loading = false;
+      try {
+        if (typeof syncActiveVisibility === "function") syncActiveVisibility();
+      } catch (_) {}
+    }).catch(() => {
+      steveSlot.loading = false;
     });
   };
   if (currentCharId === "chisel_dream") chiselSlot.ensureLoaded();
@@ -3659,7 +3752,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   proceduralPackMount.add(packAura);
 
   function syncActiveVisibility() {
-    // Always keep the player's OWN equipped character visible — emotes animate this character directly!
+    // Always keep the player's OWN equipped character visible — and show procedural fallback while any GLB loads!
     const isChisel = currentCharId === "chisel_dream";
     const isChiselBeta = currentCharId === "chisel_dream_beta";
     const isKaelen = currentCharId === "kaelen";
@@ -3668,15 +3761,29 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     const isSoldier = currentCharId === "futuristic_soldier";
     const isSplatter = currentCharId === "splatterella";
     const isSteve = currentCharId === "steve_aegis";
+    const activeSlot = getActiveSlotForChar(currentCharId);
+    const slotLoaded = activeSlot ? !!activeSlot.loaded : false;
+    const showFallback = isKaelen || (activeSlot ? !slotLoaded : true);
     customGroup.visible = false;
-    proceduralGroup.visible = isKaelen;
-    chiselSlot.group.visible = isChisel;
-    chiselBetaSlot.group.visible = isChiselBeta;
-    boneSlot.group.visible = isBone;
-    defierSlot.group.visible = isDefier;
-    soldierSlot.group.visible = isSoldier;
-    splatterSlot.group.visible = isSplatter;
-    steveSlot.group.visible = isSteve;
+    proceduralGroup.visible = showFallback;
+    if (showFallback && !isKaelen) {
+      const p = CHARACTER_PALETTES[currentCharId] || CHARACTER_PALETTES.defiers_anthem;
+      primaryMat.color.setHex(p.primary);
+      hoodieMat.color.setHex(p.primary);
+      armorMat.color.setHex(p.armor);
+      accentMat.color.setHex(p.accent);
+      accentMat.emissive.setHex(p.accent);
+      visorMat.color.setHex(p.visor);
+      visorMat.emissive.setHex(p.visor);
+      skinMat.color.setHex(p.skin);
+    }
+    chiselSlot.group.visible = isChisel && slotLoaded;
+    chiselBetaSlot.group.visible = isChiselBeta && slotLoaded;
+    boneSlot.group.visible = isBone && slotLoaded;
+    defierSlot.group.visible = isDefier && slotLoaded;
+    soldierSlot.group.visible = isSoldier && slotLoaded;
+    splatterSlot.group.visible = isSplatter && slotLoaded;
+    steveSlot.group.visible = isSteve && slotLoaded;
     if (isChisel) chiselSlot.ensureLoaded();
     if (isChiselBeta) chiselBetaSlot.ensureLoaded();
     if (isBone) boneSlot.ensureLoaded();
@@ -3684,7 +3791,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (isSoldier) soldierSlot.ensureLoaded();
     if (isSplatter) splatterSlot.ensureLoaded();
     if (isSteve) steveSlot.ensureLoaded();
-    rig.muzzle = isChisel ? chiselSlot.muzzle : (isChiselBeta ? chiselBetaSlot.muzzle : (isBone ? boneSlot.muzzle : (isDefier ? defierSlot.muzzle : (isSoldier ? soldierSlot.muzzle : (isSplatter ? splatterSlot.muzzle : (isSteve ? steveSlot.muzzle : muzzle))))));
+    rig.muzzle = slotLoaded && activeSlot ? activeSlot.muzzle : muzzle;
     applyChuteFit(currentCharId);
     if (!customChuteColorSet) {
       const p = CHARACTER_PALETTES[currentCharId] || CHARACTER_PALETTES.defiers_anthem;
@@ -4223,7 +4330,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         }
 
         activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + lobbyPose.hipPosDelta.y * 0.25, activeSlot.packAnchor.z);
-        return;
+        if (activeSlot.loaded) return;
       }
 
       // Kaelen (articulated rig): driven by smooth Animation Controller
@@ -4598,7 +4705,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           -0.02 + phys.twistY * 0.4 + (isSprinting ? att.sprintCantY : 0),
           reloadRoll
         );
-        return;
+        if (activeSlot.loaded) return;
       }
 
       // ---- Articulated Right-Hand + Left-Foregrip Physics for Kaelen & Bots ----
@@ -4727,6 +4834,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (currentCharId === "defiers_anthem") return defierSlot.weaponId || "";
     if (currentCharId === "futuristic_soldier") return soldierSlot.weaponId || "";
     if (currentCharId === "splatterella") return splatterSlot.weaponId || "";
+    if (currentCharId === "steve_aegis") return steveSlot.weaponId || "";
     return rig.weaponId || "";
   }
 

@@ -381,7 +381,7 @@ class GameViewModel(
 
     fun equipCharacter(charId: String) {
         val profile = currentProfile() ?: return
-        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta")
+        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta", "futuristic_soldier", "splatterella")
         val normalized = when {
             charId in validChars -> charId
             charId == "chimpanski" -> "chisel_dream"

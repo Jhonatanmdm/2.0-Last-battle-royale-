@@ -61,9 +61,6 @@ function clampWeaponTexture(tex, maxDim, seenImages) {
     seenImages.set(img, canvas);
     tex.image = canvas;
     enhanceWeaponTexSampling(tex);
-    if (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap && typeof img.close === "function") {
-      try { img.close(); } catch (_) {}
-    }
   } catch (_) {}
 }
 
@@ -189,17 +186,21 @@ function loadWeaponGlbTemplate(weaponId) {
                 }
                 m.needsUpdate = true;
               });
-              c.userData.origWeaponMat = Array.isArray(c.material) ? c.material[0] : c.material;
+              c.userData.origWeaponMat = Array.isArray(c.material) ? c.material.slice() : c.material;
             }
           });
           resolve(wrap);
         } catch (err) {
+          weaponGlbCache.delete(weaponId);
           console.warn("Weapon GLB normalize failed:", weaponId, err);
           resolve(null);
         }
       },
       undefined,
-      () => resolve(null)
+      () => {
+        weaponGlbCache.delete(weaponId);
+        resolve(null);
+      }
     );
   });
   weaponGlbCache.set(weaponId, p);
@@ -1085,18 +1086,21 @@ export function disposeWeaponGroup(group) {
       try { c.geometry.dispose(); } catch (_) {}
     }
     const mats = Array.isArray(c.material) ? c.material : (c.material ? [c.material] : []);
+    const orig = c.userData ? c.userData.origWeaponMat : null;
+    const isOrigMat = (m) => Array.isArray(orig) ? orig.includes(m) : m === orig;
     mats.forEach((m) => {
       if (!m || (m.userData && m.userData.shared) || disposedMats.has(m)) return;
-      if (isShared && m === c.userData.origWeaponMat) return;
+      if (isShared && isOrigMat(m)) return;
       disposedMats.add(m);
       try { m.dispose(); } catch (_) {}
     });
-    if (!isShared && c.userData && c.userData.origWeaponMat && !(c.userData.origWeaponMat.userData && c.userData.origWeaponMat.userData.shared)) {
-      const om = c.userData.origWeaponMat;
-      if (!disposedMats.has(om)) {
+    if (!isShared && orig) {
+      const origList = Array.isArray(orig) ? orig : [orig];
+      origList.forEach((om) => {
+        if (!om || (om.userData && om.userData.shared) || disposedMats.has(om)) return;
         disposedMats.add(om);
         try { om.dispose(); } catch (_) {}
-      }
+      });
     }
   });
 }

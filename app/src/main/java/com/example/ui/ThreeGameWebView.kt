@@ -41,6 +41,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -422,12 +423,18 @@ fun ThreeGameWebView(
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var webReady by remember(reloadKey) { mutableStateOf(false) }
+    val currentOnHudUpdate by rememberUpdatedState(onHudUpdate)
+    val currentOnLocalTransform by rememberUpdatedState(onLocalTransform)
+    val currentOnRemoteHit by rememberUpdatedState(onRemoteHit)
+    val currentOnMatchEnded by rememberUpdatedState(onMatchEnded)
     val bridge = remember {
         JsBridge(
-            onHudUpdate = onHudUpdate,
-            onLocalTransform = onLocalTransform,
-            onRemoteHit = onRemoteHit,
-            onMatchEnded = onMatchEnded,
+            onHudUpdate = { currentOnHudUpdate(it) },
+            onLocalTransform = { p, x, y, z, yaw, hp, ammo, kills, fired ->
+                currentOnLocalTransform(p, x, y, z, yaw, hp, ammo, kills, fired)
+            },
+            onRemoteHit = { uid, dmg -> currentOnRemoteHit(uid, dmg) },
+            onMatchEnded = { won, kills -> currentOnMatchEnded(won, kills) },
             onEngineReady = {
                 webViewInstance?.post { webReady = true }
             }
