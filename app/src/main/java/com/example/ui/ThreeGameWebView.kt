@@ -535,6 +535,7 @@ fun ThreeGameWebView(
                                         return try {
                                             val stream = context.assets.open(relPath)
                                             val isStaticBinary = relPath.endsWith(".glb") || relPath.endsWith(".gltf") ||
+                                                relPath.endsWith(".fbx") ||
                                                 relPath.endsWith(".jpg") || relPath.endsWith(".jpeg") ||
                                                 relPath.endsWith(".png") || relPath.endsWith(".webp") ||
                                                 relPath.endsWith(".bin")

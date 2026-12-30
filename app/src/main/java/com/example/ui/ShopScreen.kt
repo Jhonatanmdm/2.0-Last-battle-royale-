@@ -901,16 +901,17 @@ private fun ShopPreviewCard(
                             shape = RoundedCornerShape(7.dp),
                             border = BorderStroke(1.dp, ShopNeonCyan.copy(alpha = 0.7f)),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clickable(onClick = onInspect3D)
                                 .testTag("shop_inspect_3d_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Filled.ViewInAr, "Ver em 3D", tint = ShopNeonCyan, modifier = Modifier.size(13.dp))
-                                Text("3D", color = ShopNeonCyan, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Icon(Icons.Filled.ViewInAr, "Girar em 3D", tint = ShopNeonCyan, modifier = Modifier.size(13.dp))
+                                Text("GIRAR 3D", color = ShopNeonCyan, fontSize = 8.5.sp, fontWeight = FontWeight.Black)
                             }
                         }
                         Surface(
@@ -1406,7 +1407,14 @@ private fun ShopArtwork(
     val realThumb = ShopThumbCache[shopThumbKey(item)]
     val glooExactArt = glooSkinDrawableRes(item.targetId)
     val productArtRes = shopProductDrawableRes(item.targetId, item.previewModelId)
-    val isGunGlbCard = item.previewModelId in setOf("awm_cube", "p90_cat_attacc", "mac10_cat_attacc", "tactical_rifle")
+    val isFitProductArt = item.kind == "BACKPACK_SKIN" ||
+        item.previewModelId in setOf("mochila_militar", "supply_crate", "loot_case", "medkit_2")
+    val isGrenade = item.previewModelId == "frag_grenade"
+    val isWeaponLogoCard = !isGrenade && (
+        item.kind == "SKIN" ||
+            item.previewType == "WEAPON" ||
+            item.category == ShopCategory.ARMAS
+        )
     when {
         glooExactArt != null -> Image(
             painter = painterResource(id = glooExactArt),
@@ -1417,57 +1425,61 @@ private fun ShopArtwork(
         productArtRes != null -> Image(
             painter = painterResource(id = productArtRes),
             contentDescription = item.name,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
+            contentScale = if (isFitProductArt) ContentScale.Fit else ContentScale.Crop,
+            modifier = if (isFitProductArt) modifier.padding(6.dp) else modifier
         )
         realThumb != null -> Image(
             bitmap = realThumb,
             contentDescription = item.name,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
+            contentScale = ContentScale.Fit,
+            modifier = modifier.padding(4.dp)
         )
         item.kind == "CAR_SKIN" -> CarSkinThumb(
             skinId = item.targetId,
             primary = swatchCol,
             secondary = secondaryCol,
-            modifier = modifier
+            modifier = modifier.padding(6.dp)
         )
         item.kind == "PET_SKIN" -> PetSkinThumb(
             primary = swatchCol,
             secondary = secondaryCol,
-            modifier = modifier
+            modifier = modifier.padding(6.dp)
         )
-        item.kind == "SKIN" || item.previewType == "WEAPON" || isGunGlbCard -> WeaponSkinThumb(
+        isWeaponLogoCard -> WeaponSkinThumb(
             skinId = if (item.kind == "SKIN") item.targetId else "skin_default",
             primary = swatchCol,
             secondary = secondaryCol,
-            modifier = modifier
+            modifier = modifier.padding(horizontal = 6.dp, vertical = 4.dp)
         )
         item.kind == "BACKPACK_SKIN" || item.previewModelId == "mochila_militar" -> BackpackShapeThumb(
             backpackId = if (item.kind == "BACKPACK_SKIN") item.targetId else "vault_pack_default",
             primary = swatchCol,
             secondary = secondaryCol,
-            modifier = modifier
+            modifier = modifier.padding(6.dp)
         )
         item.kind == "CHARACTER" || item.kind == "FASHION" -> CharacterSkinThumb(
             primary = swatchCol,
             secondary = secondaryCol,
-            modifier = modifier
+            modifier = modifier.padding(6.dp)
         )
         else -> Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .size((iconSize + 24).dp)
+                    .size((iconSize + 28).dp)
                     .clip(CircleShape)
-                    .background(Color(0x66060C1A))
-                    .border(1.dp, swatchCol.copy(alpha = 0.7f), CircleShape),
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(swatchCol.copy(alpha = 0.28f), Color(0x99060C1A))
+                        )
+                    )
+                    .border(1.5.dp, swatchCol.copy(alpha = 0.78f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     itemKindIcon(item),
                     contentDescription = item.name,
                     tint = if (item.missingModelFile != null) Color(0xFFFDE047) else swatchCol,
-                    modifier = Modifier.size(iconSize.dp)
+                    modifier = Modifier.size((iconSize + 2).dp)
                 )
             }
         }
@@ -1562,7 +1574,10 @@ private fun ShopProductCard(
                             owned -> "OK"
                             item.shapeTag != null -> item.shapeTag
                             item.kind == "GLOO_SKIN" -> GlooSkinCatalog.byId(item.targetId).shapeLabel
-                            else -> "3D"
+                            item.kind == "CHARACTER" -> "HERO"
+                            item.kind == "SKIN" -> "SKIN"
+                            item.category == ShopCategory.ARMAS -> "ARMA"
+                            else -> "ITEM"
                         },
                         color = if (equipped) ShopBgNavy else Color.White,
                         fontSize = 7.8.sp,

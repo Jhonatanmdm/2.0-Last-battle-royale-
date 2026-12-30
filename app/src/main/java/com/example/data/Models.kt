@@ -23,7 +23,7 @@ data class UserProfile(
     val selectedCharacterId: String = "defiers_anthem",
     val selectedWeaponId: String = "ar_valkyrie",
     val selectedWeaponSkinId: String = "skin_default",
-    val ownedCharacterIds: List<String> = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"),
+    val ownedCharacterIds: List<String> = listOf("defiers_anthem", "berg_clay", "berg_masculino"),
     val ownedSkinIds: List<String> = listOf("skin_default"),
     val graphicsQuality: String = "HIGH",
     val masterVolume: Double = 0.85,

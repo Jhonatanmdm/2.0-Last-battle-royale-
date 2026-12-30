@@ -164,11 +164,10 @@ data class VaultLoadout(
             "emote_boss_energy",
             "emote_funk_carnival",
             "emote_panther_move",
-            "emote_criss_cross"
+            "emote_clap"
         )
         val VALID_EMOTE_IDS = (DEFAULT_EQUIPPED_EMOTES + listOf(
             "emote_chicken",
-            "emote_clap",
             "emote_laugh"
         )).toSet()
 

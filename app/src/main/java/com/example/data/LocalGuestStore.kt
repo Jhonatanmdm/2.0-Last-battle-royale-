@@ -60,13 +60,9 @@ class LocalGuestStore(context: Context) {
             prefs.edit().putString(KEY_CALLSIGN, code).apply()
             code
         }
-        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta", "futuristic_soldier", "splatterella")
+        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino")
         val savedChar = prefs.getString(KEY_SEL_CHAR, "defiers_anthem") ?: "defiers_anthem"
-        val normalizedChar = when {
-            savedChar in validChars -> savedChar
-            savedChar == "chimpanski" -> "chisel_dream"
-            else -> "defiers_anthem"
-        }
+        val normalizedChar = if (savedChar in validChars) savedChar else "defiers_anthem"
         val skins = prefs.getStringSet(KEY_OWNED_SKINS, null)?.toList()?.ifEmpty { listOf("skin_default") }
             ?: listOf("skin_default")
 
@@ -196,12 +192,8 @@ class LocalGuestStore(context: Context) {
     }
 
     fun equipCharacter(charId: String) {
-        val validChars = listOf("defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta", "futuristic_soldier", "splatterella")
-        val valid = when {
-            charId in validChars -> charId
-            charId == "chimpanski" -> "chisel_dream"
-            else -> "defiers_anthem"
-        }
+        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino")
+        val valid = if (charId in validChars) charId else "defiers_anthem"
         save(_profile.value.copy(selectedCharacterId = valid, ownedCharacterIds = validChars))
     }
 

@@ -1,19 +1,18 @@
 import * as THREE from "./three/three.module.min.js";
 import { GLTFLoader } from "./three/GLTFLoader.js";
+import { FBXLoader } from "./three/FBXLoader.js";
 import { buildWeaponMesh, applySkinToWeaponGroup, getWeaponAttachment, disposeWeaponGroup } from "./weapons.js";
 import { makeGlooWallTexture, makeContactShadowTexture } from "./textures.js";
 
 // Per-character anatomical right-hand weapon attachment sockets (hip & ADS positions)
 const WEAPON_SOCKETS = {
   kaelen: { x: 0.0, y: -0.22, z: 0.02, scale: 0.90 },
-  chisel_dream: { x: 0.25, y: 1.06, z: 0.26, adsX: 0.17, adsY: 1.24, adsZ: 0.34, scale: 0.96 },
-  chisel_dream_beta: { x: 0.25, y: 1.06, z: 0.26, adsX: 0.17, adsY: 1.24, adsZ: 0.34, scale: 0.96 },
-  bonebruiser: { x: 0.29, y: 1.04, z: 0.28, adsX: 0.20, adsY: 1.20, adsZ: 0.36, scale: 0.98 },
   defiers_anthem: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
-  futuristic_soldier: { x: 0.25, y: 1.05, z: 0.26, adsX: 0.17, adsY: 1.22, adsZ: 0.34, scale: 0.96 },
-  splatterella: { x: 0.23, y: 1.04, z: 0.25, adsX: 0.15, adsY: 1.22, adsZ: 0.33, scale: 0.94 },
-  steve_aegis: { x: 0.24, y: 1.08, z: 0.28, adsX: 0.16, adsY: 1.26, adsZ: 0.36, scale: 0.94 },
+  berg_clay: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
+  berg_masculino: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
 };
+
+const fbxLoader = new FBXLoader();
 
 const gltfLoader = new GLTFLoader();
 const modelCache = new Map();
@@ -780,17 +779,11 @@ function createNormalizedGlbLoader(path, opts = {}) {
   };
 }
 
-export const loadBonebruiserTemplate = createNormalizedGlbLoader(
-  "./models/bonebruiser_scorch_bundle_free_fire.glb",
-  { targetHeight: 1.76, swTexDim: 256, hwTexDim: 512, castShadow: true, frustumCulled: false, doubleSide: true, name: "bonebruiser_normalized" }
-);
-
 export const loadDefiersAnthemTemplate = createNormalizedGlbLoader(
   "./models/defiers_anthem_bundle__free_fire.glb",
-  { targetHeight: 1.76, swTexDim: 256, hwTexDim: 512, castShadow: true, frustumCulled: false, doubleSide: true, name: "defiers_anthem_normalized" }
+  { targetHeight: 1.76, swTexDim: 128, hwTexDim: 256, castShadow: true, frustumCulled: false, doubleSide: true, name: "defiers_anthem_normalized" }
 );
 
-let _stevePromise = null;
 let _ramChutePromise = null;
 let _chickenPetPromise = null;
 
@@ -1012,29 +1005,28 @@ function loadAnimatedGlbAsset(path, opts = {}) {
   return p;
 }
 
-function loadFuturisticSoldierAsset() {
-  return loadAnimatedGlbAsset("./models/futuristic_soldier_lowpoly.glb", {
+function loadBergClayAsset() {
+  return loadAnimatedGlbAsset("./models/berg_clay.glb", {
     targetHeight: 1.76,
     maxTexDim: globalSoftwareGl ? 128 : 256,
     castShadow: true,
   });
 }
 
-function loadSplatterellaAsset() {
-  return loadAnimatedGlbAsset("./models/fortnite_splatterella_with_criss_cross_emote.glb", {
-    targetHeight: 1.74,
+function loadBergMasculinoAsset() {
+  return loadAnimatedGlbAsset("./models/berg_masculino.glb", {
+    targetHeight: 1.76,
     maxTexDim: globalSoftwareGl ? 128 : 256,
     castShadow: true,
   });
 }
 
-// === Real GLB Animation Library (ONLY user-provided GitHub GLBs — NO invented emotes/FX) ===
+// === Real GLB Emote Library (ONLY user-provided GitHub GLBs) ===
 const REAL_EMOTE_GLB_FILES = {
   emote_aura: "./models/aura_free_fire_emote.glb",
   emote_boss_energy: "./models/boss_energy_emote_free_fire.glb",
   emote_funk_carnival: "./models/funk_canival_free_fire_emote.glb",
   emote_panther_move: "./models/phanter_move_emote_free_fire.glb",
-  emote_criss_cross: "./models/fortnite_splatterella_with_criss_cross_emote.glb",
   emote_chicken: "./models/Acts_like_a_chicken.glb",
   emote_clap: "./models/Claps_the_hands.glb",
   emote_laugh: "./models/Laughs_out_loud.glb",
@@ -1048,6 +1040,74 @@ const REAL_ACTION_GLB_FILES = {
   shoot_rifle: "./models/Shoots_a_rifle.glb",
   death_fall: "./models/Death_-_fall_backwards.glb",
 };
+
+// === 17 New Mixamo FBX Match Animations from GitHub ===
+const REAL_ACTION_FBX_FILES = {
+  idle_rifle: "./models/anim_rifle_idle.fbx",
+  sprint_fwd: "./models/anim_sprint_forward.fbx",
+  fire_rifle: "./models/anim_fire_rifle.fbx",
+  shoot_fbx: "./models/anim_shoot_rifle.fbx",
+  reload_rifle: "./models/anim_reload.fbx",
+  throw_grenade: "./models/anim_throw_grenade.fbx",
+  crouch_idle: "./models/anim_rifle_crouch_walk_to_idle.fbx",
+  crouch_turn: "./models/anim_rifle_crouch_turn.fbx",
+  crouch_to_prone: "./models/anim_crouch_to_prone.fbx",
+  prone_idle: "./models/anim_prone_backwards_stop.fbx",
+  prone_fire: "./models/anim_prone_firing_rifle.fbx",
+  strafe_left: "./models/anim_strafing_left.fbx",
+  strafe_right: "./models/anim_strafe_right.fbx",
+  strafe_alt: "./models/anim_strafing_right.fbx",
+  walk_fwd_left: "./models/anim_walk_forward_left.fbx",
+  turn_left_45: "./models/anim_turn_left_45.fbx",
+  dying: "./models/anim_dying.fbx",
+};
+
+const _fbxAnimCache = new Map();
+function cleanMixamoTrackName(name) {
+  return String(name || "").replace(/^mixamorig:?/i, "").replace(/_\d+(?=\.|$)/, "");
+}
+function loadFbxAnimationAsset(path) {
+  if (_fbxAnimCache.has(path)) return _fbxAnimCache.get(path);
+  const p = new Promise((resolve) => {
+    fbxLoader.load(
+      path,
+      (fbx) => {
+        try {
+          fbx.scale.setScalar(0.01);
+          fbx.traverse((n) => {
+            if (n.isMesh) n.visible = false;
+            if (n.name) n.name = cleanMixamoTrackName(n.name);
+          });
+          fbx.updateMatrixWorld(true);
+          const anims = (fbx.animations || []).map((clip) => {
+            const c = clip.clone();
+            c.tracks.forEach((tr) => {
+              const dot = tr.name.indexOf(".");
+              if (dot > 0) {
+                const nodePart = cleanMixamoTrackName(tr.name.slice(0, dot));
+                tr.name = nodePart + tr.name.slice(dot);
+              }
+            });
+            return c;
+          });
+          resolve({ scene: fbx, animations: anims });
+        } catch (err) {
+          _fbxAnimCache.delete(path);
+          reportGlbError(`Erro ao processar FBX ${path}: ${(err && err.message) || err}`);
+          resolve(null);
+        }
+      },
+      undefined,
+      (err) => {
+        _fbxAnimCache.delete(path);
+        reportGlbError(`Falha ao carregar FBX ${path}: ${(err && err.message) || err}`);
+        resolve(null);
+      }
+    );
+  });
+  _fbxAnimCache.set(path, p);
+  return p;
+}
 
 const CANONICAL_BONE_ORDER = [
   "hips", "spine", "spine1", "spine2", "neck", "head",
@@ -1205,8 +1265,7 @@ function resetBonePoseMap(map) {
   }
 }
 
-// Smooth anatomical bone-weight auto-rigging for unrigged static Free Fire GLB bundles
-// (defiers_anthem, bonebruiser, chisel_dream, chisel_dream_beta).
+// Smooth anatomical bone-weight auto-rigging for unrigged static Free Fire GLB bundle (defiers_anthem).
 // Preserves 100% of original geometry, normals, UVs, textures, and materials while converting
 // static meshes into real THREE.SkinnedMesh bound to a 20-bone THREE.Skeleton!
 const AUTO_RIG_PROFILES = {
@@ -1215,24 +1274,6 @@ const AUTO_RIG_PROFILES = {
     hipX: 0.052, kneeX: 0.056, ankleX: 0.058, kneeY: 0.255, ankleY: 0.055,
     clavX: 0.04, shoulderX: 0.112, elbowX: 0.132, handX: 0.145, elbowY: 0.635, handY: 0.485,
     armStartX: 0.106, armFullX: 0.138, armMinY: 0.44, armMaxY: 0.83,
-  },
-  bonebruiser: {
-    hipY: 0.47, waistY: 0.56, spine1Y: 0.64, spine2Y: 0.71, shoulderY: 0.765, neckY: 0.815, headY: 0.865,
-    hipX: 0.072, kneeX: 0.088, ankleX: 0.098, kneeY: 0.26, ankleY: 0.058,
-    clavX: 0.055, shoulderX: 0.15, elbowX: 0.215, handX: 0.275, elbowY: 0.625, handY: 0.485,
-    armStartX: 0.145, armFullX: 0.195, armMinY: 0.42, armMaxY: 0.81,
-  },
-  chisel_dream: {
-    hipY: 0.47, waistY: 0.56, spine1Y: 0.645, spine2Y: 0.72, shoulderY: 0.78, neckY: 0.83, headY: 0.88,
-    hipX: 0.068, kneeX: 0.078, ankleX: 0.082, kneeY: 0.255, ankleY: 0.055,
-    clavX: 0.05, shoulderX: 0.142, elbowX: 0.228, handX: 0.305, elbowY: 0.65, handY: 0.515,
-    armStartX: 0.138, armFullX: 0.188, armMinY: 0.45, armMaxY: 0.82,
-  },
-  chisel_dream_beta: {
-    hipY: 0.47, waistY: 0.56, spine1Y: 0.645, spine2Y: 0.72, shoulderY: 0.78, neckY: 0.83, headY: 0.88,
-    hipX: 0.062, kneeX: 0.068, ankleX: 0.072, kneeY: 0.255, ankleY: 0.055,
-    clavX: 0.048, shoulderX: 0.135, elbowX: 0.205, handX: 0.265, elbowY: 0.635, handY: 0.49,
-    armStartX: 0.132, armFullX: 0.182, armMinY: 0.43, armMaxY: 0.82,
   },
 };
 
@@ -1738,6 +1779,7 @@ function addBoneEulerDelta(deltas, boneKey, rx, ry, rz) {
 const ANIM_STATE_BLEND_SEC = {
   DEATH: 0.14,
   EMOTE: 0.20,
+  THROW: 0.10,
   RELOAD: 0.11,
   SHOOT: 0.06,
   AIM: 0.10,
@@ -1775,6 +1817,7 @@ function createSkeletalAnimationController() {
     if (ctx.dead) return "DEATH";
     if (ctx.emoteActive) return "EMOTE";
     if (ctx.dropping) return ctx.dropStage === "FREEFALL" ? "FREEFALL" : "PARACHUTE";
+    if (ctx.throwing) return "THROW";
     if (ctx.reloading) return "RELOAD";
     if (ctx.recoil > 0.08) return "SHOOT";
     if (ctx.aiming) return "AIM";
@@ -1805,8 +1848,8 @@ function createSkeletalAnimationController() {
       addBoneEulerDelta(targetDeltas, "clavL", 0, 0, breath * 0.022);
       addBoneEulerDelta(targetDeltas, "clavR", 0, 0, -breath * 0.022);
       addBoneEulerDelta(targetDeltas, "head", -breath * 0.018 + Math.sin(t * 1.1) * 0.025, Math.sin(t * 0.65) * 0.06, 0);
-      if (state === "CROUCH") {
-        // True articulated crouch kneel on hips, thighs, calves, ankles & torso
+      if (state === "CROUCH" && !ctx.hasActionDriver) {
+        // Fallback articulated crouch kneel only when crouch FBX has not loaded yet
         targetHip.y -= 0.28;
         addBoneEulerDelta(targetDeltas, "spine", 0.24, 0, 0);
         addBoneEulerDelta(targetDeltas, "spine1", 0.14, 0, 0);
@@ -1927,6 +1970,10 @@ function createSkeletalAnimationController() {
     }
 
     if (state === "PRONE") {
+      if (ctx.hasActionDriver) {
+        addBoneEulerDelta(targetDeltas, "head", -pitch * 0.25, 0, 0);
+        return;
+      }
       addBoneEulerDelta(targetDeltas, "head", -0.52, 0, 0);
       addBoneEulerDelta(targetDeltas, "spine2", -0.18, 0, 0);
       addBoneEulerDelta(targetDeltas, "upperArmL", -0.95 + cycle * stride * 0.22, 0, 0.28);
@@ -1957,7 +2004,8 @@ function createSkeletalAnimationController() {
     }
 
     if (state === "RELOAD") {
-      // Realistic magazine-change skeletal gesture across upper body & head
+      if (ctx.hasActionDriver) return;
+      // Fallback magazine-change skeletal gesture when reload FBX has not loaded yet
       const p = (Math.sin(t * 6.2) * 0.5 + 0.5);
       const magOut = Math.sin(p * Math.PI);
       addBoneEulerDelta(targetDeltas, "spine1", 0.12, -0.10, 0);
@@ -2002,7 +2050,7 @@ function createSkeletalAnimationController() {
       for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) targetPresent[CANONICAL_BONE_ORDER[i]] = true;
 
       if (primaryDriver) {
-        const sampleTime = (nextState === "EMOTE" || nextState === "DEATH") ? ctx.clipTime : t;
+        const sampleTime = (nextState === "EMOTE" || nextState === "DEATH" || nextState === "THROW") ? ctx.clipTime : t;
         primaryDriver.sampleInto(sampleTime, targetDeltas, targetHip, targetPresent, primaryLoop);
         // Keep missing source bones at rest delta cleanly (except during emotes/death where full-body matters)
         for (let i = 0; i < CANONICAL_BONE_ORDER.length; i++) {
@@ -2023,7 +2071,7 @@ function createSkeletalAnimationController() {
       }
 
       // 3. Apply procedural real-bone layers (breathing, jump, fall, land, crouch, aim pitch, recoil, reload)
-      if (nextState !== "EMOTE" && nextState !== "DEATH") {
+      if (nextState !== "EMOTE" && nextState !== "DEATH" && nextState !== "THROW") {
         applyProceduralSkeletalPose(nextState, t, ctx);
       }
 
@@ -2063,35 +2111,34 @@ function getSharedEmoteDriver(emoteId) {
   if (_sharedEmoteDriverPromises.has(emoteId)) {
     return _sharedEmoteDriverPromises.get(emoteId);
   }
-  const loader = emoteId === "emote_criss_cross"
-    ? loadSplatterellaAsset()
-    : loadAnimatedGlbAsset(path, { targetHeight: 1.76, stripMeshes: true });
-  const p = loader.then((data) => (data ? createGlbPoseDriver(data) : null));
+  const p = loadAnimatedGlbAsset(path, { targetHeight: 1.76, stripMeshes: true })
+    .then((data) => (data ? createGlbPoseDriver(data) : null));
   _sharedEmoteDriverPromises.set(emoteId, p);
   return p;
 }
 
 const _sharedActionDriverPromises = new Map();
 function getSharedActionDriver(actionKey) {
-  const path = REAL_ACTION_GLB_FILES[actionKey];
-  if (!path) return Promise.resolve(null);
+  const fbxPath = REAL_ACTION_FBX_FILES[actionKey];
+  const glbPath = REAL_ACTION_GLB_FILES[actionKey];
+  if (!fbxPath && !glbPath) return Promise.resolve(null);
   if (_sharedActionDriverPromises.has(actionKey)) {
     return _sharedActionDriverPromises.get(actionKey);
   }
-  const p = loadAnimatedGlbAsset(path, { targetHeight: 1.76, stripMeshes: true })
-    .then((data) => (data ? createGlbPoseDriver(data) : null));
+  const loader = fbxPath
+    ? loadFbxAnimationAsset(fbxPath)
+    : loadAnimatedGlbAsset(glbPath, { targetHeight: 1.76, stripMeshes: true });
+  const p = loader.then((data) => (data ? createGlbPoseDriver(data) : null));
   _sharedActionDriverPromises.set(actionKey, p);
   return p;
 }
 
-let _sharedSoldierDriverPromise = null;
-function getSharedSoldierDriver() {
-  if (!_sharedSoldierDriverPromise) {
-    _sharedSoldierDriverPromise = loadFuturisticSoldierAsset().then((data) =>
-      data ? createGlbPoseDriver(data, "Idle") : null
-    );
+let _sharedIdleDriverPromise = null;
+function getSharedIdleDriver() {
+  if (!_sharedIdleDriverPromise) {
+    _sharedIdleDriverPromise = getSharedActionDriver("idle_rifle").then((drv) => drv || getSharedActionDriver("stand_fight"));
   }
-  return _sharedSoldierDriverPromise;
+  return _sharedIdleDriverPromise;
 }
 
 
@@ -2237,95 +2284,6 @@ function setBoneCharEuler(info, rx, ry, rz) {
   info.bone.quaternion.copy(info.restLocalQ).multiply(_tmpDeltaQ);
 }
 
-function buildSteveInstance(sourceScene) {
-  const cloned = cloneSkinnedRoot(sourceScene);
-  const wrap = new THREE.Group();
-  wrap.name = "steve_aegis_rigged";
-  wrap.add(cloned);
-  wrap.updateMatrixWorld(true);
-
-  const b = new THREE.Box3().setFromObject(cloned);
-  const sz = new THREE.Vector3();
-  b.getSize(sz);
-  const sc = 1.76 / Math.max(sz.y, 0.1);
-  cloned.scale.setScalar(sc);
-  cloned.position.set(0, -b.min.y * sc, 0);
-  wrap.updateMatrixWorld(true);
-
-  const findBone = (regex) => {
-    let found = null;
-    cloned.traverse((n) => {
-      if (!found && n.name && regex.test(n.name)) found = n;
-    });
-    return captureBoneRest(found);
-  };
-
-  const bones = {
-    pelvis: findBone(/^pelvis/i),
-    spine1: findBone(/^spine_01/i),
-    spine2: findBone(/^spine_03|^spine_02/i),
-    neck: findBone(/^neck_01/i),
-    head: findBone(/^head_/i),
-    upperArmL: findBone(/^upperarm_l/i),
-    lowerArmL: findBone(/^lowerarm_l/i),
-    handL: findBone(/^hand_l/i),
-    upperArmR: findBone(/^upperarm_r/i),
-    lowerArmR: findBone(/^lowerarm_r/i),
-    handR: findBone(/^hand_r/i),
-    thighL: findBone(/^thigh_l/i),
-    calfL: findBone(/^calf_l/i),
-    footL: findBone(/^foot_l/i),
-    thighR: findBone(/^thigh_r/i),
-    calfR: findBone(/^calf_r/i),
-    footR: findBone(/^foot_r/i),
-  };
-  return { wrapper: wrap, bones };
-}
-
-function loadSteveAegisSource() {
-  if (_stevePromise) return _stevePromise;
-  _stevePromise = new Promise((resolve) => {
-    gltfLoader.load(
-      "./models/safety_first_steve_-_fortnite_skin.glb",
-      (gltf) => {
-        try {
-          const seenImages = new Map();
-          const maxTexDim = globalSoftwareGl ? 256 : 512;
-          gltf.scene.traverse((c) => {
-            if (c.isMesh) {
-              c.castShadow = !globalSoftwareGl;
-              c.receiveShadow = true;
-              c.frustumCulled = false;
-              const mats = Array.isArray(c.material) ? c.material : [c.material];
-              mats.forEach((m) => {
-                if (!m) return;
-                TEXTURE_SLOTS.forEach((slot) => {
-                  if (m[slot]) clampTextureInPlace(m[slot], maxTexDim, seenImages);
-                });
-                if (m.map && "colorSpace" in m.map) {
-                  m.map.colorSpace = THREE.SRGBColorSpace;
-                }
-              });
-            }
-          });
-          resolve(gltf.scene);
-        } catch (err) {
-          _stevePromise = null;
-          reportGlbError("Steve Aegis parse failed: " + err);
-          resolve(null);
-        }
-      },
-      undefined,
-      (err) => {
-        _stevePromise = null;
-        reportGlbError("Falha ao carregar safety_first_steve: " + err);
-        resolve(null);
-      }
-    );
-  });
-  return _stevePromise;
-}
-
 export function createLobbyPetCompanion() {
   const root = new THREE.Group();
   root.name = "lobby_pet_chicken";
@@ -2395,83 +2353,6 @@ export function createLobbyPetCompanion() {
     },
   };
 }
-
-const CHISEL_ALFA_NAMES = new Set(["Object_2", "Object_3", "Object_4", "Object_5", "Object_6", "Object_7"]);
-const CHISEL_BETA_NAMES = new Set(["Object_8", "Object_9", "Object_10", "Object_11", "Object_12", "Object_13", "Object_14"]);
-
-function createChiselHalfLoader(keepNames, keepLeftFallback, name) {
-  let promise = null;
-  return function load(isSoftwareGl = false) {
-    if (promise) return promise.then((g) => (g ? g.clone(true) : null));
-    const maxTexDim = isSoftwareGl ? 256 : 512;
-    promise = loadClampedGlbModel("./models/chisel_dream.glb", {
-      maxTexDim,
-      castShadow: !isSoftwareGl,
-      receiveShadow: true,
-      frustumCulled: false,
-      doubleSide: true,
-      disableLights: true,
-      cacheKey: `./models/chisel_dream.glb_norm_${maxTexDim}`,
-    }).then((raw) => {
-      if (!raw || raw.children.length === 0) {
-        promise = null;
-        return null;
-      }
-      try {
-        raw.updateMatrixWorld(true);
-        const meshes = [];
-        raw.traverse((obj) => {
-          if (obj.isMesh) meshes.push(obj);
-        });
-        let matchedByName = 0;
-        const toRemove = [];
-        meshes.forEach((m) => {
-          const hitName = keepNames.has(m.name) || (m.parent && keepNames.has(m.parent.name));
-          if (hitName) matchedByName++;
-        });
-        meshes.forEach((m) => {
-          let keep = false;
-          if (matchedByName > 0) {
-            keep = keepNames.has(m.name) || (m.parent && keepNames.has(m.parent.name));
-          } else {
-            const mb = new THREE.Box3().setFromObject(m);
-            const mc = new THREE.Vector3();
-            mb.getCenter(mc);
-            keep = keepLeftFallback ? mc.x < 0.0 : mc.x >= 0.0;
-          }
-          if (!keep) toRemove.push(m);
-        });
-        toRemove.forEach((m) => {
-          if (m.parent) m.parent.remove(m);
-        });
-
-        raw.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(raw);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const scale = Number.isFinite(size.y) && size.y > 0.01 ? 1.76 / size.y : 1.0;
-        raw.scale.setScalar(scale);
-        raw.updateMatrixWorld(true);
-        const sb = new THREE.Box3().setFromObject(raw);
-        const sc = new THREE.Vector3();
-        sb.getCenter(sc);
-        raw.position.set(-sc.x, Number.isFinite(sb.min.y) ? -sb.min.y : 0, -sc.z);
-        const holder = new THREE.Group();
-        holder.name = name;
-        holder.add(raw);
-        return holder;
-      } catch (err) {
-        reportGlbError(`Erro ao separar chisel_dream.glb (${name}): ${(err && err.message) || err}`);
-        return null;
-      }
-    });
-    return promise.then((g) => (g ? g.clone(true) : null));
-  };
-}
-
-export const loadChiselDreamAlfaTemplate = createChiselHalfLoader(CHISEL_ALFA_NAMES, true, "chisel_dream_alfa_normalized");
-export const loadChiselDreamBetaTemplate = createChiselHalfLoader(CHISEL_BETA_NAMES, false, "chisel_dream_beta_normalized");
-export const loadChiselDreamTemplate = loadChiselDreamAlfaTemplate;
 
 export const loadSupplyCrateTemplate = createNormalizedGlbLoader(
   "./models/supply_crate.glb",
@@ -2843,37 +2724,25 @@ export function loadGlooWallTemplate(isSoftwareGl = false, skinId = "gloo_defaul
 }
 
 export const CHARACTER_PALETTES = {
-  chisel_dream:      { primary: 0x1e293b, accent: 0xfacc15, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
-  chisel_dream_beta: { primary: 0x172554, accent: 0x38bdf8, armor: 0x1e3a8a, visor: 0xfacc15, skin: 0xd4a373 },
   kaelen:            { primary: 0x1e293b, accent: 0x22d3ee, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
-  bonebruiser:       { primary: 0x2b1414, accent: 0xf97316, armor: 0x451a1a, visor: 0xef4444, skin: 0xd4a373 },
   defiers_anthem:    { primary: 0x1e1b4b, accent: 0xa855f7, armor: 0x312e81, visor: 0x22d3ee, skin: 0xd4a373 },
-  futuristic_soldier:{ primary: 0x0f172a, accent: 0x38bdf8, armor: 0x1e293b, visor: 0x22d3ee, skin: 0xd4a373 },
-  splatterella:      { primary: 0x2e1065, accent: 0xec4899, armor: 0x4c1d95, visor: 0xfacc15, skin: 0xe8be9e },
-  steve_aegis:       { primary: 0x1e293b, accent: 0xf59e0b, armor: 0x334155, visor: 0x38bdf8, skin: 0xd4a373 },
+  berg_clay:         { primary: 0x2d2a26, accent: 0xf59e0b, armor: 0x44403c, visor: 0xfacc15, skin: 0xd4a373 },
+  berg_masculino:    { primary: 0x172554, accent: 0x38bdf8, armor: 0x1e3a8a, visor: 0x22d3ee, skin: 0xd4a373 },
 };
 
 // Exact measured upper-spine anchors keeping mochila_militar.glb flush with straps wrapped over the shoulders
 const PACK_ANCHORS = {
-  chisel_dream:      { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
-  chisel_dream_beta: { x: 0.0, y: 1.22, z: -0.15, scale: 0.90 },
-  bonebruiser:       { x: 0.0, y: 1.22, z: -0.12, scale: 0.95 },
   defiers_anthem:    { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
-  futuristic_soldier:{ x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
-  splatterella:      { x: 0.0, y: 1.18, z: -0.12, scale: 0.86 },
-  steve_aegis:       { x: 0.0, y: 1.24, z: -0.14, scale: 0.90 },
+  berg_clay:         { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
+  berg_masculino:    { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
   kaelen:            { x: 0.0, y: 0.36, z: -0.12, scale: 0.88 },
 };
 
 // Universal per-character parachute shoulder harness fit so straps & risers align cleanly on every operator
 const CHUTE_ANCHORS = {
-  chisel_dream:      { y: 1.38, z: -0.07, halfWidth: 0.175, strapH: 0.34, strapZ: 0.05 },
-  chisel_dream_beta: { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.34, strapZ: 0.05 },
-  bonebruiser:       { y: 1.40, z: -0.09, halfWidth: 0.21,  strapH: 0.38, strapZ: 0.06 },
   defiers_anthem:    { y: 1.37, z: -0.07, halfWidth: 0.165, strapH: 0.34, strapZ: 0.04 },
-  futuristic_soldier:{ y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
-  splatterella:      { y: 1.34, z: -0.07, halfWidth: 0.155, strapH: 0.32, strapZ: 0.04 },
-  steve_aegis:       { y: 1.39, z: -0.08, halfWidth: 0.18,  strapH: 0.35, strapZ: 0.05 },
+  berg_clay:         { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
+  berg_masculino:    { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
   kaelen:            { y: 1.36, z: -0.08, halfWidth: 0.17,  strapH: 0.34, strapZ: 0.05 },
 };
 
@@ -2903,13 +2772,10 @@ function applyWeaponSkinToMesh(weaponMesh, skinId) {
 }
 
 function normalizeCharId(raw) {
-  if (raw === "bonebruiser") return "bonebruiser";
   if (raw === "defiers_anthem") return "defiers_anthem";
-  if (raw === "chisel_dream_beta") return "chisel_dream_beta";
-  if (raw === "futuristic_soldier") return "futuristic_soldier";
-  if (raw === "splatterella") return "splatterella";
-  if (raw === "chisel_dream" || raw === "chimpanski") return "chisel_dream";
-  // Removed placeholder characters (kaelen, steve_aegis) fall back to real GLB hero
+  if (raw === "berg_clay") return "berg_clay";
+  if (raw === "berg_masculino") return "berg_masculino";
+  // Removed legacy characters fall back cleanly to defiers_anthem
   return "defiers_anthem";
 }
 
@@ -3165,99 +3031,51 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     return slot;
   }
 
-  const chiselSlot = createBundleSlot("chisel_dream", CHARACTER_PALETTES.chisel_dream.accent, loadChiselDreamAlfaTemplate);
-  const chiselBetaSlot = createBundleSlot("chisel_dream_beta", CHARACTER_PALETTES.chisel_dream_beta.accent, loadChiselDreamBetaTemplate);
-  const boneSlot = createBundleSlot("bonebruiser", CHARACTER_PALETTES.bonebruiser.accent, loadBonebruiserTemplate);
   const defierSlot = createBundleSlot("defiers_anthem", CHARACTER_PALETTES.defiers_anthem.accent, loadDefiersAnthemTemplate);
-  const soldierSlot = createBundleSlot("futuristic_soldier", CHARACTER_PALETTES.futuristic_soldier.accent, () => Promise.resolve(null));
-  soldierSlot.mixer = null;
-  soldierSlot.actions = {};
-  soldierSlot.activeActionName = "";
-  soldierSlot.retargetBones = null;
-  soldierSlot.ensureLoaded = function ensureSoldierLoaded() {
-    if (soldierSlot.loaded || soldierSlot.loading) return;
-    soldierSlot.loading = true;
-    loadFuturisticSoldierAsset().then((data) => {
-      if (!data || !data.scene) {
-        soldierSlot.loading = false;
-        return;
-      }
-      const cloned = cloneSkinnedRoot(data.scene);
-      soldierSlot.group.remove(soldierSlot.ring);
-      soldierSlot.torsoPivot.add(cloned);
-      soldierSlot.torsoPivot.updateMatrixWorld(true);
-      soldierSlot.retargetRig = captureCanonicalRigData(cloned, soldierSlot.torsoPivot, false);
-      soldierSlot.retargetBones = soldierSlot.retargetRig.bones;
-      if (data.animations && data.animations.length > 0) {
-        const mixer = new THREE.AnimationMixer(cloned);
-        data.animations.forEach((clip) => {
-          soldierSlot.actions[clip.name] = mixer.clipAction(clip);
-        });
-        const idleClip = soldierSlot.actions.Idle || soldierSlot.actions.Rifle_stand || Object.values(soldierSlot.actions)[0];
-        if (idleClip) {
-          idleClip.play();
-          soldierSlot.activeActionName = idleClip.getClip().name;
+  function createRiggedGlbSlot(charKey, accent, assetLoader) {
+    const slot = createBundleSlot(charKey, accent, () => Promise.resolve(null));
+    slot.retargetBones = null;
+    slot.retargetRig = null;
+    slot.ensureLoaded = function ensureRiggedLoaded() {
+      if (slot.loaded || slot.loading) return;
+      slot.loading = true;
+      assetLoader().then((data) => {
+        if (!data || !data.scene) {
+          slot.loading = false;
+          return;
         }
-        soldierSlot.mixer = mixer;
-      }
-      soldierSlot.loaded = true;
-      soldierSlot.loading = false;
-      try {
-        if (typeof syncActiveVisibility === "function") syncActiveVisibility();
-        if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
-        if (soldierSlot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(soldierSlot.weaponModel, rig.skinId);
-      } catch (_) {}
-    }).catch(() => {
-      soldierSlot.loading = false;
-    });
-  };
-  const splatterSlot = createBundleSlot("splatterella", CHARACTER_PALETTES.splatterella.accent, () => Promise.resolve(null));
-  splatterSlot.mixer = null;
-  splatterSlot.mainAction = null;
-  splatterSlot.retargetBones = null;
-  splatterSlot.retargetRig = null;
-  splatterSlot.ensureLoaded = function ensureSplatterLoaded() {
-    if (splatterSlot.loaded || splatterSlot.loading) return;
-    splatterSlot.loading = true;
-    loadSplatterellaAsset().then((data) => {
-      if (!data || !data.scene) {
-        splatterSlot.loading = false;
-        return;
-      }
-      const cloned = cloneSkinnedRoot(data.scene);
-      splatterSlot.group.remove(splatterSlot.ring);
-      splatterSlot.torsoPivot.add(cloned);
-      splatterSlot.torsoPivot.updateMatrixWorld(true);
-      splatterSlot.retargetRig = captureCanonicalRigData(cloned, splatterSlot.torsoPivot, false);
-      splatterSlot.retargetBones = splatterSlot.retargetRig.bones;
-      if (data.animations && data.animations.length > 0) {
-        const mixer = new THREE.AnimationMixer(cloned);
-        const action = mixer.clipAction(data.animations[0]);
-        splatterSlot.mixer = mixer;
-        splatterSlot.mainAction = action;
-      }
-      splatterSlot.loaded = true;
-      splatterSlot.loading = false;
-      try {
-        if (typeof syncActiveVisibility === "function") syncActiveVisibility();
-        if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
-        if (splatterSlot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(splatterSlot.weaponModel, rig.skinId);
-      } catch (_) {}
-    }).catch(() => {
-      splatterSlot.loading = false;
-    });
-  };
-  // Local per-rig cache of resolved real GLB animation drivers + priority Animation Controller
+        const cloned = cloneSkinnedRoot(data.scene);
+        slot.group.remove(slot.ring);
+        slot.torsoPivot.add(cloned);
+        slot.torsoPivot.updateMatrixWorld(true);
+        slot.retargetRig = captureCanonicalRigData(cloned, slot.torsoPivot, false);
+        slot.retargetBones = slot.retargetRig.bones;
+        slot.loaded = true;
+        slot.loading = false;
+        try {
+          if (typeof syncActiveVisibility === "function") syncActiveVisibility();
+          if (currentBackpackId && typeof rig !== "undefined") rig.setBackpackStyle(currentBackpackId);
+          if (slot.weaponModel && typeof rig !== "undefined") applyWeaponSkinToMesh(slot.weaponModel, rig.skinId);
+        } catch (_) {}
+      }).catch(() => {
+        slot.loading = false;
+      });
+    };
+    return slot;
+  }
+  const bergClaySlot = createRiggedGlbSlot("berg_clay", CHARACTER_PALETTES.berg_clay.accent, loadBergClayAsset);
+  const bergMascSlot = createRiggedGlbSlot("berg_masculino", CHARACTER_PALETTES.berg_masculino.accent, loadBergMasculinoAsset);
+  // Local per-rig cache of resolved real GLB/FBX animation drivers + priority Animation Controller
   const animController = createSkeletalAnimationController();
   const emoteDrivers = {};
   const actionDrivers = {};
-  let soldierDriver = null;
+  let idleDriver = null;
   let lastEmoteApplied = false;
-  let soldierActionOverride = false;
-  let lastSoldierOverride = false;
   let deathElapsed = 0;
+  let throwTimer = 0;
+  let throwElapsed = 0;
   let lastFrameDt = 0.016;
-  getSharedSoldierDriver().then((drv) => { soldierDriver = drv; });
+  getSharedIdleDriver().then((drv) => { idleDriver = drv; });
   function ensureEmoteDriver(emoteId) {
     if (!emoteId || !REAL_EMOTE_GLB_FILES[emoteId]) return null;
     if (emoteDrivers[emoteId] !== undefined) return emoteDrivers[emoteId];
@@ -3268,7 +3086,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     return null;
   }
   function ensureActionDriver(actionKey) {
-    if (!actionKey || !REAL_ACTION_GLB_FILES[actionKey]) return null;
+    if (!actionKey || (!REAL_ACTION_FBX_FILES[actionKey] && !REAL_ACTION_GLB_FILES[actionKey])) return null;
     if (actionDrivers[actionKey] !== undefined) return actionDrivers[actionKey];
     actionDrivers[actionKey] = null;
     getSharedActionDriver(actionKey).then((drv) => {
@@ -3276,68 +3094,38 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     });
     return null;
   }
-  function pickCombatActionKey(speed, aiming, recoil, isSprinting) {
-    if (recoil > 0.08) return "shoot_rifle";
-    if (aiming) return "aim_rifle";
-    if (isSprinting) return "sprint_soldier";
-    if (speed > 2.2) return "run_soldier";
-    return "stand_fight";
+  function pickCombatActionKey(speed, aiming, recoil, isSprinting, crouching, proning, reloading, strafe = 0, fwd = 0, yawVel = 0) {
+    if (throwTimer > 0) return "throw_grenade";
+    if (reloading) return "reload_rifle";
+    if (proning) return recoil > 0.08 ? "prone_fire" : "prone_idle";
+    if (crouching) return (Math.abs(yawVel) > 0.65 && speed < 0.8) ? "crouch_turn" : "crouch_idle";
+    if (recoil > 0.08) return "fire_rifle";
+    if (aiming) return "shoot_fbx";
+    if (isSprinting) return "sprint_fwd";
+    if (speed > 0.7) {
+      if (strafe < -0.45 && Math.abs(fwd) < 0.65) return "strafe_left";
+      if (strafe > 0.45 && Math.abs(fwd) < 0.65) return "strafe_right";
+      if (fwd > 0.25 && strafe < -0.3) return "walk_fwd_left";
+      return "strafe_alt";
+    }
+    if (Math.abs(yawVel) > 0.75) return "turn_left_45";
+    return "idle_rifle";
   }
   function getActiveSlotForChar(cId) {
-    if (cId === "chisel_dream") return chiselSlot;
-    if (cId === "chisel_dream_beta") return chiselBetaSlot;
-    if (cId === "bonebruiser") return boneSlot;
     if (cId === "defiers_anthem") return defierSlot;
-    if (cId === "futuristic_soldier") return soldierSlot;
-    if (cId === "splatterella") return splatterSlot;
-    if (cId === "steve_aegis") return steveSlot;
+    if (cId === "berg_clay") return bergClaySlot;
+    if (cId === "berg_masculino") return bergMascSlot;
     return null;
   }
   function resetAllRetargetRigs() {
-    resetCanonicalRigBones(chiselSlot.retargetRig);
-    resetCanonicalRigBones(chiselBetaSlot.retargetRig);
-    resetCanonicalRigBones(boneSlot.retargetRig);
     resetCanonicalRigBones(defierSlot.retargetRig);
-    resetCanonicalRigBones(soldierSlot.retargetRig);
-    resetCanonicalRigBones(splatterSlot.retargetRig);
-    resetCanonicalRigBones(steveSlot.retargetRig);
+    resetCanonicalRigBones(bergClaySlot.retargetRig);
+    resetCanonicalRigBones(bergMascSlot.retargetRig);
     resetCanonicalRigBones(kaelenRetargetBones);
   }
-  const steveSlot = createBundleSlot("steve_aegis", CHARACTER_PALETTES.steve_aegis.accent, () => Promise.resolve(null));
-  steveSlot.bones = null;
-  steveSlot.retargetBones = null;
-  steveSlot.retargetRig = null;
-  steveSlot.ensureLoaded = function ensureSteveLoaded() {
-    if (steveSlot.loaded || steveSlot.loading) return;
-    steveSlot.loading = true;
-    loadSteveAegisSource().then((src) => {
-      if (!src) {
-        steveSlot.loading = false;
-        return;
-      }
-      const inst = buildSteveInstance(src);
-      steveSlot.group.remove(steveSlot.ring);
-      steveSlot.torsoPivot.add(inst.wrapper);
-      steveSlot.torsoPivot.updateMatrixWorld(true);
-      steveSlot.bones = inst.bones;
-      steveSlot.retargetRig = captureCanonicalRigData(inst.wrapper, steveSlot.torsoPivot, false);
-      steveSlot.retargetBones = steveSlot.retargetRig.bones;
-      steveSlot.loaded = true;
-      steveSlot.loading = false;
-      try {
-        if (typeof syncActiveVisibility === "function") syncActiveVisibility();
-      } catch (_) {}
-    }).catch(() => {
-      steveSlot.loading = false;
-    });
-  };
-  if (currentCharId === "chisel_dream") chiselSlot.ensureLoaded();
-  if (currentCharId === "chisel_dream_beta") chiselBetaSlot.ensureLoaded();
-  if (currentCharId === "bonebruiser") boneSlot.ensureLoaded();
   if (currentCharId === "defiers_anthem") defierSlot.ensureLoaded();
-  if (currentCharId === "futuristic_soldier") soldierSlot.ensureLoaded();
-  if (currentCharId === "splatterella") splatterSlot.ensureLoaded();
-  if (currentCharId === "steve_aegis") steveSlot.ensureLoaded();
+  if (currentCharId === "berg_clay") bergClaySlot.ensureLoaded();
+  if (currentCharId === "berg_masculino") bergMascSlot.ensureLoaded();
 
   // ---- Procedural Articulated Group (Kaelen — Sleek Athletic Free Fire ~1.76m Proportions) ----
   const proceduralGroup = new THREE.Group();
@@ -3753,14 +3541,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
 
   function syncActiveVisibility() {
     // Always keep the player's OWN equipped character visible — and show procedural fallback while any GLB loads!
-    const isChisel = currentCharId === "chisel_dream";
-    const isChiselBeta = currentCharId === "chisel_dream_beta";
     const isKaelen = currentCharId === "kaelen";
-    const isBone = currentCharId === "bonebruiser";
     const isDefier = currentCharId === "defiers_anthem";
-    const isSoldier = currentCharId === "futuristic_soldier";
-    const isSplatter = currentCharId === "splatterella";
-    const isSteve = currentCharId === "steve_aegis";
+    const isBergClay = currentCharId === "berg_clay";
+    const isBergMasc = currentCharId === "berg_masculino";
     const activeSlot = getActiveSlotForChar(currentCharId);
     const slotLoaded = activeSlot ? !!activeSlot.loaded : false;
     const showFallback = isKaelen || (activeSlot ? !slotLoaded : true);
@@ -3777,20 +3561,12 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       visorMat.emissive.setHex(p.visor);
       skinMat.color.setHex(p.skin);
     }
-    chiselSlot.group.visible = isChisel && slotLoaded;
-    chiselBetaSlot.group.visible = isChiselBeta && slotLoaded;
-    boneSlot.group.visible = isBone && slotLoaded;
     defierSlot.group.visible = isDefier && slotLoaded;
-    soldierSlot.group.visible = isSoldier && slotLoaded;
-    splatterSlot.group.visible = isSplatter && slotLoaded;
-    steveSlot.group.visible = isSteve && slotLoaded;
-    if (isChisel) chiselSlot.ensureLoaded();
-    if (isChiselBeta) chiselBetaSlot.ensureLoaded();
-    if (isBone) boneSlot.ensureLoaded();
+    bergClaySlot.group.visible = isBergClay && slotLoaded;
+    bergMascSlot.group.visible = isBergMasc && slotLoaded;
     if (isDefier) defierSlot.ensureLoaded();
-    if (isSoldier) soldierSlot.ensureLoaded();
-    if (isSplatter) splatterSlot.ensureLoaded();
-    if (isSteve) steveSlot.ensureLoaded();
+    if (isBergClay) bergClaySlot.ensureLoaded();
+    if (isBergMasc) bergMascSlot.ensureLoaded();
     rig.muzzle = slotLoaded && activeSlot ? activeSlot.muzzle : muzzle;
     applyChuteFit(currentCharId);
     if (!customChuteColorSet) {
@@ -3860,29 +3636,24 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     leftLegPivot,
     rightLegPivot,
     weaponMount,
-    muzzle: currentCharId === "chisel_dream" ? chiselSlot.muzzle : (currentCharId === "chisel_dream_beta" ? chiselBetaSlot.muzzle : muzzle),
+    muzzle: currentCharId === "defiers_anthem" ? defierSlot.muzzle : (currentCharId === "berg_clay" ? bergClaySlot.muzzle : (currentCharId === "berg_masculino" ? bergMascSlot.muzzle : muzzle)),
     chute,
     materials: { primaryMat, hoodieMat, armorMat, accentMat, visorMat, skinMat, hairMat, soleMat, helmetMat, helmetAccentMat },
     weaponModel: null,
     skinId,
     isChimpanskiLoaded: () => false,
     claimChimpanski() {},
+    triggerThrowGrenade() {
+      throwTimer = 1.05;
+      throwElapsed = 0;
+      ensureActionDriver("throw_grenade");
+    },
     updateAnim(dt = 0.016) {
       const d = Math.min(0.05, Math.max(0.001, dt || 0.016));
       lastFrameDt = d;
-      const emActive = !!activeEmoteId && performance.now() < emoteEndMs;
-      // Pause soldier native mixer whenever retargeted GLB emote/action/death owns the skeleton (zero conflicts!)
-      if (soldierSlot.mixer && currentCharId === "futuristic_soldier" && !emActive && !soldierActionOverride && !phys.dead) {
-        if (lastSoldierOverride) {
-          resetCanonicalRigBones(soldierSlot.retargetRig);
-          const act = soldierSlot.actions && soldierSlot.actions[soldierSlot.activeActionName];
-          if (act) act.reset().fadeIn(0.18).play();
-          lastSoldierOverride = false;
-        }
-        soldierSlot.mixer.update(d);
-      }
-      if (splatterSlot.mixer && currentCharId === "splatterella" && emActive && activeEmoteId === "emote_criss_cross" && !phys.dead) {
-        splatterSlot.mixer.update(d);
+      if (throwTimer > 0) {
+        throwTimer = Math.max(0, throwTimer - d);
+        throwElapsed += d;
       }
     },
     getAnimDebugState() {
@@ -3896,8 +3667,6 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         prevState: animController.getPrevState(),
         blendWeight: Number(animController.getBlendWeight().toFixed(3)),
         activeEmote: activeEmoteId || null,
-        soldierNativeAction: currentCharId === "futuristic_soldier" ? (soldierSlot.activeActionName || null) : null,
-        soldierOverride: soldierActionOverride,
         loaded: activeSlot ? !!activeSlot.loaded : true,
       };
     },
@@ -3925,23 +3694,15 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     setWeaponSkin(nextSkinId) {
       rig.skinId = nextSkinId;
       applyWeaponSkinToMesh(rig.weaponModel, nextSkinId);
-      applyWeaponSkinToMesh(chiselSlot.weaponModel, nextSkinId);
-      applyWeaponSkinToMesh(chiselBetaSlot.weaponModel, nextSkinId);
-      applyWeaponSkinToMesh(boneSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(defierSlot.weaponModel, nextSkinId);
-      applyWeaponSkinToMesh(soldierSlot.weaponModel, nextSkinId);
-      applyWeaponSkinToMesh(splatterSlot.weaponModel, nextSkinId);
-      applyWeaponSkinToMesh(steveSlot.weaponModel, nextSkinId);
+      applyWeaponSkinToMesh(bergClaySlot.weaponModel, nextSkinId);
+      applyWeaponSkinToMesh(bergMascSlot.weaponModel, nextSkinId);
     },
     setBackpackVisible(visible) {
       backpackVisible = !!visible;
-      chiselSlot.packMount.visible = backpackVisible;
-      chiselBetaSlot.packMount.visible = backpackVisible;
-      boneSlot.packMount.visible = backpackVisible;
       defierSlot.packMount.visible = backpackVisible;
-      soldierSlot.packMount.visible = backpackVisible;
-      splatterSlot.packMount.visible = backpackVisible;
-      steveSlot.packMount.visible = backpackVisible;
+      bergClaySlot.packMount.visible = backpackVisible;
+      bergMascSlot.packMount.visible = backpackVisible;
       proceduralPackMount.visible = backpackVisible;
     },
     setBackpackStyle(nextBackpackId) {
@@ -3976,13 +3737,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         }
       };
 
-      syncMount(chiselSlot.packMount, chiselSlot.packAnchor.scale);
-      syncMount(chiselBetaSlot.packMount, chiselBetaSlot.packAnchor.scale);
-      syncMount(boneSlot.packMount, boneSlot.packAnchor.scale);
       syncMount(defierSlot.packMount, defierSlot.packAnchor.scale);
-      syncMount(soldierSlot.packMount, soldierSlot.packAnchor.scale);
-      syncMount(splatterSlot.packMount, splatterSlot.packAnchor.scale);
-      syncMount(steveSlot.packMount, steveSlot.packAnchor.scale);
+      syncMount(bergClaySlot.packMount, bergClaySlot.packAnchor.scale);
+      syncMount(bergMascSlot.packMount, bergMascSlot.packAnchor.scale);
       syncMount(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
       proceduralPackMount.position.set(PACK_ANCHORS.kaelen.x, PACK_ANCHORS.kaelen.y, PACK_ANCHORS.kaelen.z);
 
@@ -4002,13 +3759,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
             clone.scale.set(s, s, s);
             mount.add(clone);
           };
-          attachGlb(chiselSlot.packMount, chiselSlot.packAnchor.scale);
-          attachGlb(chiselBetaSlot.packMount, chiselBetaSlot.packAnchor.scale);
-          attachGlb(boneSlot.packMount, boneSlot.packAnchor.scale);
           attachGlb(defierSlot.packMount, defierSlot.packAnchor.scale);
-          attachGlb(soldierSlot.packMount, soldierSlot.packAnchor.scale);
-          attachGlb(splatterSlot.packMount, splatterSlot.packAnchor.scale);
-          attachGlb(steveSlot.packMount, steveSlot.packAnchor.scale);
+          attachGlb(bergClaySlot.packMount, bergClaySlot.packAnchor.scale);
+          attachGlb(bergMascSlot.packMount, bergMascSlot.packAnchor.scale);
           attachGlb(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
         });
       }
@@ -4086,9 +3839,6 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           ? durationSec
           : (rawDur > 0 ? (rawDur < 1.8 ? rawDur * 3 : rawDur) : 6.0);
         emoteEndMs = nowMs + effectiveDur * 1000;
-        if (validId === "emote_criss_cross" && currentCharId === "splatterella" && splatterSlot.mainAction) {
-          splatterSlot.mainAction.reset().play();
-        }
       } else {
         emoteEndMs = 0;
       }
@@ -4099,13 +3849,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       emoteEndMs = 0;
       if (lastEmoteApplied) {
         lastEmoteApplied = false;
-        if (currentCharId === "futuristic_soldier" && soldierActionOverride) {
-          soldierActionOverride = false;
-          lastSoldierOverride = true;
-        }
         resetAllRetargetRigs();
       }
-      if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
     },
     setFashionStyle(opts = {}) {
       if (opts.hoodieHex) hoodieMat.color.set(opts.hoodieHex);
@@ -4195,20 +3940,11 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         if (activeEmoteId || lastEmoteApplied) {
           activeEmoteId = "";
           lastEmoteApplied = false;
-          if (currentCharId === "futuristic_soldier") {
-            soldierActionOverride = false;
-            lastSoldierOverride = true;
-          }
           resetAllRetargetRigs();
-          if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
         }
       }
       const emDrv = emActive ? ensureEmoteDriver(activeEmoteId) : null;
-      const useSoldierIdle = !emActive && !!soldierDriver;
-      if (useSoldierIdle && soldierDriver.getClipName() !== "Idle") {
-        soldierDriver.setClip("Idle");
-      }
-      const lobbyPrimaryDrv = emActive ? emDrv : (useSoldierIdle ? soldierDriver : null);
+      const lobbyPrimaryDrv = emActive ? emDrv : idleDriver;
       const lobbyCtx = {
         dead: false,
         emoteActive: emActive,
@@ -4227,7 +3963,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         strafe: 0,
         aimPitch: 0,
         clipTime: emT,
-        actionKey: emActive ? activeEmoteId : "lobby_idle",
+        actionKey: emActive ? activeEmoteId : "idle_rifle",
         hasLocomotionDriver: false,
         hasActionDriver: !!lobbyPrimaryDrv,
       };
@@ -4239,44 +3975,16 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       root.rotation.z = 0;
       root.scale.set(1, 1, 1);
       proceduralGroup.position.y = 0;
-      chiselSlot.group.position.y = 0;
-      chiselBetaSlot.group.position.y = 0;
-      boneSlot.group.position.y = 0;
       defierSlot.group.position.y = 0;
-      soldierSlot.group.position.y = 0;
-      splatterSlot.group.position.y = 0;
-      steveSlot.group.position.y = 0;
+      bergClaySlot.group.position.y = 0;
+      bergMascSlot.group.position.y = 0;
       proceduralPackMount.rotation.set(0, 0, 0);
-      chiselSlot.packMount.rotation.set(0, 0, 0);
-      chiselBetaSlot.packMount.rotation.set(0, 0, 0);
-      boneSlot.packMount.rotation.set(0, 0, 0);
       defierSlot.packMount.rotation.set(0, 0, 0);
-      soldierSlot.packMount.rotation.set(0, 0, 0);
-      splatterSlot.packMount.rotation.set(0, 0, 0);
-      steveSlot.packMount.rotation.set(0, 0, 0);
+      bergClaySlot.packMount.rotation.set(0, 0, 0);
+      bergMascSlot.packMount.rotation.set(0, 0, 0);
       animateCustomBackpack(proceduralPackMount, t);
 
-      if (currentCharId === "steve_aegis") {
-        steveSlot.ensureLoaded();
-        steveSlot.weaponMount.visible = false;
-        steveSlot.packMount.visible = backpackVisible;
-        animateCustomBackpack(steveSlot.packMount, t);
-        if (steveSlot.ring.parent === steveSlot.group) {
-          steveSlot.ring.rotation.z = t * 2.2;
-          steveSlot.ring.position.y = 0.9 + Math.sin(t * 3.0) * 0.12;
-        }
-        steveSlot.torsoPivot.scale.set(1, 1, 1);
-        steveSlot.torsoPivot.position.set(0, 0, 0);
-        steveSlot.torsoPivot.rotation.set(0, 0, 0);
-        if (steveSlot.retargetRig) {
-          if (emActive && emDrv) lastEmoteApplied = true;
-          applyCanonicalPoseToRig(steveSlot.retargetRig, steveSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
-        }
-        steveSlot.packMount.position.set(steveSlot.packAnchor.x, steveSlot.packAnchor.y, steveSlot.packAnchor.z);
-        return;
-      }
-
-      if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem" || currentCharId === "futuristic_soldier" || currentCharId === "splatterella") {
+      if (currentCharId === "defiers_anthem" || currentCharId === "berg_clay" || currentCharId === "berg_masculino") {
         const activeSlot = getActiveSlotForChar(currentCharId);
         activeSlot.ensureLoaded();
         activeSlot.weaponMount.visible = false;
@@ -4289,46 +3997,10 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         activeSlot.torsoPivot.scale.set(1, 1, 1);
         activeSlot.torsoPivot.position.set(0, 0, 0);
         activeSlot.torsoPivot.rotation.set(0, 0, 0);
-
-        if (currentCharId === "futuristic_soldier") {
-          if (emActive && emDrv && soldierSlot.retargetRig) {
-            if (!soldierActionOverride) lastSoldierOverride = true;
-            soldierActionOverride = true;
-            lastEmoteApplied = true;
-            applyCanonicalPoseToRig(soldierSlot.retargetRig, soldierSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
-          } else {
-            if (soldierActionOverride) {
-              soldierActionOverride = false;
-              lastSoldierOverride = true;
-            }
-            if (soldierSlot.mixer && soldierSlot.actions) {
-              const desired = soldierSlot.actions.Idle ? "Idle" : (soldierSlot.actions.Rifle_stand ? "Rifle_stand" : "");
-              if (desired && soldierSlot.activeActionName !== desired) {
-                const prev = soldierSlot.actions[soldierSlot.activeActionName];
-                const next = soldierSlot.actions[desired];
-                if (prev) prev.fadeOut(0.18);
-                if (next) next.reset().fadeIn(0.18).play();
-                soldierSlot.activeActionName = desired;
-              }
-            }
-          }
-        } else if (currentCharId === "splatterella") {
-          if (emActive && activeEmoteId === "emote_criss_cross" && splatterSlot.mainAction) {
-            lastEmoteApplied = true;
-            if (!splatterSlot.mainAction.isRunning()) {
-              splatterSlot.mainAction.reset().fadeIn(0.18).play();
-            }
-          } else if (splatterSlot.retargetRig) {
-            if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
-            if (emActive && emDrv) lastEmoteApplied = true;
-            applyCanonicalPoseToRig(splatterSlot.retargetRig, splatterSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
-          }
-        } else if (activeSlot.retargetRig) {
-          // Real 20-bone auto-rigged SkinnedMesh bundles (defiers_anthem, bonebruiser, chisel_dream, chisel_dream_beta)!
+        if (activeSlot.retargetRig) {
           if (emActive && emDrv) lastEmoteApplied = true;
           applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
         }
-
         activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + lobbyPose.hipPosDelta.y * 0.25, activeSlot.packAnchor.z);
         if (activeSlot.loaded) return;
       }
@@ -4342,7 +4014,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         body.position.set(0, 0.92 + THREE.MathUtils.clamp(lobbyPose.hipPosDelta.y * 0.9, -0.35, 0.35), 0);
         applyCanonicalPoseToRig(kaelenRetargetBones, proceduralGroup, lobbyPose.deltas, null, null);
       } else {
-        if (soldierDriver) {
+        if (idleDriver) {
           body.position.set(0, 0.92 + THREE.MathUtils.clamp(lobbyPose.hipPosDelta.y * 0.8, -0.18, 0.18), 0);
           applyCanonicalPoseToRig(kaelenRetargetBones, proceduralGroup, lobbyPose.deltas, null, null);
         } else {
@@ -4388,21 +4060,17 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         chute.visible = false;
         deathElapsed += Math.min(0.05, Math.max(0.001, dt));
         phys.deathProgress = Math.min(1, phys.deathProgress + dt * 3.1);
-        const deathDrv = ensureActionDriver("death_fall");
+        const deathDrv = ensureActionDriver("dying") || ensureActionDriver("death_fall");
         const deathSlot = getActiveSlotForChar(currentCharId);
         const deathRig = deathSlot ? deathSlot.retargetRig : (currentCharId === "kaelen" ? kaelenRetargetBones : null);
         if (deathDrv && deathRig) {
-          if (currentCharId === "futuristic_soldier") {
-            if (!soldierActionOverride) lastSoldierOverride = true;
-            soldierActionOverride = true;
-          }
           const dPose = animController.step({
             dead: true,
             emoteActive: false,
             dropping: false,
             onGround: true,
             clipTime: deathElapsed,
-            actionKey: "death_fall",
+            actionKey: "dying",
           }, Math.min(0.05, Math.max(0.001, dt)), t, deathDrv, false, null);
           const pivot = deathSlot ? deathSlot.torsoPivot : body;
           root.rotation.set(0, root.rotation.y, 0);
@@ -4417,18 +4085,18 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         root.rotation.z = Math.sin(p * Math.PI * 0.5) * 0.14;
         const lift = Math.min(1, eased) * 0.22;
         proceduralGroup.position.y = lift;
-        chiselSlot.group.position.y = lift;
-        chiselBetaSlot.group.position.y = lift;
-        boneSlot.group.position.y = lift;
         defierSlot.group.position.y = lift;
-        soldierSlot.group.position.y = lift;
-        splatterSlot.group.position.y = lift;
-        steveSlot.group.position.y = lift;
+        bergClaySlot.group.position.y = lift;
+        bergMascSlot.group.position.y = lift;
         return;
       }
       deathElapsed = 0;
 
       const clampedDt = Math.min(0.05, Math.max(0.001, dt));
+      if (throwTimer > 0) {
+        throwTimer = Math.max(0, throwTimer - clampedDt);
+        throwElapsed += clampedDt;
+      }
       proneBlend = THREE.MathUtils.lerp(proneBlend, (!dropping && proning) ? 1 : 0, Math.min(1, clampedDt * 11));
       contactShadow.scale.set(1.0 + proneBlend * 0.35, 1.0 + proneBlend * 0.55, 1.0);
 
@@ -4437,13 +4105,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       root.rotation.z = 0;
       const proneLift = proneBlend * 0.22;
       proceduralGroup.position.y = proneLift;
-      chiselSlot.group.position.y = proneLift;
-      chiselBetaSlot.group.position.y = proneLift;
-      boneSlot.group.position.y = proneLift;
       defierSlot.group.position.y = proneLift;
-      soldierSlot.group.position.y = proneLift;
-      splatterSlot.group.position.y = proneLift;
-      steveSlot.group.position.y = proneLift;
+      bergClaySlot.group.position.y = proneLift;
+      bergMascSlot.group.position.y = proneLift;
 
       // Spring-damped squash/stretch physics
       const stiffness = 148;
@@ -4542,31 +4206,33 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       phys.adsBlend = THREE.MathUtils.lerp(phys.adsBlend, aiming ? 1 : 0, Math.min(1, clampedDt * 14));
       const ads = phys.adsBlend;
 
-      const actionKey = (!dropping && !crouching && !proning)
-        ? pickCombatActionKey(speed, aiming, recoil, isSprinting)
+      const isThrowing = throwTimer > 0 && !dropping;
+      const actionKey = !dropping
+        ? pickCombatActionKey(speed, aiming, recoil, isSprinting, crouching, proning, reloading, strafe, fwd, clampedYawVel)
         : null;
       const actionDrv = actionKey ? ensureActionDriver(actionKey) : null;
-      // Lazily pre-warm all core real GLB combat/movement/death drivers on match entry
+      // Lazily pre-warm core real FBX combat/movement/death drivers on match entry
       if (!dropping) {
-        if (actionDrivers.death_fall === undefined) ensureActionDriver("death_fall");
-        if (actionDrivers.stand_fight === undefined) ensureActionDriver("stand_fight");
-        if (actionDrivers.run_soldier === undefined) ensureActionDriver("run_soldier");
-        if (actionDrivers.sprint_soldier === undefined) ensureActionDriver("sprint_soldier");
-        if (actionDrivers.aim_rifle === undefined) ensureActionDriver("aim_rifle");
-        if (actionDrivers.shoot_rifle === undefined) ensureActionDriver("shoot_rifle");
+        if (actionDrivers.dying === undefined) ensureActionDriver("dying");
+        if (actionDrivers.idle_rifle === undefined) ensureActionDriver("idle_rifle");
+        if (actionDrivers.sprint_fwd === undefined) ensureActionDriver("sprint_fwd");
+        if (actionDrivers.fire_rifle === undefined) ensureActionDriver("fire_rifle");
+        if (actionDrivers.reload_rifle === undefined) ensureActionDriver("reload_rifle");
+        if (actionDrivers.crouch_idle === undefined) ensureActionDriver("crouch_idle");
       }
 
       const activeSlot = getActiveSlotForChar(currentCharId);
-      const locoKey = isSprinting ? "sprint_soldier" : (speed > 0.7 ? "run_soldier" : null);
+      const locoKey = isSprinting ? "sprint_fwd" : (speed > 0.7 ? (strafe < -0.45 ? "strafe_left" : (strafe > 0.45 ? "strafe_right" : "strafe_alt")) : null);
       const locoDrv = (!dropping && !crouching && !proning && onGround && locoKey) ? ensureActionDriver(locoKey) : null;
-      const isActionState = !dropping && onGround && !crouching && !proning && (recoil > 0.08 || aiming);
+      const isActionState = !dropping && (isThrowing || reloading || proning || crouching || recoil > 0.08 || aiming);
       const primaryDrv = isActionState
-        ? actionDrv
-        : ((!dropping && onGround && !crouching && !proning) ? (locoDrv || actionDrv || soldierDriver) : null);
+        ? (actionDrv || idleDriver)
+        : ((!dropping && onGround) ? (locoDrv || actionDrv || idleDriver) : null);
 
       const matchCtx = {
         dead: false,
         emoteActive: false,
+        throwing: isThrowing,
         dropping,
         dropStage,
         reloading,
@@ -4581,48 +4247,14 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         fwd,
         strafe,
         aimPitch: pitchClamp,
-        clipTime: t,
+        clipTime: isThrowing ? throwElapsed : t,
         actionKey: actionKey || locoKey || "",
         hasLocomotionDriver: !!locoDrv,
         hasActionDriver: !!actionDrv,
       };
 
-      if (currentCharId === "steve_aegis") {
-        steveSlot.ensureLoaded();
-        steveSlot.weaponMount.visible = !dropping && !isMelee;
-        steveSlot.packMount.visible = backpackVisible;
-        animateCustomBackpack(steveSlot.packMount, t);
-        if (steveSlot.ring.parent === steveSlot.group) steveSlot.ring.rotation.z = t * 2.2;
-
-        const mPose = animController.step(matchCtx, clampedDt, t, primaryDrv, true, locoDrv);
-        steveSlot.torsoPivot.scale.set(1, 1, 1);
-        steveSlot.torsoPivot.position.set(0, 0, 0);
-        steveSlot.torsoPivot.rotation.set(phys.flinchX * 0.25, phys.twistY * 0.3, phys.flinchZ * 0.25);
-        if (steveSlot.retargetRig) {
-          applyCanonicalPoseToRig(steveSlot.retargetRig, steveSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
-        }
-        const ws = WEAPON_SOCKETS.steve_aegis;
-        steveSlot.weaponMount.position.set(
-          THREE.MathUtils.lerp(ws.x, ws.adsX, ads),
-          THREE.MathUtils.lerp(ws.y, ws.adsY, ads) + reloadDrop - swapDip * 0.24,
-          THREE.MathUtils.lerp(ws.z, ws.adsZ, ads) - recoil * att.recoilKick
-        );
-        steveSlot.weaponMount.rotation.set(
-          -pitchClamp * 0.88 - recoil * att.recoilRise + reloadTilt + swapDip * 0.6 + (isSprinting ? att.sprintCantX : 0),
-          -0.02 + (isSprinting ? att.sprintCantY : 0),
-          reloadRoll
-        );
-        if (contactShadow) {
-          const shScale = dropping ? 0.35 : THREE.MathUtils.clamp(1.0 - phys.airBlend * 0.32, 0.58, 1.08);
-          contactShadow.scale.setScalar(shScale);
-          contactShadow.material.opacity = dropping ? 0.30 : (0.96 - phys.airBlend * 0.42);
-        }
-        return;
-      }
-
-      if (currentCharId === "chisel_dream" || currentCharId === "chisel_dream_beta" || currentCharId === "bonebruiser" || currentCharId === "defiers_anthem" || currentCharId === "futuristic_soldier" || currentCharId === "splatterella") {
+      if (currentCharId === "defiers_anthem" || currentCharId === "berg_clay" || currentCharId === "berg_masculino") {
         activeSlot.ensureLoaded();
-        const desired = desiredSoldierClip(dropping, crouching, moveAmt, isMelee);
         activeSlot.weaponMount.visible = !dropping && (currentWeaponId !== "melee_fists");
         if (activeSlot.ring.parent === activeSlot.group) {
           activeSlot.ring.rotation.z = t * 2.2;
@@ -4630,49 +4262,13 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         activeSlot.torsoPivot.scale.set(1, 1, 1);
 
         // Compute smooth crossfaded skeletal pose once per frame
-        const mPose = animController.step(matchCtx, clampedDt, t, primaryDrv, true, locoDrv);
-        const curState = animController.getState();
+        const mPose = animController.step(matchCtx, clampedDt, t, primaryDrv, !isThrowing, locoDrv);
 
-        if (currentCharId === "futuristic_soldier") {
-          const useNativeMix = !dropping && onGround && !proning && !reloading && !aiming && recoil <= 0.08
-            && curState !== "LAND" && curState !== "JUMP" && curState !== "FALL"
-            && !(actionDrv && (curState === "SPRINT" || curState === "RUN"));
-          if (useNativeMix && soldierSlot.mixer && soldierSlot.actions && soldierSlot.actions[desired]) {
-            if (soldierActionOverride) {
-              soldierActionOverride = false;
-              lastSoldierOverride = true;
-            }
-            if (soldierSlot.activeActionName !== desired) {
-              const prev = soldierSlot.actions[soldierSlot.activeActionName];
-              const next = soldierSlot.actions[desired];
-              if (prev) prev.fadeOut(0.18);
-              next.reset().fadeIn(0.18).play();
-              soldierSlot.activeActionName = desired;
-            }
-            soldierSlot.torsoPivot.position.set(0, 0, 0);
-            soldierSlot.torsoPivot.rotation.set(phys.flinchX * 0.28, phys.twistY * 0.25, phys.flinchZ * 0.28);
-          } else if (soldierSlot.retargetRig) {
-            if (!soldierActionOverride) lastSoldierOverride = true;
-            soldierActionOverride = true;
-            soldierSlot.torsoPivot.position.set(0, 0, 0);
-            soldierSlot.torsoPivot.rotation.set(phys.flinchX * 0.28, phys.twistY * 0.25, phys.flinchZ * 0.28);
-            applyCanonicalPoseToRig(soldierSlot.retargetRig, soldierSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
-          }
-        } else if (currentCharId === "splatterella") {
-          if (splatterSlot.mainAction) splatterSlot.mainAction.stop();
-          splatterSlot.torsoPivot.position.set(0, 0, 0);
-          splatterSlot.torsoPivot.rotation.set(phys.flinchX * 0.28, phys.twistY * 0.25, phys.flinchZ * 0.28);
-          if (splatterSlot.retargetRig) {
-            applyCanonicalPoseToRig(splatterSlot.retargetRig, splatterSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
-          }
-        } else if (activeSlot.retargetRig) {
-          // Real auto-rigged 20-bone SkinnedMesh (defiers_anthem, bonebruiser, chisel_dream, chisel_dream_beta):
-          // Full-body skeletal animation with ZERO wooden mesh tilting or scale squashing!
+        if (activeSlot.retargetRig) {
           activeSlot.torsoPivot.position.set(0, 0, 0);
           activeSlot.torsoPivot.rotation.set(phys.flinchX * 0.26, phys.twistY * 0.22, phys.flinchZ * 0.26);
-          applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.44);
+          applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.72);
         } else {
-          // Brief 1-frame pre-load fallback only while GLB is still downloading
           activeSlot.torsoPivot.position.set(0, 0, 0);
           activeSlot.torsoPivot.rotation.set(0, 0, 0);
         }
@@ -4828,13 +4424,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   }
 
   function getActiveWeaponId() {
-    if (currentCharId === "chisel_dream") return chiselSlot.weaponId || "";
-    if (currentCharId === "chisel_dream_beta") return chiselBetaSlot.weaponId || "";
-    if (currentCharId === "bonebruiser") return boneSlot.weaponId || "";
     if (currentCharId === "defiers_anthem") return defierSlot.weaponId || "";
-    if (currentCharId === "futuristic_soldier") return soldierSlot.weaponId || "";
-    if (currentCharId === "splatterella") return splatterSlot.weaponId || "";
-    if (currentCharId === "steve_aegis") return steveSlot.weaponId || "";
+    if (currentCharId === "berg_clay") return bergClaySlot.weaponId || "";
+    if (currentCharId === "berg_masculino") return bergMascSlot.weaponId || "";
     return rig.weaponId || "";
   }
 
@@ -4849,17 +4441,13 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
 
   function equipWeaponVisual(wId) {
     const mountForChar = (key) => {
-      if (key === "chisel_dream") return { obj: chiselSlot, mount: chiselSlot.weaponMount, muzzleRef: chiselSlot.muzzle };
-      if (key === "chisel_dream_beta") return { obj: chiselBetaSlot, mount: chiselBetaSlot.weaponMount, muzzleRef: chiselBetaSlot.muzzle };
-      if (key === "bonebruiser") return { obj: boneSlot, mount: boneSlot.weaponMount, muzzleRef: boneSlot.muzzle };
       if (key === "defiers_anthem") return { obj: defierSlot, mount: defierSlot.weaponMount, muzzleRef: defierSlot.muzzle };
-      if (key === "futuristic_soldier") return { obj: soldierSlot, mount: soldierSlot.weaponMount, muzzleRef: soldierSlot.muzzle };
-      if (key === "splatterella") return { obj: splatterSlot, mount: splatterSlot.weaponMount, muzzleRef: splatterSlot.muzzle };
-      if (key === "steve_aegis") return { obj: steveSlot, mount: steveSlot.weaponMount, muzzleRef: steveSlot.muzzle };
+      if (key === "berg_clay") return { obj: bergClaySlot, mount: bergClaySlot.weaponMount, muzzleRef: bergClaySlot.muzzle };
+      if (key === "berg_masculino") return { obj: bergMascSlot, mount: bergMascSlot.weaponMount, muzzleRef: bergMascSlot.muzzle };
       return { obj: rig, mount: weaponMount, muzzleRef: muzzle };
     };
 
-    const allKeys = ["kaelen", "chisel_dream", "chisel_dream_beta", "bonebruiser", "defiers_anthem", "futuristic_soldier", "splatterella", "steve_aegis"];
+    const allKeys = ["kaelen", "defiers_anthem", "berg_clay", "berg_masculino"];
     allKeys.forEach((key) => {
       const { obj, mount, muzzleRef } = mountForChar(key);
       if (key !== currentCharId) {
@@ -4896,13 +4484,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         p.scale.set(targetScale, targetScale, targetScale);
         slot.packMount.add(p);
       };
-      attach(chiselSlot, chiselSlot.packAnchor.scale);
-      attach(chiselBetaSlot, chiselBetaSlot.packAnchor.scale);
-      attach(boneSlot, boneSlot.packAnchor.scale);
       attach(defierSlot, defierSlot.packAnchor.scale);
-      attach(soldierSlot, soldierSlot.packAnchor.scale);
-      attach(splatterSlot, splatterSlot.packAnchor.scale);
-      attach(steveSlot, steveSlot.packAnchor.scale);
+      attach(bergClaySlot, bergClaySlot.packAnchor.scale);
+      attach(bergMascSlot, bergMascSlot.packAnchor.scale);
       const pKaelen = packMesh.clone(true);
       pKaelen.userData.isDefaultPack = true;
       pKaelen.visible = showDefault;

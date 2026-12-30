@@ -88,6 +88,18 @@ const WEAPON_GLB_DEFS = {
   smg_mac10_cat: { url: "./models/mac-10__cat_attacc.glb", targetLen: 0.64, zOffset: 0.12, yOffset: 0.04, rotX: Math.PI / 2, rotY: 0 },
   ar_tactical: { url: "./models/tactical_rifle.glb", targetLen: 1.04, zOffset: 0.22, yOffset: 0.04, rotY: 0 },
   ar_custom_mk: { url: "./models/gun.glb", targetLen: 1.02, zOffset: 0.22, yOffset: 0.04, rotX: Math.PI / 2, rotY: 0 },
+  ar_m16a4: { url: "./models/low-poly_m16a4.glb", targetLen: 1.06, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
+  smg_apc308: { url: "./models/low-poly_bt_apc-308.glb", targetLen: 0.84, zOffset: 0.18, yOffset: 0.04, rotY: Math.PI / 2 },
+  sniper_l118a1: { url: "./models/low-poly_l118a1.glb", targetLen: 1.36, zOffset: 0.32, yOffset: 0.05, rotY: Math.PI / 2 },
+  ar_vhsd: { url: "./models/low-poly_vhs-d.glb", targetLen: 0.98, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
+  ar_stg940: { url: "./models/low-poly_stg-940.glb", targetLen: 1.02, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
+  dmr_sks_bullpup: { url: "./models/low-poly_sks_bullpup.glb", targetLen: 1.06, zOffset: 0.24, yOffset: 0.045, rotY: Math.PI / 2 },
+  ar_qbz192: { url: "./models/low-poly_qbz-192.glb", targetLen: 0.96, zOffset: 0.20, yOffset: 0.04, rotY: Math.PI / 2 },
+  sniper_lee_metford: { url: "./models/low-poly_lee_metford.glb", targetLen: 1.30, zOffset: 0.30, yOffset: 0.05, rotY: Math.PI / 2 },
+  sniper_barrett_mrad: { url: "./models/low-poly_barrett_mradelr.glb", targetLen: 1.44, zOffset: 0.35, yOffset: 0.05, rotY: Math.PI / 2 },
+  sniper_hera_h6: { url: "./models/low-poly_hera_h6.glb", targetLen: 1.28, zOffset: 0.29, yOffset: 0.05, rotY: Math.PI / 2 },
+  sniper_sommer_gr: { url: "./models/low-poly_sommer__ockenfuss_griffrepetierer.glb", targetLen: 1.32, zOffset: 0.30, yOffset: 0.05, rotY: Math.PI / 2 },
+  smg_ruger_lc: { url: "./models/low-poly_ruger_lc_carbine.glb", targetLen: 0.86, zOffset: 0.18, yOffset: 0.04, rotY: Math.PI / 2 },
   melee_katana_cobra: { url: "./models/katana_cobra.glb", targetLen: 1.02, zOffset: 0.40, yOffset: 0.02, rotX: Math.PI / 2, rotY: 0 },
   melee_fists: { url: "./models/katana.glb", targetLen: 0.96, zOffset: 0.38, yOffset: 0.02, rotY: 0, rotX: 0.08 },
 };
@@ -144,8 +156,8 @@ function loadWeaponGlbTemplate(weaponId) {
           wrap.add(orient);
           wrap.userData.isRealWeaponGlb = true;
           const seenImages = new Map();
-          // High-clarity texture budget so weapon details stay crisp up close
-          const maxTexDim = weaponSoftwareGl ? 512 : 1024;
+          // Balanced crisp texture budget to reduce GPU memory & frame drops on mobile
+          const maxTexDim = weaponSoftwareGl ? 256 : 512;
           const hslTmp = { h: 0, s: 0, l: 0 };
           wrap.traverse((c) => {
             if (!c.isMesh) return;
@@ -620,6 +632,66 @@ export const WEAPON_ATTACHMENTS = {
     reloadRoll: 0.34,
     sprintCantY: 0.46,
     sprintCantX: 0.22,
+  },
+  ar_m16a4: {
+    profile: "rifle", scale: 0.92, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.40],
+    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.075, recoilRise: 0.12, reloadTilt: 0.40, reloadRoll: 0.32, sprintCantY: 0.46, sprintCantX: 0.22,
+  },
+  smg_apc308: {
+    profile: "smg", scale: 0.86, gripPos: [0, 0.055, 0.08], gripRot: [0, 0, 0], leftHandOffset: [0, -0.02, 0.28],
+    rightArmIdle: [-1.20, -0.14, -0.06], rightElbowIdle: [-0.40, 0.06, 0], leftArmOffset: [0.14, 0.38, 0.08], leftElbowIdle: [-0.50, 0.24, 0],
+    recoilKick: 0.06, recoilRise: 0.10, reloadTilt: 0.38, reloadRoll: 0.30, sprintCantY: 0.44, sprintCantX: 0.20,
+  },
+  sniper_l118a1: {
+    profile: "sniper", scale: 0.94, gripPos: [0, 0.06, 0.12], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.46],
+    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
+    recoilKick: 0.11, recoilRise: 0.20, reloadTilt: 0.46, reloadRoll: 0.36, sprintCantY: 0.48, sprintCantX: 0.24,
+  },
+  ar_vhsd: {
+    profile: "rifle", scale: 0.90, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.36],
+    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.072, recoilRise: 0.12, reloadTilt: 0.40, reloadRoll: 0.32, sprintCantY: 0.46, sprintCantX: 0.22,
+  },
+  ar_stg940: {
+    profile: "rifle", scale: 0.91, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.38],
+    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.076, recoilRise: 0.13, reloadTilt: 0.42, reloadRoll: 0.34, sprintCantY: 0.46, sprintCantX: 0.22,
+  },
+  dmr_sks_bullpup: {
+    profile: "rifle", scale: 0.92, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.40],
+    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.088, recoilRise: 0.15, reloadTilt: 0.42, reloadRoll: 0.34, sprintCantY: 0.46, sprintCantX: 0.22,
+  },
+  ar_qbz192: {
+    profile: "rifle", scale: 0.90, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.36],
+    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.07, recoilRise: 0.11, reloadTilt: 0.40, reloadRoll: 0.32, sprintCantY: 0.46, sprintCantX: 0.22,
+  },
+  sniper_lee_metford: {
+    profile: "sniper", scale: 0.93, gripPos: [0, 0.06, 0.11], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.44],
+    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
+    recoilKick: 0.10, recoilRise: 0.18, reloadTilt: 0.45, reloadRoll: 0.35, sprintCantY: 0.48, sprintCantX: 0.24,
+  },
+  sniper_barrett_mrad: {
+    profile: "sniper", scale: 0.96, gripPos: [0, 0.065, 0.12], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.48],
+    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
+    recoilKick: 0.13, recoilRise: 0.22, reloadTilt: 0.48, reloadRoll: 0.36, sprintCantY: 0.50, sprintCantX: 0.25,
+  },
+  sniper_hera_h6: {
+    profile: "sniper", scale: 0.92, gripPos: [0, 0.06, 0.11], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.44],
+    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
+    recoilKick: 0.10, recoilRise: 0.17, reloadTilt: 0.44, reloadRoll: 0.34, sprintCantY: 0.48, sprintCantX: 0.24,
+  },
+  sniper_sommer_gr: {
+    profile: "sniper", scale: 0.94, gripPos: [0, 0.06, 0.11], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.44],
+    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
+    recoilKick: 0.105, recoilRise: 0.19, reloadTilt: 0.45, reloadRoll: 0.35, sprintCantY: 0.48, sprintCantX: 0.24,
+  },
+  smg_ruger_lc: {
+    profile: "smg", scale: 0.87, gripPos: [0, 0.055, 0.08], gripRot: [0, 0, 0], leftHandOffset: [0, -0.02, 0.29],
+    rightArmIdle: [-1.20, -0.14, -0.06], rightElbowIdle: [-0.40, 0.06, 0], leftArmOffset: [0.14, 0.38, 0.08], leftElbowIdle: [-0.50, 0.24, 0],
+    recoilKick: 0.058, recoilRise: 0.10, reloadTilt: 0.38, reloadRoll: 0.30, sprintCantY: 0.44, sprintCantX: 0.20,
   },
   melee_katana_cobra: {
     profile: "melee",

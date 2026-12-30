@@ -26,7 +26,19 @@ const WEAPON_STATS = {
   smg_p90_cat:    { dmg: 18, rateMs: 70,  mag: 50, reloadMs: 1420, spread: 0.026, range: 145 },
   smg_mac10_cat:  { dmg: 16, rateMs: 62,  mag: 32, reloadMs: 1180, spread: 0.032, range: 120 },
   ar_tactical:    { dmg: 25, rateMs: 110, mag: 30, reloadMs: 1500, spread: 0.016, range: 196 },
-  ar_custom_mk:   { dmg: 28, rateMs: 102, mag: 30, reloadMs: 1460, spread: 0.014, range: 204 },
+  ar_custom_mk:       { dmg: 28, rateMs: 102,  mag: 30, reloadMs: 1460, spread: 0.014, range: 204 },
+  ar_m16a4:           { dmg: 28, rateMs: 108,  mag: 30, reloadMs: 1520, spread: 0.014, range: 210 },
+  smg_apc308:         { dmg: 24, rateMs: 92,   mag: 32, reloadMs: 1380, spread: 0.022, range: 165 },
+  sniper_l118a1:      { dmg: 95, rateMs: 930,  mag: 5,  reloadMs: 2180, spread: 0.001, range: 295 },
+  ar_vhsd:            { dmg: 27, rateMs: 104,  mag: 30, reloadMs: 1490, spread: 0.015, range: 200 },
+  ar_stg940:          { dmg: 29, rateMs: 114,  mag: 30, reloadMs: 1540, spread: 0.016, range: 204 },
+  dmr_sks_bullpup:    { dmg: 50, rateMs: 355,  mag: 16, reloadMs: 1680, spread: 0.004, range: 238 },
+  ar_qbz192:          { dmg: 26, rateMs: 98,   mag: 30, reloadMs: 1450, spread: 0.014, range: 198 },
+  sniper_lee_metford: { dmg: 86, rateMs: 890,  mag: 8,  reloadMs: 2050, spread: 0.002, range: 275 },
+  sniper_barrett_mrad:{ dmg: 104,rateMs: 1050, mag: 5,  reloadMs: 2350, spread: 0.001, range: 320 },
+  sniper_hera_h6:     { dmg: 90, rateMs: 860,  mag: 6,  reloadMs: 2080, spread: 0.001, range: 285 },
+  sniper_sommer_gr:   { dmg: 92, rateMs: 910,  mag: 5,  reloadMs: 2120, spread: 0.001, range: 288 },
+  smg_ruger_lc:       { dmg: 20, rateMs: 74,   mag: 34, reloadMs: 1280, spread: 0.024, range: 152 },
   melee_katana_cobra: { dmg: 68, rateMs: 360, mag: 0, reloadMs: 0, spread: 0.01, range: 4.1 },
   pistol_viper:   { dmg: 20, rateMs: 210, mag: 15, reloadMs: 1050, spread: 0.022, range: 95  },
   melee_fists:    { dmg: 42, rateMs: 380, mag: 0,  reloadMs: 0,    spread: 0.01,  range: 3.4 },
@@ -47,7 +59,7 @@ const BOT_NAMES = [
 
 const BOT_ACCENTS = [0xf59e0b, 0x22d3ee, 0xef4444, 0x10b981, 0xa855f7, 0xf97316, 0xec4899];
 const BOT_SKINS = ["skin_default", "skin_solar_amber", "skin_cyber_cyan", "skin_crimson_apex"];
-const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex", "dmr_woodpecker", "sg_m1887", "lmg_stoner", "ar_scifi", "ar_qbz95", "ar_as3", "ar_ef88", "ar_fn_arka", "smg_msmc", "ar_sak21", "dmr_sks_sage", "sniper_kar98k", "sniper_awm_cube", "smg_p90_cat", "smg_mac10_cat", "ar_tactical", "ar_custom_mk"];
+const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex", "dmr_woodpecker", "sg_m1887", "lmg_stoner", "ar_scifi", "ar_qbz95", "ar_as3", "ar_ef88", "ar_fn_arka", "smg_msmc", "ar_sak21", "dmr_sks_sage", "sniper_kar98k", "sniper_awm_cube", "smg_p90_cat", "smg_mac10_cat", "ar_tactical", "ar_custom_mk", "ar_m16a4", "smg_apc308", "sniper_l118a1", "ar_vhsd", "ar_stg940", "dmr_sks_bullpup", "ar_qbz192", "sniper_lee_metford", "sniper_barrett_mrad", "sniper_hera_h6", "sniper_sommer_gr", "smg_ruger_lc"];
 
 const canvas = document.getElementById("gameCanvas");
 const hitFlash = document.getElementById("hitFlash");
@@ -94,7 +106,7 @@ function getViewportSize() {
 function getTargetPixelRatio(w, h) {
   if (isSoftwareGl) return 0.75;
   const dpr = window.devicePixelRatio || 1;
-  return Math.min(dpr, Math.max(w, h) >= 2200 ? 1.5 : 1.25);
+  return Math.min(dpr, Math.max(w, h) >= 2200 ? 1.15 : 1.0);
 }
 
 function adjustFovForAspect(baseFov, aspect) {
@@ -249,8 +261,8 @@ const sharedShockGeo = new THREE.RingGeometry(0.4, 0.72, 24);
 const sharedTracerGeo = new THREE.CylinderGeometry(0.022, 0.044, 1, 5, 1, true);
 const TRACER_UP = new THREE.Vector3(0, 1, 0);
 const sparkMatCache = new Map();
-const MAX_PARTICLES = 90;
-const MAX_TRACERS = 24;
+const MAX_PARTICLES = 56;
+const MAX_TRACERS = 16;
 const MAX_SHOCKWAVES = 8;
 let hitMarkerTimer = 0;
 let animFrameSeq = 0;
@@ -363,6 +375,7 @@ const player = {
 
 let lastSyncMs = 0;
 let lastHudMs = 0;
+let lastLabelsMs = 0;
 let lastTime = performance.now();
 const raycaster = new THREE.Raycaster();
 const muzzleLight = new THREE.PointLight(0xffb703, 0, 12);
@@ -603,12 +616,12 @@ function ensureJinxGrenadeTemplate() {
   }
   if (!fragGrenadeTpl && !fragGrenadeLoading) {
     fragGrenadeLoading = true;
-    loadClampedGlbModel("./models/fragmentation_grenade__game_ready_3d_model.glb", {
+    loadClampedGlbModel("./models/low-poly_mk2_grenade.glb", {
       maxTexDim: isSoftwareGl ? 128 : 256,
       castShadow: false,
       receiveShadow: false,
       doubleSide: true,
-      cacheKey: "frag_grenade_" + (isSoftwareGl ? 128 : 256),
+      cacheKey: "mk2_grenade_" + (isSoftwareGl ? 128 : 256),
     }).then((raw) => {
       if (!raw || raw.children.length === 0) return;
       raw.updateMatrixWorld(true);
@@ -631,6 +644,9 @@ function throwGrenade() {
   if (mode !== "MATCH" || player.phase !== "GROUND" || player.matchEnded || player.grenades <= 0) return;
   ensureJinxGrenadeTemplate();
   player.grenades--;
+  if (matchRig && typeof matchRig.triggerThrowGrenade === "function") {
+    matchRig.triggerThrowGrenade();
+  }
   const fwdX = -Math.sin(player.yaw);
   const fwdZ = -Math.cos(player.yaw);
   let mesh;
@@ -881,7 +897,7 @@ function createPooledBotEntry(i, name, isAlly, targetX, targetZ, ejectProgress, 
   const skin = BOT_SKINS[i % BOT_SKINS.length];
   const weapon = BOT_WEAPONS[i % BOT_WEAPONS.length];
   const accent = isAlly ? 0x22d3ee : BOT_ACCENTS[i % BOT_ACCENTS.length];
-  const botCharIds = ["defiers_anthem", "bonebruiser", "chisel_dream", "chisel_dream_beta"];
+  const botCharIds = ["defiers_anthem", "berg_clay", "berg_masculino"];
   const rig = createOperatorRig(botCharIds[i % botCharIds.length], skin, isSoftwareGl, false);
   if (typeof rig.setWeapon === "function") {
     rig.setWeapon(weapon);
@@ -971,8 +987,8 @@ function spawnSmartBots(totalPlayers = 50, teamMode = "SOLO") {
   const teamSize = teamMode === "SQUAD" ? 4 : (teamMode === "DUO" ? 2 : 1);
   const allyCount = Math.max(0, teamSize - 1);
   const totalEnemies = Math.max(1, safeTotal - teamSize);
-  // Active 3D rigged enemy bot pool stays <= 14 for zero-lag smooth mobile frame rates
-  const activeEnemyCount = Math.min(14, totalEnemies);
+  // Active 3D rigged enemy bot pool capped at <= 10 for smoother mobile FPS (still 50 total match players)
+  const activeEnemyCount = Math.min(10, totalEnemies);
 
   const districtAnchors = [
     [-106, -42], [-96, -34],          // SOLARIS CITY
@@ -3127,10 +3143,13 @@ function animate(now) {
     }
   }
 
-  updateLabels();
+  if (now - lastLabelsMs > 50) {
+    lastLabelsMs = now;
+    updateLabels();
+  }
 
-  // Push HUD back to Compose ~6.6x/sec (reduces JSON + Compose recomposition pressure!)
-  if (now - lastHudMs > 150) {
+  // Push HUD back to Compose ~5.5x/sec (reduces JSON + Compose recomposition pressure!)
+  if (now - lastHudMs > 180) {
     lastHudMs = now;
     pushHud();
   }
@@ -3223,7 +3242,7 @@ function captureLobbyThumb(key, kind, explicitModelId = "") {
       const isGloo = kind === "GLOO" || activeId.startsWith("gloo_wall_");
       const isCar = activeId === "opala_coupe";
       const isPet = activeId === "chicken_pet";
-      const isGunGlb = activeId === "awm_cube" || activeId === "p90_cat_attacc" || activeId === "mac10_cat_attacc" || activeId === "tactical_rifle" || activeId === "woodpecker" || activeId === "m1887" || activeId === "stoner_lmg" || activeId === "sci_fi_gun" || activeId === "qbz95" || activeId === "as3" || activeId === "ef88_austeyr" || activeId === "fn_arka" || activeId === "msmc" || activeId === "sak21" || activeId === "sks_sage" || activeId === "kar98k" || activeId === "gun_mk20" || activeId === "katana_cobra";
+      const isGunGlb = activeId === "awm_cube" || activeId === "p90_cat_attacc" || activeId === "mac10_cat_attacc" || activeId === "tactical_rifle" || activeId === "woodpecker" || activeId === "m1887" || activeId === "stoner_lmg" || activeId === "sci_fi_gun" || activeId === "qbz95" || activeId === "as3" || activeId === "ef88_austeyr" || activeId === "fn_arka" || activeId === "msmc" || activeId === "sak21" || activeId === "sks_sage" || activeId === "kar98k" || activeId === "gun_mk20" || activeId === "m16a4" || activeId === "apc308" || activeId === "l118a1" || activeId === "vhsd" || activeId === "stg940" || activeId === "sks_bullpup" || activeId === "qbz192" || activeId === "lee_metford" || activeId === "barrett_mrad" || activeId === "hera_h6" || activeId === "sommer_gr" || activeId === "ruger_lc" || activeId === "katana_cobra";
       thumbCam.fov = isCar ? 38 : (isPet ? 36 : (isGunGlb ? 35 : 38));
       thumbCam.updateProjectionMatrix();
       if (isGloo) {

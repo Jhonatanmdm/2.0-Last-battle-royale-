@@ -416,16 +416,40 @@ export function buildLobbyScene(isSoftwareGl = false) {
       attachWeaponPreview("sniper_kar98k", 2.18, variantId || "skin_default");
     } else if (modelId === "gun_mk20") {
       attachWeaponPreview("ar_custom_mk", 2.02, variantId || "skin_default");
+    } else if (modelId === "m16a4") {
+      attachWeaponPreview("ar_m16a4", 2.06, variantId || "skin_default");
+    } else if (modelId === "apc308") {
+      attachWeaponPreview("smg_apc308", 1.90, variantId || "skin_default");
+    } else if (modelId === "l118a1") {
+      attachWeaponPreview("sniper_l118a1", 2.18, variantId || "skin_default");
+    } else if (modelId === "vhsd") {
+      attachWeaponPreview("ar_vhsd", 2.00, variantId || "skin_default");
+    } else if (modelId === "stg940") {
+      attachWeaponPreview("ar_stg940", 2.04, variantId || "skin_default");
+    } else if (modelId === "sks_bullpup") {
+      attachWeaponPreview("dmr_sks_bullpup", 2.06, variantId || "skin_default");
+    } else if (modelId === "qbz192") {
+      attachWeaponPreview("ar_qbz192", 1.98, variantId || "skin_default");
+    } else if (modelId === "lee_metford") {
+      attachWeaponPreview("sniper_lee_metford", 2.14, variantId || "skin_default");
+    } else if (modelId === "barrett_mrad") {
+      attachWeaponPreview("sniper_barrett_mrad", 2.24, variantId || "skin_default");
+    } else if (modelId === "hera_h6") {
+      attachWeaponPreview("sniper_hera_h6", 2.14, variantId || "skin_default");
+    } else if (modelId === "sommer_gr") {
+      attachWeaponPreview("sniper_sommer_gr", 2.16, variantId || "skin_default");
+    } else if (modelId === "ruger_lc") {
+      attachWeaponPreview("smg_ruger_lc", 1.90, variantId || "skin_default");
     } else if (modelId === "katana_cobra") {
       attachWeaponPreview("melee_katana_cobra", 2.08, variantId || "skin_default", 0.28);
     } else if (modelId === "frag_grenade") {
       itemShowcase.position.y = 1.05;
-      loadClampedGlbModel("./models/fragmentation_grenade__game_ready_3d_model.glb", {
+      loadClampedGlbModel("./models/low-poly_mk2_grenade.glb", {
         maxTexDim: isSoftwareGl ? 128 : 256,
         castShadow: false,
         receiveShadow: true,
         doubleSide: true,
-        cacheKey: "frag_grenade_" + (isSoftwareGl ? 128 : 256),
+        cacheKey: "mk2_grenade_" + (isSoftwareGl ? 128 : 256),
       }).then((tpl) => {
         if (!tpl || myToken !== previewToken) return;
         handleLoaded(tpl, 1.05, false);
@@ -538,9 +562,6 @@ export function buildLobbyScene(isSoftwareGl = false) {
     innerRing: null,
     arch: null,
     pedestal: null,
-    chiselShowcase: null,
-    chiselTurntable: null,
-    chiselRing: null,
     lobbyPlane: null,
     radarDish: null,
     lobbyOceanTex: null,
@@ -1057,7 +1078,19 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     smg_p90_cat:    { name: "P90 CAT ATTACC", color: 0xec4899, beam: 0xf472b6 },
     smg_mac10_cat:  { name: "MAC-10 CAT",     color: 0xa855f7, beam: 0xc084fc },
     ar_tactical:    { name: "FUZIL TÁTICO",   color: 0x0ea5e9, beam: 0x38bdf8 },
-    ar_custom_mk:   { name: "MK-20 TÁTICO",   color: 0x38bdf8, beam: 0x7dd3fc },
+    ar_custom_mk:       { name: "MK-20 TÁTICO",   color: 0x38bdf8, beam: 0x7dd3fc },
+    ar_m16a4:           { name: "M16A4",          color: 0x38bdf8, beam: 0x7dd3fc },
+    smg_apc308:         { name: "B&T APC-308",    color: 0x94a3b8, beam: 0xcbd5e1 },
+    sniper_l118a1:      { name: "L118A1",         color: 0x22c55e, beam: 0x4ade80 },
+    ar_vhsd:            { name: "VHS-D2",         color: 0x60a5fa, beam: 0x93c5fd },
+    ar_stg940:          { name: "STG-940",        color: 0xf59e0b, beam: 0xfbbf24 },
+    dmr_sks_bullpup:    { name: "SKS BULLPUP",    color: 0x10b981, beam: 0x34d399 },
+    ar_qbz192:          { name: "QBZ-192",        color: 0x22d3ee, beam: 0x67e8f9 },
+    sniper_lee_metford: { name: "LEE-METFORD",    color: 0xd97706, beam: 0xfbbf24 },
+    sniper_barrett_mrad:{ name: "BARRETT MRAD",   color: 0xfacc15, beam: 0xfde047 },
+    sniper_hera_h6:     { name: "HERA H6",        color: 0xa855f7, beam: 0xc084fc },
+    sniper_sommer_gr:   { name: "SOMMER GR",      color: 0xfb7185, beam: 0xfda4af },
+    smg_ruger_lc:       { name: "RUGER LC",       color: 0x84cc16, beam: 0xa3e635 },
     melee_katana_cobra: { name: "KATANA COBRA", color: 0xef4444, beam: 0xf87171 },
     AMMO:           { name: "Caixa Tática (Munição + Gelo)", color: 0xfacc15, beam: 0xfacc15 },
     MED:            { name: "Kit Médico + Colete",           color: 0x10b981, beam: 0x34d399 },
@@ -1098,6 +1131,13 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     [34, 58, "smg_pulse"], [-54, 4, "ar_scifi"], [0, 0, "dmr_woodpecker"],
     [14, 8, "sniper_awm_cube"], [-12, -10, "ar_tactical"],
     [8, -6, "MED"], [-6, -4, "AMMO"],
+    // New GitHub Arsenal district drops
+    [-108, -28, "ar_m16a4"], [-90, -44, "smg_apc308"],
+    [20, -134, "sniper_l118a1"], [-8, -110, "sniper_barrett_mrad"],
+    [124, -42, "ar_vhsd"], [104, -56, "ar_qbz192"],
+    [-132, 62, "ar_stg940"], [-116, 74, "dmr_sks_bullpup"],
+    [0, 134, "sniper_lee_metford"], [16, 118, "sniper_hera_h6"],
+    [130, 82, "sniper_sommer_gr"], [118, 62, "smg_ruger_lc"],
   ];
 
   const haloGeo = new THREE.RingGeometry(0.68, 0.96, 20);
@@ -1151,6 +1191,18 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
       sniper_kar98k: 1.56,
       sniper_awm_cube: 1.58,
       sniper_apex: 1.62,
+      ar_m16a4: 1.34,
+      smg_apc308: 1.12,
+      sniper_l118a1: 1.60,
+      ar_vhsd: 1.28,
+      ar_stg940: 1.32,
+      dmr_sks_bullpup: 1.36,
+      ar_qbz192: 1.26,
+      sniper_lee_metford: 1.54,
+      sniper_barrett_mrad: 1.68,
+      sniper_hera_h6: 1.54,
+      sniper_sommer_gr: 1.56,
+      smg_ruger_lc: 1.14,
       melee_katana_cobra: 1.34,
     };
 

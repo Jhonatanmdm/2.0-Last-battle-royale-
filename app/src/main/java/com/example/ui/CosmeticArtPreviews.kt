@@ -39,12 +39,9 @@ internal fun backpackDrawableRes(id: String): Int? = when (id) {
     else -> null
 }
 
-/** Real generated studio portrait icon for all 4 official 3D characters. */
+/** Real generated studio portrait icon for active 3D characters. */
 internal fun characterDrawableRes(id: String): Int? = when {
     id == "defiers_anthem" || id == "bundle_defiers" -> R.drawable.img_char_defiers
-    id == "bonebruiser" || id == "bundle_bonebruiser" -> R.drawable.img_char_bonebruiser
-    id == "chisel_dream" || id == "bundle_chisel" -> R.drawable.img_char_chisel_alfa
-    id == "chisel_dream_beta" || id == "bundle_chisel_beta" -> R.drawable.img_char_chisel_beta
     else -> null
 }
 
