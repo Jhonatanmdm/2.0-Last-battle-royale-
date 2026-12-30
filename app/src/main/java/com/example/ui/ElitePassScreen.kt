@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -333,6 +334,7 @@ fun ElitePassScreen(
                                 color = if (active) HudStartYellow else Color(0xFF16233B),
                                 border = BorderStroke(1.dp, if (active) Color.White else HudStartYellow.copy(alpha = 0.4f)),
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .clickable {
                                         selectedLevel = lvl
                                         selectedIsElite = true
@@ -535,37 +537,47 @@ fun ElitePassScreen(
                         )
                         Spacer(Modifier.height(10.dp))
 
-                        // Visual preview strip of top 3 Elite skins
+                        // Visual preview strip of top 3 Elite rewards (real silhouettes & uncropped art)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
-                                Triple("skin_royal_gold", "Ouro Real", R.drawable.img_wskin_royal_gold),
-                                Triple("skin_crimson_apex", "Fúria Rubra", R.drawable.img_wskin_inferno_lava),
-                                Triple("offer_gloo_ice", "Gelo 3D", R.drawable.img_item_gloo_default)
-                            ).forEach { (_, name, resId) ->
+                                ElitePassCatalog.tiers.last().eliteReward,
+                                ElitePassCatalog.tiers.first { it.level == 10 }.eliteReward,
+                                ElitePassCatalog.tiers.first { it.level == 8 }.eliteReward
+                            ).forEach { previewReward ->
+                                val pAccent = rarityAccentColor(previewReward.rarity)
+                                val pPal = rewardVisualPalette(previewReward)
                                 Surface(
                                     shape = RoundedCornerShape(9.dp),
                                     color = Color(0xFF071022),
-                                    border = BorderStroke(1.dp, HudStartYellow.copy(alpha = 0.6f)),
-                                    modifier = Modifier.weight(1f).height(82.dp)
+                                    border = BorderStroke(1.dp, pAccent.copy(alpha = 0.7f)),
+                                    modifier = Modifier.weight(1f).height(84.dp)
                                 ) {
                                     Column(modifier = Modifier.fillMaxSize()) {
-                                        Image(
-                                            painter = painterResource(id = resId),
-                                            contentDescription = name,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxWidth().weight(1f)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(1f)
+                                                .background(Brush.radialGradient(listOf(pPal.primary.copy(alpha = 0.4f), Color(0xFF060E20))))
+                                        ) {
+                                            RewardVisualArt(
+                                                reward = previewReward,
+                                                isHero = false,
+                                                claimed = false,
+                                                modifier = Modifier.fillMaxSize().padding(4.dp)
+                                            )
+                                        }
                                         Text(
-                                            text = name,
-                                            color = HudStartYellow,
+                                            text = previewReward.title,
+                                            color = pAccent,
                                             fontWeight = FontWeight.Black,
-                                            fontSize = 9.sp,
+                                            fontSize = 8.5.sp,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth().background(Color(0xEE081226)).padding(vertical = 3.dp)
+                                            modifier = Modifier.fillMaxWidth().background(Color(0xEE081226)).padding(horizontal = 3.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -683,7 +695,7 @@ private fun HeroRewardShowcasePanel(
                 }
             }
 
-            // Big visual art window showing the ACTUAL skin / gloo / item
+            // Big visual art window showing the ACTUAL skin / gloo / item uncropped
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -694,12 +706,17 @@ private fun HeroRewardShowcasePanel(
                     .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                RewardVisualArt(reward = reward, isHero = true, claimed = false, modifier = Modifier.fillMaxSize())
+                RewardVisualArt(
+                    reward = reward,
+                    isHero = true,
+                    claimed = false,
+                    modifier = Modifier.fillMaxSize().padding(bottom = 20.dp)
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .background(Color(0xB8040A16))
+                        .background(Color(0xC8040A16))
                         .padding(vertical = 3.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -707,7 +724,9 @@ private fun HeroRewardShowcasePanel(
                         text = pal.label,
                         color = accent,
                         fontWeight = FontWeight.Black,
-                        fontSize = 9.sp
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -757,7 +776,9 @@ private fun HeroRewardShowcasePanel(
                             else -> "BLOQUEADO (${tier.requiredBadges} EMB)"
                         },
                         fontWeight = FontWeight.Black,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -807,7 +828,12 @@ private fun PassRewardCard(
                     .weight(1f)
                     .background(Brush.radialGradient(listOf(pal.primary.copy(alpha = 0.48f), Color(0xFF060E20))))
             ) {
-                RewardVisualArt(reward = reward, isHero = false, claimed = claimed, modifier = Modifier.fillMaxSize())
+                RewardVisualArt(
+                    reward = reward,
+                    isHero = false,
+                    claimed = claimed,
+                    modifier = Modifier.fillMaxSize().padding(top = 18.dp, bottom = 3.dp, start = 4.dp, end = 4.dp)
+                )
 
                 // Rarity badge top-left
                 Box(
@@ -896,23 +922,32 @@ private fun RewardVisualArt(
     val artRes = rewardArtDrawableRes(reward)
     val pal = rewardVisualPalette(reward)
     val itemId = reward.grantItemId.orEmpty()
+    val glooRes = if (itemId.startsWith("skin_gloo_") || itemId == "gloo_default") glooSkinDrawableRes(itemId) else null
     val contentAlpha = if (claimed) 0.72f else 1f
     Box(modifier = modifier.alpha(contentAlpha), contentAlignment = Alignment.Center) {
         when {
+            glooRes != null -> {
+                Image(
+                    painter = painterResource(id = glooRes),
+                    contentDescription = reward.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(if (isHero) 12.dp else 4.dp)
+                )
+            }
             itemId.startsWith("skin_") -> {
                 WeaponSkinThumb(
                     skinId = itemId,
                     primary = pal.primary,
                     secondary = pal.secondary,
-                    modifier = Modifier.fillMaxSize().padding(if (isHero) 10.dp else 4.dp)
+                    modifier = Modifier.fillMaxSize().padding(if (isHero) 12.dp else 2.dp)
                 )
             }
             artRes != null -> {
                 Image(
                     painter = painterResource(id = artRes),
                     contentDescription = reward.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(if (isHero) 12.dp else 4.dp)
                 )
             }
             itemId.startsWith("fashion_") -> {

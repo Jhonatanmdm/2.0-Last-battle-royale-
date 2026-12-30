@@ -144,6 +144,15 @@ fun PlayerProfileScreen(
     val weaponSkinLabel = remember(profile.selectedWeaponSkinId) {
         GameCatalog.skinName(profile.selectedWeaponSkinId)
     }
+    val weaponSkinColor = remember(profile.selectedWeaponSkinId) {
+        parseHexColor(GameCatalog.skinHex(profile.selectedWeaponSkinId), SunsetGold)
+    }
+    val charAccentColor = remember(charDef.accentHex) {
+        parseHexColor(charDef.accentHex, CyberCyan)
+    }
+    val charPrimaryColor = remember(charDef.primaryHex) {
+        parseHexColor(charDef.primaryHex, Color(0xFF0F172A))
+    }
     val glooDef = remember(selectedGlooSkinId) {
         VaultCatalog.items.firstOrNull { it.targetGlooId == selectedGlooSkinId }
     }
@@ -329,16 +338,24 @@ fun PlayerProfileScreen(
                                 modifier = Modifier
                                     .size(66.dp)
                                     .clip(TacticalChamferSm)
-                                    .background(Color(0xFF052A77))
+                                    .background(Brush.verticalGradient(listOf(charAccentColor.copy(alpha = 0.25f), charPrimaryColor)))
                                     .border(1.8.dp, TacticalGoldBright, TacticalChamferSm)
                             ) {
-                                val charRes = characterDrawableRes(profile.selectedCharacterId) ?: R.drawable.ic_lbr_logo
-                                Image(
-                                    painter = painterResource(id = charRes),
-                                    contentDescription = charDef.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                val charRes = characterDrawableRes(profile.selectedCharacterId)
+                                if (charRes != null) {
+                                    Image(
+                                        painter = painterResource(id = charRes),
+                                        contentDescription = charDef.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    CharacterSkinThumb(
+                                        primary = charAccentColor,
+                                        secondary = charPrimaryColor,
+                                        modifier = Modifier.fillMaxSize().padding(3.dp)
+                                    )
+                                }
                             }
 
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -539,21 +556,65 @@ fun PlayerProfileScreen(
                                 ProfileStatBox("CURTIDAS", "$profileLikes", Icons.Filled.ThumbUp, Color(0xFFFB7185), Modifier.weight(1f))
                             }
 
-                            // Equipped quick preview row
-                            Text(
-                                "DESTAQUES EQUIPADOS",
-                                fontFamily = BarlowCondensedFont,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Equipped quick preview row (real character, weapon skin, backpack & gloo!)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "DESTAQUES EQUIPADOS",
+                                    fontFamily = BarlowCondensedFont,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "VER COFRE »",
+                                    fontFamily = BarlowCondensedFont,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CyberCyan,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(onClick = onOpenVault)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val charThumbRes = characterDrawableRes(profile.selectedCharacterId)
                                 EquippedMiniSlot(
-                                    label = "PERSONAGEM",
+                                    label = "HERÓI",
                                     title = charDef.name,
-                                    imageRes = characterDrawableRes(profile.selectedCharacterId),
+                                    imageRes = charThumbRes,
                                     accent = CyberCyan,
+                                    cropImage = true,
                                     modifier = Modifier.weight(1f),
+                                    customPreview = if (charThumbRes == null) {
+                                        {
+                                            CharacterSkinThumb(
+                                                primary = charAccentColor,
+                                                secondary = charPrimaryColor,
+                                                modifier = Modifier.fillMaxSize().padding(3.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = onOpenVault
+                                )
+                                EquippedMiniSlot(
+                                    label = "ARMA",
+                                    title = weaponSkinLabel,
+                                    imageRes = null,
+                                    accent = SunsetGold,
+                                    modifier = Modifier.weight(1f),
+                                    customPreview = {
+                                        WeaponSkinThumb(
+                                            skinId = profile.selectedWeaponSkinId,
+                                            primary = weaponSkinColor,
+                                            secondary = Color(0xFF0F172A),
+                                            modifier = Modifier.fillMaxSize().padding(4.dp)
+                                        )
+                                    },
                                     onClick = onOpenVault
                                 )
                                 EquippedMiniSlot(
@@ -565,7 +626,7 @@ fun PlayerProfileScreen(
                                     onClick = onOpenVault
                                 )
                                 EquippedMiniSlot(
-                                    label = "PAREDE GELO",
+                                    label = "GELO",
                                     title = glooDef?.name ?: "Glacial",
                                     imageRes = glooSkinDrawableRes(selectedGlooSkinId),
                                     accent = Color(0xFF38BDF8),
@@ -604,16 +665,28 @@ fun PlayerProfileScreen(
                                         .minimumInteractiveComponentSize()
                                         .clickable(onClick = onOpenVault)
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        .testTag("profile_open_vault_button")
                                 )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val charRes2 = characterDrawableRes(profile.selectedCharacterId)
                                 EquippedMiniSlot(
                                     label = "PERSONAGEM ATIVO",
                                     title = charDef.name,
-                                    imageRes = characterDrawableRes(profile.selectedCharacterId),
+                                    imageRes = charRes2,
                                     accent = CyberCyan,
+                                    cropImage = true,
                                     modifier = Modifier.weight(1f),
                                     tall = true,
+                                    customPreview = if (charRes2 == null) {
+                                        {
+                                            CharacterSkinThumb(
+                                                primary = charAccentColor,
+                                                secondary = charPrimaryColor,
+                                                modifier = Modifier.fillMaxSize().padding(6.dp)
+                                            )
+                                        }
+                                    } else null,
                                     onClick = onOpenVault
                                 )
                                 EquippedMiniSlot(
@@ -633,6 +706,15 @@ fun PlayerProfileScreen(
                                     imageRes = null,
                                     accent = SunsetGold,
                                     modifier = Modifier.weight(1f),
+                                    tall = true,
+                                    customPreview = {
+                                        WeaponSkinThumb(
+                                            skinId = profile.selectedWeaponSkinId,
+                                            primary = weaponSkinColor,
+                                            secondary = Color(0xFF0F172A),
+                                            modifier = Modifier.fillMaxSize().padding(6.dp)
+                                        )
+                                    },
                                     onClick = onOpenVault
                                 )
                                 EquippedMiniSlot(
@@ -641,6 +723,7 @@ fun PlayerProfileScreen(
                                     imageRes = glooSkinDrawableRes(selectedGlooSkinId),
                                     accent = CyberCyan,
                                     modifier = Modifier.weight(1f),
+                                    tall = true,
                                     onClick = onOpenVault
                                 )
                             }
@@ -718,6 +801,8 @@ private fun EquippedMiniSlot(
     accent: Color,
     modifier: Modifier = Modifier,
     tall: Boolean = false,
+    cropImage: Boolean = false,
+    customPreview: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Column(
@@ -726,30 +811,30 @@ private fun EquippedMiniSlot(
             .background(Color(0xFF0A1426))
             .border(1.2.dp, accent.copy(alpha = 0.65f), TacticalChamferSm)
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (tall) 88.dp else 56.dp)
+                .height(if (tall) 82.dp else 52.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xFF050B16)),
+                .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color(0xFF050B16)))),
             contentAlignment = Alignment.Center
         ) {
-            if (imageRes != null) {
-                Image(
+            when {
+                customPreview != null -> customPreview()
+                imageRes != null -> Image(
                     painter = painterResource(id = imageRes),
                     contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    contentScale = if (cropImage) ContentScale.Crop else ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(if (cropImage) 0.dp else 4.dp)
                 )
-            } else {
-                Icon(Icons.Filled.Backpack, contentDescription = title, tint = accent, modifier = Modifier.size(28.dp))
+                else -> Icon(Icons.Filled.Backpack, contentDescription = title, tint = accent, modifier = Modifier.size(26.dp))
             }
         }
-        Text(label, fontFamily = JetBrainsMonoFont, fontSize = 7.8.sp, color = accent, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(title, fontFamily = BarlowCondensedFont, fontSize = 12.5.sp, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontFamily = JetBrainsMonoFont, fontSize = 7.5.sp, color = accent, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(title, fontFamily = BarlowCondensedFont, fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
