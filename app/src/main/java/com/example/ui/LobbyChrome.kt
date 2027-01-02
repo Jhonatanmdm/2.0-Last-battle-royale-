@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +126,7 @@ fun LobbyChromeOverlay(
     profile: UserProfile,
     currentScreen: AppScreen,
     selectedMode: GameModeOption,
+    isRankedMode: Boolean = false,
     openRoomsCount: Int,
     onlinePlayersCount: Int,
     muted: Boolean,
@@ -184,6 +186,9 @@ fun LobbyChromeOverlay(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (rm.isCompactWidth) 4.dp else 6.dp)
             ) {
@@ -316,6 +321,7 @@ fun LobbyChromeOverlay(
                 // Account / Cloud plate
                 Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .size(32.dp)
                         .clip(TacticalChamferSm)
                         .clickable(
@@ -774,8 +780,19 @@ fun LobbyChromeOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            val modeTitle = when {
+                                selectedMode.trainingOnly -> "BR COM BOTS"
+                                selectedMode == GameModeOption.ARENA -> "ARENA RÁPIDA"
+                                isRankedMode -> "BR RANQUEADA"
+                                else -> "BATTLE ROYALE"
+                            }
+                            val modeSub = when {
+                                selectedMode.trainingOnly -> "SOLO • ${selectedMode.mapName.uppercase()}"
+                                selectedMode == GameModeOption.ARENA -> "ONLINE • ${selectedMode.mapName.uppercase()}"
+                                else -> "${selectedMode.id} • ${selectedMode.mapName.uppercase()}"
+                            }
                             Text(
-                                text = if (selectedMode.trainingOnly) "BR COM BOTS" else "BATTLE ROYALE",
+                                text = modeTitle,
                                 color = TacticalGoldInk,
                                 fontFamily = BarlowCondensedFont,
                                 fontWeight = FontWeight.ExtraBold,
@@ -787,7 +804,7 @@ fun LobbyChromeOverlay(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = selectedMode.mapName.uppercase(),
+                                text = modeSub,
                                 color = Color(0xFF334155),
                                 fontFamily = RajdhaniFont,
                                 fontSize = 8.5.sp,

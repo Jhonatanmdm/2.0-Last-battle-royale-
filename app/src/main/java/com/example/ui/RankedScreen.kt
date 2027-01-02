@@ -27,8 +27,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -457,12 +460,16 @@ fun RankedScreen(
 
                     // SOLO / DUO / SQUAD selector
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("SOLO" to "1", "DUO" to "2", "SQUAD" to "4").forEach { (id, count) ->
+                        listOf(
+                            Triple("SOLO", "1", Icons.Filled.Person),
+                            Triple("DUO", "2", Icons.Filled.Group),
+                            Triple("SQUAD", "4", Icons.Filled.Groups)
+                        ).forEach { (id, count, icon) ->
                             val selected = activeTeamMode == id
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(48.dp)
                                     .clip(TacticalChamferSm)
                                     .clickable { onSelectTeamMode(id) }
                                     .testTag("ranked_mode_${id.lowercase()}"),
@@ -477,13 +484,26 @@ fun RankedScreen(
                                         strokePx = if (selected) 2f else 1.4f
                                     )
                                 }
-                                Text(
-                                    text = "$id • $count/EQ",
-                                    fontFamily = BarlowCondensedFont,
-                                    color = if (selected) TacticalGoldInk else Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = id,
+                                        tint = if (selected) TacticalGoldInk else Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "$id ($count)",
+                                        fontFamily = BarlowCondensedFont,
+                                        color = if (selected) TacticalGoldInk else Color.White,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }

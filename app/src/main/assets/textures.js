@@ -12,6 +12,10 @@ function finalizeTexture(canvas, repeatX = 1, repeatY = 1, isColor = true) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   if (isColor && typeof THREE.SRGBColorSpace !== "undefined") {
     tex.colorSpace = THREE.SRGBColorSpace;
   }
@@ -200,20 +204,20 @@ export function makeCorrugatedContainerTexture(baseHex = "#d97706", darkHex = "#
 }
 
 export function makeTerrainDetailTexture() {
-  const c = makeCanvas(256, 256);
+  const c = makeCanvas(512, 512);
   const ctx = c.getContext("2d");
   // Clean neutral base so smooth biome vertex colors stay vibrant without harsh squares
-  ctx.fillStyle = "#ebebeb";
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = "#ececec";
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Soft organic radial patches to break flat surfaces gently
-  for (let i = 0; i < 48; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const r = 10 + Math.random() * 28;
+  // Soft layered organic soil/meadow mottling to break tiling smoothly
+  for (let i = 0; i < 120; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 18 + Math.random() * 52;
     const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    const bright = Math.random() > 0.5;
-    g.addColorStop(0, bright ? "rgba(255,255,255,0.14)" : "rgba(40,48,36,0.10)");
+    const bright = Math.random() > 0.48;
+    g.addColorStop(0, bright ? "rgba(255,255,248,0.16)" : "rgba(44,54,36,0.13)");
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -221,14 +225,56 @@ export function makeTerrainDetailTexture() {
     ctx.fill();
   }
 
-  // Fine low-contrast grass/sand micro-speckle
-  for (let i = 0; i < 1800; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.09)" : "rgba(30,36,28,0.08)";
+  // Subtle directional micro grass blade strokes for crisp ground readability
+  for (let i = 0; i < 3600; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const lean = (Math.random() - 0.5) * 4;
+    const len = 3 + Math.random() * 5;
+    ctx.strokeStyle = Math.random() > 0.5 ? "rgba(255,255,245,0.11)" : "rgba(28,38,24,0.11)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + lean, y - len);
+    ctx.stroke();
+  }
+
+  // Fine mineral sand/pebble micro-speckle
+  for (let i = 0; i < 2400; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(32,36,28,0.10)";
     ctx.fillRect(x, y, 1.5, 1.5);
   }
-  return finalizeTexture(c, 34, 34, true);
+  return finalizeTexture(c, 32, 32, true);
+}
+
+export function makeTerrainBumpTexture() {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 180; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const r = 6 + Math.random() * 18;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    const v = Math.random() > 0.5 ? 185 : 70;
+    g.addColorStop(0, `rgba(${v},${v},${v},0.28)`);
+    g.addColorStop(1, "rgba(128,128,128,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (let i = 0; i < 2800; i++) {
+    const v = Math.random() > 0.5 ? 210 : 52;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.22)`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  return finalizeTexture(c, 32, 32, false);
 }
 
 export function makeRoadTexture() {
@@ -298,26 +344,90 @@ export function makeStreetTexture() {
 }
 
 export function makeOceanWaveTexture() {
-  const c = makeCanvas(256, 256);
+  const c = makeCanvas(512, 512);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#0b7285";
-  ctx.fillRect(0, 0, 256, 256);
+  const bg = ctx.createLinearGradient(0, 0, 512, 512);
+  bg.addColorStop(0, "#0a6988");
+  bg.addColorStop(0.5, "#0d7fa1");
+  bg.addColorStop(1, "#096280");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Caustic wave crests
-  for (let i = 0; i < 95; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const r = 10 + Math.random() * 26;
-    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, "rgba(186,230,253,0.34)");
-    g.addColorStop(0.55, "rgba(14,165,233,0.12)");
+  // Soft deep ocean swell troughs
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const rx = 28 + Math.random() * 64;
+    const ry = 8 + Math.random() * 18;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rx);
+    g.addColorStop(0, "rgba(4,48,74,0.34)");
+    g.addColorStop(1, "rgba(4,48,74,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, (Math.random() - 0.5) * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Crisp sunlit tropical caustic wave crests
+  for (let i = 0; i < 190; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 12 + Math.random() * 34;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, "rgba(210,244,255,0.42)");
+    g.addColorStop(0.42, "rgba(56,189,248,0.16)");
     g.addColorStop(1, "rgba(14,165,233,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(x, y, r * 1.4, r * 0.55, (Math.random() - 0.5) * 0.4, 0, Math.PI * 2);
+    ctx.ellipse(x, y, r * 1.65, r * 0.42, (Math.random() - 0.5) * 0.35, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // Subtle sunlit surface sparkle glints
+  for (let i = 0; i < 240; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    ctx.fillStyle = `rgba(240,252,255,${(0.14 + Math.random() * 0.28).toFixed(2)})`;
+    ctx.fillRect(x, y, 2.5, 1.2);
+  }
   return finalizeTexture(c, 16, 16, true);
+}
+
+export function makeOceanBumpTexture() {
+  const c = makeCanvas(512, 512);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Broad wave undulations
+  for (let i = 0; i < 140; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 16 + Math.random() * 44;
+    const v = Math.random() > 0.5 ? 235 : 32;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v},${v},0.34)`);
+    g.addColorStop(1, "rgba(128,128,128,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.85, r * 0.46, (Math.random() - 0.5) * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Fine wind ripples
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const w = 10 + Math.random() * 24;
+    const v = Math.random() > 0.5 ? 225 : 42;
+    ctx.strokeStyle = `rgba(${v},${v},${v},0.22)`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.5, y);
+    ctx.quadraticCurveTo(x, y + (Math.random() - 0.5) * 4, x + w * 0.5, y);
+    ctx.stroke();
+  }
+  return finalizeTexture(c, 22, 22, false);
 }
 
 export function makeGlowSpriteTexture(innerRgba = "rgba(255,230,150,1)", midRgba = "rgba(255,140,40,0.45)") {

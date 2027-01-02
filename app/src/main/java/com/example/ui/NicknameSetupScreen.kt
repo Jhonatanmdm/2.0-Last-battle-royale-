@@ -14,16 +14,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
@@ -49,21 +58,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +96,7 @@ import com.example.ui.theme.RajdhaniFont
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Mandatory first-time nickname creation screen shown AFTER the splash screen
@@ -94,6 +110,12 @@ fun NicknameSetupScreen(
     onConfirm: (String) -> NicknameValidationResult
 ) {
     val rm = LocalResponsiveMetrics.current
+    val density = LocalDensity.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val scrollState = rememberScrollState()
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     var input by remember { mutableStateOf(initialValue.take(NicknameValidator.MAX_NICKNAME_LENGTH)) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var suggestionSeed by remember { mutableIntStateOf(0) }
@@ -150,11 +172,20 @@ fun NicknameSetupScreen(
                 )
         )
 
+        val compactForIme = isImeVisible && !isPortrait
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = if (rm.isCompactWidth) 12.dp else 22.dp, vertical = 10.dp),
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)
+                )
+                .padding(
+                    horizontal = if (rm.isCompactWidth) 12.dp else 22.dp,
+                    vertical = if (compactForIme) 4.dp else 8.dp
+                ),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -176,10 +207,10 @@ fun NicknameSetupScreen(
 
                 Column(
                     modifier = Modifier
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(
-                            horizontal = if (rm.isCompactWidth) 16.dp else 22.dp,
-                            vertical = if (rm.isCompactHeight) 12.dp else 18.dp
+                            horizontal = if (rm.isCompactWidth) 14.dp else 20.dp,
+                            vertical = if (compactForIme) 8.dp else if (rm.isCompactHeight) 10.dp else 14.dp
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -220,37 +251,39 @@ fun NicknameSetupScreen(
                                 Text(
                                     text = "IDENTIDADE DO OPERADOR",
                                     fontFamily = BarlowCondensedFont,
-                                    fontSize = if (rm.isCompactHeight) 19.sp else 22.sp,
+                                    fontSize = if (compactForIme) 16.sp else if (rm.isCompactHeight) 19.sp else 22.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontStyle = FontStyle.Italic,
                                     letterSpacing = 0.8.sp,
                                     color = TacticalGoldBright,
                                     maxLines = 1
                                 )
-                                Text(
-                                    text = "Nick exclusivo • Ninguém pode usar o mesmo nome",
-                                    fontFamily = RajdhaniFont,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = CyberCyan,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                if (!compactForIme) {
+                                    Text(
+                                        text = "Nick exclusivo • Ninguém pode usar o mesmo nome",
+                                        fontFamily = RajdhaniFont,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CyberCyan,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 
-                        if (!rm.isCompactWidth) {
+                        if (!rm.isCompactWidth && !compactForIme) {
                             Spacer(Modifier.width(10.dp))
                             LiveNickPreviewTag(nick = input.ifBlank { "SEU_NICK" })
                         }
                     }
 
-                    if (rm.isCompactWidth) {
+                    if (rm.isCompactWidth && !compactForIme) {
                         Spacer(Modifier.height(8.dp))
                         LiveNickPreviewTag(nick = input.ifBlank { "SEU_NICK" })
                     }
 
-                    Spacer(Modifier.height(if (rm.isCompactHeight) 8.dp else 12.dp))
+                    Spacer(Modifier.height(if (compactForIme) 4.dp else if (rm.isCompactHeight) 8.dp else 12.dp))
 
                     // Tactical Input Field
                     OutlinedTextField(
@@ -262,6 +295,22 @@ fun NicknameSetupScreen(
                             }
                         },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                keyboardController?.hide()
+                                if (input.isNotBlank() && !isLocallyTaken) {
+                                    when (val res = onConfirm(input)) {
+                                        is NicknameValidationResult.Valid -> errorMsg = null
+                                        is NicknameValidationResult.Invalid -> errorMsg = res.message
+                                    }
+                                }
+                            }
+                        ),
                         textStyle = TextStyle(
                             fontFamily = BarlowCondensedFont,
                             fontSize = 18.sp,
@@ -340,6 +389,15 @@ fun NicknameSetupScreen(
                         shape = TacticalChamferSm,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .bringIntoViewRequester(bringIntoViewRequester)
+                            .onFocusEvent { state ->
+                                if (state.isFocused) {
+                                    coroutineScope.launch {
+                                        delay(220L)
+                                        bringIntoViewRequester.bringIntoView()
+                                    }
+                                }
+                            }
                             .testTag("nickname_setup_input")
                     )
 
@@ -454,6 +512,7 @@ fun NicknameSetupScreen(
                         accentBorder = TacticalGoldDeep,
                         tag = "nickname_setup_confirm_btn",
                         onClick = {
+                            keyboardController?.hide()
                             when (val res = onConfirm(input)) {
                                 is NicknameValidationResult.Valid -> errorMsg = null
                                 is NicknameValidationResult.Invalid -> errorMsg = res.message
@@ -629,6 +688,11 @@ fun RenameNicknameDialog(
     onGoEvents: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val density = LocalDensity.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     var input by remember(profile.displayName) {
         mutableStateOf(profile.displayName.take(NicknameValidator.MAX_NICKNAME_LENGTH))
     }
@@ -665,9 +729,17 @@ fun RenameNicknameDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xB8030712))
-            .clickable(onClick = onDismiss)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(14.dp),
+            .clickable(onClick = {
+                keyboardController?.hide()
+                onDismiss()
+            })
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
+            .windowInsetsPadding(
+                WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)
+            )
+            .padding(horizontal = 12.dp, vertical = if (isImeVisible) 4.dp else 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -691,7 +763,7 @@ fun RenameNicknameDialog(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
+                    .padding(if (isImeVisible) 10.dp else 16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -811,6 +883,14 @@ fun RenameNicknameDialog(
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { keyboardController?.hide() }
+                    ),
                     textStyle = TextStyle(
                         fontFamily = BarlowCondensedFont,
                         fontSize = 17.sp,
@@ -864,6 +944,15 @@ fun RenameNicknameDialog(
                     shape = TacticalChamferSm,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .onFocusEvent { state ->
+                            if (state.isFocused) {
+                                coroutineScope.launch {
+                                    delay(220L)
+                                    bringIntoViewRequester.bringIntoView()
+                                }
+                            }
+                        }
                         .testTag("rename_dialog_input")
                 )
 

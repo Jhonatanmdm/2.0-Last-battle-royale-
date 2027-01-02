@@ -9,15 +9,13 @@ import {
   loadTacticalRifleTemplate,
   loadBackpackTemplate,
   loadElectrifyBunnyBackpackTemplate,
-  CUSTOM_BACKPACK_IDS,
-  buildCustomBackpackMesh,
   CAR_SKIN_CONFIGS,
   applyCarSkin,
   PET_SKIN_CONFIGS,
   loadChickenPetTemplate,
 } from "./entities.js";
 import { createPhysicsWorld } from "./physics.js";
-import { buildWeaponMesh, centerWeaponForGroundDisplay, applySkinToWeaponGroup, disposeWeaponGroup } from "./weapons.js";
+import { buildWeaponMesh, centerWeaponForGroundDisplay, applySkinToWeaponGroup, disposeWeaponGroup, hasDedicatedWeaponSkinModel } from "./weapons.js";
 import {
   sampleIslandHeight,
   getDeckSurfaceY,
@@ -43,7 +41,8 @@ export function sampleTerrainHeight(x, z) {
   return activeMeshHeightFn ? activeMeshHeightFn(x, z) : sampleIslandHeight(x, z);
 }
 
-export function createSkyDome(topHex = 0x164e87, midHex = 0x4ca1d6, horizonHex = 0xf4c48b) {
+export function createSkyDome(topHex = 0x164e87, midHex = 0x4ca1d6, horizonHex = 0xf4c48b, sunDirVec = null) {
+  const sDir = sunDirVec ? sunDirVec.clone().normalize() : new THREE.Vector3(280, 220, -340).normalize();
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -51,12 +50,15 @@ export function createSkyDome(topHex = 0x164e87, midHex = 0x4ca1d6, horizonHex =
       topColor: { value: new THREE.Color(topHex) },
       midColor: { value: new THREE.Color(midHex) },
       bottomColor: { value: new THREE.Color(horizonHex) },
+      sunDir: { value: sDir },
+      sunColor: { value: new THREE.Color(0xffe9b0) },
+      hazeColor: { value: new THREE.Color(0xd8efff) },
     },
     vertexShader: `
-      varying vec3 vWorldPos;
+      varying vec3 vWorldDir;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
+        vWorldDir = normalize(wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -64,27 +66,39 @@ export function createSkyDome(topHex = 0x164e87, midHex = 0x4ca1d6, horizonHex =
       uniform vec3 topColor;
       uniform vec3 midColor;
       uniform vec3 bottomColor;
-      varying vec3 vWorldPos;
+      uniform vec3 sunDir;
+      uniform vec3 sunColor;
+      uniform vec3 hazeColor;
+      varying vec3 vWorldDir;
       void main() {
-        float h = normalize(vWorldPos).y;
-        vec3 col = mix(bottomColor, midColor, smoothstep(-0.08, 0.22, h));
-        col = mix(col, topColor, smoothstep(0.20, 0.82, h));
+        vec3 d = normalize(vWorldDir);
+        float h = d.y;
+        vec3 col = mix(bottomColor, midColor, smoothstep(-0.08, 0.24, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.78, h));
+        // Soft sunlit tropical horizon haze band
+        float horizonBand = exp(-max(0.0, h + 0.02) * 7.5);
+        col = mix(col, hazeColor, horizonBand * 0.42);
+        // Warm Mie atmospheric sun scattering halo
+        float sunAmt = max(dot(d, sunDir), 0.0);
+        col += sunColor * pow(sunAmt, 10.0) * 0.30;
+        col += vec3(1.0, 0.96, 0.84) * pow(sunAmt, 140.0) * 0.65;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  return new THREE.Mesh(new THREE.SphereGeometry(430, 28, 18), mat);
+  return new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), mat);
 }
 
 export function buildLobbyScene(isSoftwareGl = false) {
   const scene = new THREE.Scene();
   // Keep the new rooftop helipad overlooking Solaris Island crisp and aspect-matched behind the hero!
   let lobbyBgTex = null;
-  let inVaultMode = false;
-  function updateBgAspect() {
-    if (!lobbyBgTex || !lobbyBgTex.image) return;
-    const iw = lobbyBgTex.image.width || 16;
-    const ih = lobbyBgTex.image.height || 9;
+  let armoryBgTex = null;
+  let backdropMode = "LOBBY"; // "LOBBY" | "ARMORY" | "VAULT"
+  function updateTexAspect(tex, offsetYFactor = 0.40) {
+    if (!tex || !tex.image) return;
+    const iw = tex.image.width || 16;
+    const ih = tex.image.height || 9;
     if (iw < 16 || ih < 16) return;
     const imgAspect = iw / Math.max(ih, 1);
     const vv = window.visualViewport;
@@ -94,45 +108,58 @@ export function buildLobbyScene(isSoftwareGl = false) {
     const viewAspect = rawW / rawH;
     if (viewAspect > imgAspect) {
       const s = imgAspect / viewAspect;
-      lobbyBgTex.repeat.set(1, s);
-      // Keep coastal staging terrace, crates, bay, tower, and cargo plane framed on 18:9 - 21:9 phones
-      lobbyBgTex.offset.set(0, (1 - s) * 0.40);
+      tex.repeat.set(1, s);
+      tex.offset.set(0, (1 - s) * offsetYFactor);
     } else {
       const s = viewAspect / imgAspect;
-      lobbyBgTex.repeat.set(s, 1);
-      lobbyBgTex.offset.set((1 - s) * 0.5, 0);
+      tex.repeat.set(s, 1);
+      tex.offset.set((1 - s) * 0.5, 0);
     }
-    lobbyBgTex.needsUpdate = true;
+    tex.needsUpdate = true;
+  }
+  function updateBgAspect() {
+    updateTexAspect(lobbyBgTex, 0.40);
+    updateTexAspect(armoryBgTex, 0.46);
   }
   const bgLoader = new THREE.TextureLoader();
-  bgLoader.load("./img_lobby_bg.jpg", (tex) => {
+  function setupBackdropTex(tex) {
     if (typeof THREE.SRGBColorSpace !== "undefined") {
       tex.colorSpace = THREE.SRGBColorSpace;
     }
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
-    // Prevent non-power-of-two WebGL mipmap tearing/blur when updating repeat/offset on Android WebView
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.anisotropy = 1;
-    lobbyBgTex = tex;
+    return tex;
+  }
+  bgLoader.load("./img_lobby_bg.jpg", (tex) => {
+    lobbyBgTex = setupBackdropTex(tex);
     updateBgAspect();
-    if (!inVaultMode) scene.background = tex;
+    if (backdropMode === "LOBBY") scene.background = tex;
   }, undefined, (err) => {
     console.warn("Falha ao carregar img_lobby_bg.jpg:", err);
   });
-  scene.background = new THREE.Color(0x1a5fa8);
+  bgLoader.load("./img_armory_bg.jpg", (tex) => {
+    armoryBgTex = setupBackdropTex(tex);
+    updateBgAspect();
+    if (backdropMode === "ARMORY") scene.background = tex;
+  }, undefined, (err) => {
+    console.warn("Falha ao carregar img_armory_bg.jpg:", err);
+  });
+  scene.background = new THREE.Color(0x16192c);
 
-  // Vibrant blue-sky airbase daylight with warm golden sunset runway reflections
-  const hemi = new THREE.HemisphereLight(0x8fd0ff, 0x7c6244, 1.25);
+  // Crisp cinematic indigo/gold hangar lighting matching the showcase bay background
+  const hemi = new THREE.HemisphereLight(0xb8c5ff, 0x3b2f4d, 1.24);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.25);
+  const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.58);
   keyLight.position.set(7.5, 9.5, 6.5);
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.set(isSoftwareGl ? 512 : 1024, isSoftwareGl ? 512 : 1024);
-  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.bias = -0.0003;
+  keyLight.shadow.normalBias = 0.025;
   keyLight.shadow.camera.near = 1;
   keyLight.shadow.camera.far = 28;
   keyLight.shadow.camera.left = -4.2;
@@ -141,20 +168,20 @@ export function buildLobbyScene(isSoftwareGl = false) {
   keyLight.shadow.camera.bottom = -4.2;
   scene.add(keyLight);
 
-  const frontFill = new THREE.DirectionalLight(0xbbe1ff, 0.95);
+  const frontFill = new THREE.DirectionalLight(0xd4dcff, 0.96);
   frontFill.position.set(-5.5, 6.5, 10);
   scene.add(frontFill);
 
-  const rimBlue = new THREE.DirectionalLight(0x60b8ff, 1.05);
+  const rimBlue = new THREE.DirectionalLight(0x52b6ff, 1.48);
   rimBlue.position.set(-7.5, 5.5, -5.5);
   scene.add(rimBlue);
 
-  const rimGold = new THREE.PointLight(0xffb84d, 0.95, 16);
+  const rimGold = new THREE.PointLight(0xffcb5c, 1.55, 18);
   rimGold.position.set(4.8, 3.0, -2.2);
   scene.add(rimGold);
 
-  // Subtle warm sunset tarmac bounce so boots, pants, and pet stay crisply anchored
-  const lobbyBounce = new THREE.PointLight(0xffcf88, 0.78, 10);
+  // Subtle amber hangar pedestal bounce so boots and weapon stay anchored
+  const lobbyBounce = new THREE.PointLight(0xfbbf24, 0.72, 10);
   lobbyBounce.position.set(0.4, 0.72, 2.6);
   scene.add(lobbyBounce);
 
@@ -205,41 +232,67 @@ export function buildLobbyScene(isSoftwareGl = false) {
 
   let currentShowcaseWeaponId = "";
   let currentShowcaseSkinId = "";
+  let currentShowcaseTargetLen = 2.68;
   let showcaseToken = 0;
   function centerAndFitShowcaseWeapon(group, targetLen = 2.65, tiltZ = 0.04) {
     if (!group) return;
+    // Measure strictly in local unrotated showcase space so weaponShowcase.position.y is NEVER subtracted!
+    const parent = group.parent;
+    const savedPos = parent ? parent.position.clone() : null;
+    const savedRot = parent ? parent.rotation.clone() : null;
+    if (parent) {
+      parent.position.set(0, 0, 0);
+      parent.rotation.set(0, 0, 0);
+      parent.updateMatrixWorld(true);
+    }
     group.scale.setScalar(1);
     group.position.set(0, 0, 0);
     group.rotation.set(0, Math.PI * 0.5, tiltZ);
     group.updateMatrixWorld(true);
     const wb = new THREE.Box3().setFromObject(group);
-    const ws = new THREE.Vector3();
-    wb.getSize(ws);
-    const maxDim = Math.max(ws.x, ws.y, ws.z, 0.001);
-    const s = targetLen / maxDim;
-    group.scale.setScalar(s);
-    group.updateMatrixWorld(true);
-    const sb = new THREE.Box3().setFromObject(group);
-    const wc = new THREE.Vector3();
-    sb.getCenter(wc);
-    group.position.set(-wc.x, -wc.y, -wc.z);
+    if (!wb.isEmpty()) {
+      const ws = new THREE.Vector3();
+      wb.getSize(ws);
+      const maxDim = Math.max(ws.x, ws.y, ws.z, 0.001);
+      if (Number.isFinite(maxDim) && maxDim > 0.01) {
+        const s = targetLen / maxDim;
+        group.scale.setScalar(s);
+        group.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(group);
+        if (!sb.isEmpty()) {
+          const wc = new THREE.Vector3();
+          sb.getCenter(wc);
+          group.position.set(-wc.x, -wc.y, -wc.z);
+        }
+      }
+    }
+    if (parent && savedPos && savedRot) {
+      parent.position.copy(savedPos);
+      parent.rotation.copy(savedRot);
+      parent.updateMatrixWorld(true);
+    }
   }
   function getShowcaseTargetLen(wId) {
-    if (wId === "pistol_viper") return 1.85;
     if (wId === "smg_mac10_cat") return 2.05;
-    if (wId === "smg_pulse" || wId === "smg_msmc") return 2.25;
-    if (wId === "smg_p90_cat") return 2.35;
+    if (wId === "smg_pulse") return 2.25;
+    if (wId === "smg_p90") return 2.35;
     if (wId === "sg_m1887" || wId === "sg_titan") return 2.65;
-    if (wId === "sniper_apex" || wId === "sniper_kar98k" || wId === "sniper_awm_cube") return 3.05;
+    if (wId === "sniper_apex" || wId === "sniper_kar98k") return 3.05;
     if (wId === "lmg_stoner") return 2.95;
     if (wId === "melee_katana_cobra" || wId === "melee_fists") return 2.60;
-    if (wId === "dmr_sks_sage" || wId === "dmr_woodpecker" || wId === "dmr_solaris") return 2.82;
+    if (wId === "dmr_woodpecker") return 2.82;
     return 2.68;
+  }
+  function getShowcaseWeaponLen() {
+    return currentShowcaseTargetLen || 2.68;
   }
   function setShowcaseWeapon(weaponId = "ar_valkyrie", skinId = "skin_default") {
     const wId = weaponId || "ar_valkyrie";
     const sId = skinId || "skin_default";
-    if (wId === currentShowcaseWeaponId && weaponShowcase.children.length > 0) {
+    const needsModelSwap = (
+      hasDedicatedWeaponSkinModel(wId, sId) || hasDedicatedWeaponSkinModel(wId, currentShowcaseSkinId)
+    );
+    if (wId === currentShowcaseWeaponId && weaponShowcase.children.length > 0 && !(needsModelSwap && sId !== currentShowcaseSkinId)) {
       if (sId !== currentShowcaseSkinId) {
         currentShowcaseSkinId = sId;
         applySkinToWeaponGroup(weaponShowcase.children[0], sId);
@@ -248,6 +301,7 @@ export function buildLobbyScene(isSoftwareGl = false) {
     }
     currentShowcaseWeaponId = wId;
     currentShowcaseSkinId = sId;
+    currentShowcaseTargetLen = getShowcaseTargetLen(wId);
     showcaseToken += 1;
     const myToken = showcaseToken;
     while (weaponShowcase.children.length > 0) {
@@ -262,8 +316,8 @@ export function buildLobbyScene(isSoftwareGl = false) {
       applySkinToWeaponGroup(readyGroup, currentShowcaseSkinId);
       centerAndFitShowcaseWeapon(readyGroup, targetLen, tiltZ);
     });
-    centerAndFitShowcaseWeapon(built.group, targetLen, tiltZ);
     weaponShowcase.add(built.group);
+    centerAndFitShowcaseWeapon(built.group, targetLen, tiltZ);
   }
   setShowcaseWeapon("ar_valkyrie", "skin_default");
 
@@ -276,19 +330,28 @@ export function buildLobbyScene(isSoftwareGl = false) {
   let currentPreviewKey = "";
   let previewToken = 0;
   function normalizeAndAttachItem(obj, targetSize = 1.45, groundAtZero = false) {
-    obj.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(obj);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const s = targetSize / maxDim;
-    obj.scale.setScalar(s);
-    obj.updateMatrixWorld(true);
-    const sb = new THREE.Box3().setFromObject(obj);
-    const sc = new THREE.Vector3();
-    sb.getCenter(sc);
-    obj.position.set(-sc.x, groundAtZero ? -sb.min.y : -sc.y, -sc.z);
+    const savedPos = itemShowcase.position.clone();
+    const savedRot = itemShowcase.rotation.clone();
+    itemShowcase.position.set(0, 0, 0);
+    itemShowcase.rotation.set(0, 0, 0);
     itemShowcase.add(obj);
+    itemShowcase.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    if (!box.isEmpty()) {
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+      const s = targetSize / maxDim;
+      obj.scale.setScalar(s);
+      itemShowcase.updateMatrixWorld(true);
+      const sb = new THREE.Box3().setFromObject(obj);
+      const sc = new THREE.Vector3();
+      sb.getCenter(sc);
+      obj.position.set(-sc.x, groundAtZero ? -sb.min.y : -sc.y, -sc.z);
+    }
+    itemShowcase.position.copy(savedPos);
+    itemShowcase.rotation.copy(savedRot);
+    itemShowcase.updateMatrixWorld(true);
   }
 
   function setPreviewItem(type = "ITEM", modelId = "", variantId = "", onReady = null) {
@@ -317,22 +380,41 @@ export function buildLobbyScene(isSoftwareGl = false) {
     };
 
     const attachWeaponPreview = (weaponId, targetLen, skinId = "skin_default", tiltZ = 0.04) => {
-      itemShowcase.position.y = 1.24;
+      itemShowcase.position.y = 1.38;
       const fitGroup = (g) => {
+        const parent = g.parent;
+        const savedPos = parent ? parent.position.clone() : null;
+        const savedRot = parent ? parent.rotation.clone() : null;
+        if (parent) {
+          parent.position.set(0, 0, 0);
+          parent.rotation.set(0, 0, 0);
+          parent.updateMatrixWorld(true);
+        }
         g.scale.setScalar(1);
         g.position.set(0, 0, 0);
         g.rotation.set(0, Math.PI * 0.5, tiltZ);
         g.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(g);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-        g.scale.setScalar(targetLen / maxDim);
-        g.updateMatrixWorld(true);
-        const sb = new THREE.Box3().setFromObject(g);
-        const sc = new THREE.Vector3();
-        sb.getCenter(sc);
-        g.position.set(-sc.x, -sc.y, -sc.z);
+        if (!box.isEmpty()) {
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+          if (Number.isFinite(maxDim) && maxDim > 0.01) {
+            g.scale.setScalar(targetLen / maxDim);
+            g.updateMatrixWorld(true);
+            const sb = new THREE.Box3().setFromObject(g);
+            if (!sb.isEmpty()) {
+              const sc = new THREE.Vector3();
+              sb.getCenter(sc);
+              g.position.set(-sc.x, -sc.y, -sc.z);
+            }
+          }
+        }
+        if (parent && savedPos && savedRot) {
+          parent.position.copy(savedPos);
+          parent.rotation.copy(savedRot);
+          parent.updateMatrixWorld(true);
+        }
       };
       const built = buildWeaponMesh(weaponId, skinId, (readyGroup) => {
         if (myToken !== previewToken || !readyGroup.parent) return;
@@ -341,8 +423,8 @@ export function buildLobbyScene(isSoftwareGl = false) {
         if (typeof onReady === "function") onReady(modelId, variantId);
       });
       built.group.userData.isProceduralPreview = true;
-      fitGroup(built.group);
       itemShowcase.add(built.group);
+      fitGroup(built.group);
       if (typeof onReady === "function") onReady(modelId, variantId);
     };
 
@@ -382,12 +464,24 @@ export function buildLobbyScene(isSoftwareGl = false) {
     } else if (modelId === "gloo_wall_crystal_spire") {
       itemShowcase.position.y = 0.24;
       loadGlooWallTemplate(isSoftwareGl, "skin_gloo_crystal_spire").then((tpl) => handleLoaded(tpl, 1.72, true));
-    } else if (modelId === "tactical_rifle") {
-      attachWeaponPreview("ar_tactical", 2.02, variantId || "skin_default");
-    } else if (modelId === "awm_cube") {
-      attachWeaponPreview("sniper_awm_cube", 2.15, variantId || "skin_default");
-    } else if (modelId === "p90_cat_attacc") {
-      attachWeaponPreview("smg_p90_cat", 1.88, variantId || "skin_default");
+    } else if (modelId === "ak47_classica" || modelId === "ar_ak47") {
+      attachWeaponPreview("ar_ak47", 2.08, variantId || "skin_default");
+    } else if (modelId === "xm8_classica" || modelId === "ar_xm8") {
+      attachWeaponPreview("ar_xm8", 2.04, variantId || "skin_default");
+    } else if (modelId === "p90_classica" || modelId === "smg_p90") {
+      attachWeaponPreview("smg_p90", 1.88, variantId || "skin_default");
+    } else if (modelId === "scar_17" || modelId === "ar_scar") {
+      attachWeaponPreview("ar_scar", 2.08, variantId || "skin_default");
+    } else if (modelId === "m4a1" || modelId === "ar_valkyrie") {
+      attachWeaponPreview("ar_valkyrie", 2.04, variantId || "skin_default");
+    } else if (modelId === "mp5" || modelId === "smg_pulse") {
+      attachWeaponPreview("smg_pulse", 1.86, variantId || "skin_default");
+    } else if (modelId === "groza" || modelId === "dmr_solaris") {
+      attachWeaponPreview("dmr_solaris", 1.98, variantId || "skin_default");
+    } else if (modelId === "awm" || modelId === "sniper_apex") {
+      attachWeaponPreview("sniper_apex", 2.18, variantId || "skin_default");
+    } else if (modelId === "m1014" || modelId === "sg_titan") {
+      attachWeaponPreview("sg_titan", 2.04, variantId || "skin_default");
     } else if (modelId === "mac10_cat_attacc") {
       attachWeaponPreview("smg_mac10_cat", 1.68, variantId || "skin_default");
     } else if (modelId === "woodpecker") {
@@ -398,48 +492,8 @@ export function buildLobbyScene(isSoftwareGl = false) {
       attachWeaponPreview("lmg_stoner", 2.15, variantId || "skin_default");
     } else if (modelId === "sci_fi_gun") {
       attachWeaponPreview("ar_scifi", 2.00, variantId || "skin_default");
-    } else if (modelId === "qbz95") {
-      attachWeaponPreview("ar_qbz95", 2.00, variantId || "skin_default");
-    } else if (modelId === "as3") {
-      attachWeaponPreview("ar_as3", 2.02, variantId || "skin_default");
-    } else if (modelId === "ef88_austeyr") {
-      attachWeaponPreview("ar_ef88", 1.98, variantId || "skin_default");
-    } else if (modelId === "fn_arka") {
-      attachWeaponPreview("ar_fn_arka", 2.06, variantId || "skin_default");
-    } else if (modelId === "msmc") {
-      attachWeaponPreview("smg_msmc", 1.82, variantId || "skin_default");
-    } else if (modelId === "sak21") {
-      attachWeaponPreview("ar_sak21", 2.02, variantId || "skin_default");
-    } else if (modelId === "sks_sage") {
-      attachWeaponPreview("dmr_sks_sage", 2.14, variantId || "skin_default");
     } else if (modelId === "kar98k") {
       attachWeaponPreview("sniper_kar98k", 2.18, variantId || "skin_default");
-    } else if (modelId === "gun_mk20") {
-      attachWeaponPreview("ar_custom_mk", 2.02, variantId || "skin_default");
-    } else if (modelId === "m16a4") {
-      attachWeaponPreview("ar_m16a4", 2.06, variantId || "skin_default");
-    } else if (modelId === "apc308") {
-      attachWeaponPreview("smg_apc308", 1.90, variantId || "skin_default");
-    } else if (modelId === "l118a1") {
-      attachWeaponPreview("sniper_l118a1", 2.18, variantId || "skin_default");
-    } else if (modelId === "vhsd") {
-      attachWeaponPreview("ar_vhsd", 2.00, variantId || "skin_default");
-    } else if (modelId === "stg940") {
-      attachWeaponPreview("ar_stg940", 2.04, variantId || "skin_default");
-    } else if (modelId === "sks_bullpup") {
-      attachWeaponPreview("dmr_sks_bullpup", 2.06, variantId || "skin_default");
-    } else if (modelId === "qbz192") {
-      attachWeaponPreview("ar_qbz192", 1.98, variantId || "skin_default");
-    } else if (modelId === "lee_metford") {
-      attachWeaponPreview("sniper_lee_metford", 2.14, variantId || "skin_default");
-    } else if (modelId === "barrett_mrad") {
-      attachWeaponPreview("sniper_barrett_mrad", 2.24, variantId || "skin_default");
-    } else if (modelId === "hera_h6") {
-      attachWeaponPreview("sniper_hera_h6", 2.14, variantId || "skin_default");
-    } else if (modelId === "sommer_gr") {
-      attachWeaponPreview("sniper_sommer_gr", 2.16, variantId || "skin_default");
-    } else if (modelId === "ruger_lc") {
-      attachWeaponPreview("smg_ruger_lc", 1.90, variantId || "skin_default");
     } else if (modelId === "katana_cobra") {
       attachWeaponPreview("melee_katana_cobra", 2.08, variantId || "skin_default", 0.28);
     } else if (modelId === "frag_grenade") {
@@ -493,15 +547,6 @@ export function buildLobbyScene(isSoftwareGl = false) {
         halo.userData.isProceduralPreview = true;
         itemShowcase.add(halo);
       });
-    } else if (CUSTOM_BACKPACK_IDS.includes(modelId)) {
-      itemShowcase.position.y = 1.06;
-      const customPack = buildCustomBackpackMesh(modelId, isSoftwareGl);
-      customPack.userData.isProceduralPreview = true;
-      // Orient outward face (+Z towards viewer initially) for clean Shop showcase
-      customPack.rotation.y = Math.PI;
-      const isWinged = modelId === "pack_dragon_wings" || modelId === "pack_shadow_dragon";
-      normalizeAndAttachItem(customPack, isWinged ? 1.82 : 1.48, false);
-      if (typeof onReady === "function") onReady(modelId, variantId);
     }
   }
 
@@ -521,31 +566,48 @@ export function buildLobbyScene(isSoftwareGl = false) {
   motes.visible = false;
   scene.add(motes);
 
-  const vaultBgColor = new THREE.Color(0x163158);
-  function setVaultMode(enabled) {
-    const flag = !!enabled;
-    if (flag === inVaultMode) return;
-    inVaultMode = flag;
-    if (flag) {
-      scene.background = vaultBgColor;
+  const vaultBgColor = new THREE.Color(0x0c1322);
+  function setBackdropMode(mode = "LOBBY") {
+    const next = mode === "ARMORY" ? "ARMORY" : (mode === "VAULT" ? "VAULT" : "LOBBY");
+    if (next === backdropMode) return;
+    backdropMode = next;
+    if (next === "ARMORY") {
+      scene.background = armoryBgTex || vaultBgColor;
+      updateBgAspect();
+      lobbyFloor.visible = false;
+      lobbyShadowFloor.visible = false;
+      motes.visible = true;
+      moteMat.color.setHex(0xfde68a);
+      moteMat.opacity = 0.22;
+      weaponKeyLight.intensity = 4.6;
+      weaponBackRim.intensity = 3.2;
+      keyLight.intensity = 2.6;
+    } else if (next === "VAULT") {
+      scene.background = armoryBgTex || vaultBgColor;
+      updateBgAspect();
       lobbyFloor.visible = true;
       lobbyShadowFloor.visible = false;
-      lobbyFloor.material.color.setHex(0x1e3f6e);
-      lobbyFloor.material.roughness = 0.64;
+      lobbyFloor.material.color.setHex(0x10182b);
+      lobbyFloor.material.roughness = 0.60;
       motes.visible = true;
       moteMat.color.setHex(0xbad6f5);
-      moteMat.opacity = 0.28;
-      weaponKeyLight.intensity = 3.6;
-      weaponBackRim.intensity = 2.2;
+      moteMat.opacity = 0.26;
+      weaponKeyLight.intensity = 3.8;
+      weaponBackRim.intensity = 2.4;
+      keyLight.intensity = 2.35;
     } else {
-      scene.background = lobbyBgTex || new THREE.Color(0x1a5fa8);
+      scene.background = lobbyBgTex || new THREE.Color(0x16192c);
       updateBgAspect();
       lobbyFloor.visible = false;
       lobbyShadowFloor.visible = true;
       motes.visible = false;
       weaponKeyLight.intensity = 0.0;
       weaponBackRim.intensity = 0.0;
+      keyLight.intensity = 2.35;
     }
+  }
+  function setVaultMode(enabled) {
+    setBackdropMode(enabled ? "VAULT" : "LOBBY");
   }
 
   return {
@@ -554,9 +616,11 @@ export function buildLobbyScene(isSoftwareGl = false) {
     lobbyFloor,
     weaponShowcase,
     setShowcaseWeapon,
+    getShowcaseWeaponLen,
     itemShowcase,
     setPreviewItem,
     setVaultMode,
+    setBackdropMode,
     updateBgAspect,
     outerRing: null,
     innerRing: null,
@@ -574,13 +638,14 @@ export function buildLobbyScene(isSoftwareGl = false) {
 export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
   const scene = new THREE.Scene();
   const physics = createPhysicsWorld(sampleTerrainHeight);
-  scene.background = new THREE.Color(0x4ea7ea);
-  scene.fog = new THREE.FogExp2(0xa8daf8, 0.00118);
-  scene.add(createSkyDome(0x0b4b92, 0x4ca9e6, 0xfad7a0));
+  const sunDirVec = new THREE.Vector3(280, 220, -340).normalize();
+  scene.background = new THREE.Color(0x52b0ef);
+  scene.fog = new THREE.FogExp2(0xbee3fb, 0.00096);
+  scene.add(createSkyDome(0x094184, 0x3ea0e6, 0xf7cfa0, sunDirVec));
 
-  // Crisp golden tropical sun orb + halo
+  // Crisp golden tropical sun orb + wide atmospheric halo
   const matchSunOrb = new THREE.Mesh(
-    new THREE.CircleGeometry(30, 20),
+    new THREE.CircleGeometry(28, 24),
     new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false })
   );
   matchSunOrb.position.set(280, 220, -340);
@@ -589,29 +654,29 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
 
   const matchSunHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: makeGlowSpriteTexture("rgba(255,255,230,0.9)", "rgba(255,212,115,0.32)"),
+      map: makeGlowSpriteTexture("rgba(255,253,225,0.95)", "rgba(255,204,102,0.36)"),
       transparent: true,
       depthWrite: false,
       fog: false,
     })
   );
-  matchSunHalo.scale.set(175, 175, 1);
+  matchSunHalo.scale.set(215, 215, 1);
   matchSunHalo.position.set(274, 215, -346);
   scene.add(matchSunHalo);
 
-  // Rich sunlit tropical Battle Royale lighting with crisp player-following shadow frustum + sky rim fill
-  const hemi = new THREE.HemisphereLight(0xd9f4ff, 0x567242, 1.38);
+  // Rich golden-hour sunlit tropical lighting aligned directly with the visible sun orb
+  const hemi = new THREE.HemisphereLight(0xc4ecff, 0x486238, 1.32);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff4d6, 2.45);
-  sun.position.set(85, 130, 62);
+  const sun = new THREE.DirectionalLight(0xffecc8, 2.68);
+  sun.position.set(92, 118, -112);
   sun.castShadow = !isSoftwareGl;
   sun.shadow.mapSize.set(isSoftwareGl ? 512 : 1024, isSoftwareGl ? 512 : 1024);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.00035;
+  sun.shadow.normalBias = 0.030;
   sun.shadow.camera.near = 20;
   sun.shadow.camera.far = 260;
-  const shadowSpan = 54;
+  const shadowSpan = 56;
   sun.shadow.camera.left = -shadowSpan;
   sun.shadow.camera.right = shadowSpan;
   sun.shadow.camera.top = shadowSpan;
@@ -619,8 +684,8 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
   scene.add(sun);
   scene.add(sun.target);
 
-  const rimLight = new THREE.DirectionalLight(0x8cd0ff, 0.72);
-  rimLight.position.set(-70, 52, -80);
+  const rimLight = new THREE.DirectionalLight(0x7cc8ff, 0.86);
+  rimLight.position.set(-80, 58, 72);
   scene.add(rimLight);
 
   // Build complete 520m tropical island (terrain, ocean, river, 4 bridges, roads, 6 cities, instanced vegetation, LOD)
@@ -976,7 +1041,7 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     { file: "casa_b.glb", city: "forte_militar", tag: "casa_b", targetSize: 15.0, minR: 28, maxR: 60, preferAngle: Math.PI * 0.55, tex: 256 },
     { file: "free_fire_house.glb", city: "forte_militar", tag: "ff_house", targetSize: 11.5, minR: 28, maxR: 60, preferAngle: -Math.PI * 0.4, tex: 256 },
     // VILA NOVA — Authentic Brazilian neighborhood around the cobblestone fountain plaza (ZERO overlap!)
-    { file: "favela_brasileira.glb", city: "vila_nova", tag: "favela_brasileira", targetSize: 14.5, minR: 24, maxR: 64, preferAngle: -Math.PI * 0.2, tex: 256 },
+    { file: "favela_house.glb", city: "vila_nova", tag: "favela_house_hero", targetSize: 13.5, minR: 24, maxR: 64, preferAngle: -Math.PI * 0.2, tex: 256 },
     { file: "favela_house.glb", city: "vila_nova", tag: "favela_house", targetSize: 10.5, minR: 24, maxR: 62, preferAngle: -Math.PI * 0.75, tex: 256 },
     { file: "favela_house.glb", city: "vila_nova", tag: "favela_house", targetSize: 10.0, minR: 26, maxR: 64, preferAngle: Math.PI * 0.8, tex: 256 },
     { file: "choto_ghar_free_fire.glb", city: "vila_nova", tag: "choto_ghar", targetSize: 10.5, minR: 24, maxR: 60, preferAngle: 0.35, tex: 256 },
@@ -1056,88 +1121,61 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
 
   // ---- Highly visible GROUND LOOT (Weapons + Ammo + Medkits) across ALL 6 cities & crossroads ----
   const LOOT_META = {
-    ar_valkyrie:    { name: "VX-47 VALKYRIE", color: 0x38bdf8, beam: 0x38bdf8 },
-    smg_pulse:      { name: "K-9 PULSO",      color: 0x22c55e, beam: 0x4ade80 },
-    sg_titan:       { name: "T-8 TITÃ",       color: 0xf97316, beam: 0xfb923c },
-    dmr_solaris:    { name: "S-12 SOLARIS",   color: 0xa855f7, beam: 0xc084fc },
-    sniper_apex:    { name: "AWM-X APEX",     color: 0xfacc15, beam: 0xfde047 },
-    pistol_viper:   { name: "VP-15 VÍBORA",   color: 0xe2e8f0, beam: 0xcbd5e1 },
-    dmr_woodpecker: { name: "WOODPECKER",     color: 0xf59e0b, beam: 0xfbbf24 },
-    sg_m1887:       { name: "M1887",          color: 0xef4444, beam: 0xf87171 },
-    lmg_stoner:     { name: "STONER LMG",     color: 0x84cc16, beam: 0xa3e635 },
-    ar_scifi:       { name: "PULSE SCI-FI",   color: 0x22d3ee, beam: 0x67e8f9 },
-    ar_qbz95:       { name: "QBZ-95",         color: 0x34d399, beam: 0x6ee7b7 },
-    ar_as3:         { name: "AS-3",           color: 0x38bdf8, beam: 0x7dd3fc },
-    ar_ef88:        { name: "EF88 AUSTEYR",   color: 0x10b981, beam: 0x34d399 },
-    ar_fn_arka:     { name: "FN ARKA",        color: 0xf59e0b, beam: 0xfbbf24 },
-    smg_msmc:       { name: "MSMC",           color: 0x22d3ee, beam: 0x67e8f9 },
-    ar_sak21:       { name: "SAK-21",         color: 0xa855f7, beam: 0xc084fc },
-    dmr_sks_sage:   { name: "SKS SAGE",       color: 0x84cc16, beam: 0xa3e635 },
-    sniper_kar98k:  { name: "KAR98K",         color: 0xfbbf24, beam: 0xfde68a },
-    sniper_awm_cube:{ name: "AWM CUBE",       color: 0xf59e0b, beam: 0xfcd34d },
-    smg_p90_cat:    { name: "P90 CAT ATTACC", color: 0xec4899, beam: 0xf472b6 },
-    smg_mac10_cat:  { name: "MAC-10 CAT",     color: 0xa855f7, beam: 0xc084fc },
-    ar_tactical:    { name: "FUZIL TÁTICO",   color: 0x0ea5e9, beam: 0x38bdf8 },
-    ar_custom_mk:       { name: "MK-20 TÁTICO",   color: 0x38bdf8, beam: 0x7dd3fc },
-    ar_m16a4:           { name: "M16A4",          color: 0x38bdf8, beam: 0x7dd3fc },
-    smg_apc308:         { name: "B&T APC-308",    color: 0x94a3b8, beam: 0xcbd5e1 },
-    sniper_l118a1:      { name: "L118A1",         color: 0x22c55e, beam: 0x4ade80 },
-    ar_vhsd:            { name: "VHS-D2",         color: 0x60a5fa, beam: 0x93c5fd },
-    ar_stg940:          { name: "STG-940",        color: 0xf59e0b, beam: 0xfbbf24 },
-    dmr_sks_bullpup:    { name: "SKS BULLPUP",    color: 0x10b981, beam: 0x34d399 },
-    ar_qbz192:          { name: "QBZ-192",        color: 0x22d3ee, beam: 0x67e8f9 },
-    sniper_lee_metford: { name: "LEE-METFORD",    color: 0xd97706, beam: 0xfbbf24 },
-    sniper_barrett_mrad:{ name: "BARRETT MRAD",   color: 0xfacc15, beam: 0xfde047 },
-    sniper_hera_h6:     { name: "HERA H6",        color: 0xa855f7, beam: 0xc084fc },
-    sniper_sommer_gr:   { name: "SOMMER GR",      color: 0xfb7185, beam: 0xfda4af },
-    smg_ruger_lc:       { name: "RUGER LC",       color: 0x84cc16, beam: 0xa3e635 },
+    ar_valkyrie:        { name: "M4A1",         color: 0x38bdf8, beam: 0x38bdf8 },
+    ar_ak47:            { name: "AK-47",        color: 0xf59e0b, beam: 0xfbbf24 },
+    ar_scar:            { name: "SCAR-17",      color: 0x22d3ee, beam: 0x67e8f9 },
+    dmr_solaris:        { name: "GROZA",        color: 0xa855f7, beam: 0xc084fc },
+    ar_xm8:             { name: "XM8",          color: 0x38bdf8, beam: 0x7dd3fc },
+    ar_scifi:           { name: "RIFLE SCI-FI", color: 0x22d3ee, beam: 0x67e8f9 },
+    smg_pulse:          { name: "MP5",          color: 0x22c55e, beam: 0x4ade80 },
+    smg_p90:            { name: "P90",          color: 0xf472b6, beam: 0xf9a8d4 },
+    smg_mac10_cat:      { name: "MAC-10 CAT",   color: 0xa855f7, beam: 0xc084fc },
+    dmr_woodpecker:     { name: "WOODPECKER",   color: 0xf59e0b, beam: 0xfbbf24 },
+    sniper_apex:        { name: "AWM",          color: 0xfacc15, beam: 0xfde047 },
+    sniper_kar98k:      { name: "KAR98K",       color: 0xfbbf24, beam: 0xfde68a },
+    sg_titan:           { name: "M1014",        color: 0xf97316, beam: 0xfb923c },
+    sg_m1887:           { name: "M1887",        color: 0xef4444, beam: 0xf87171 },
+    lmg_stoner:         { name: "STONER LMG",   color: 0x84cc16, beam: 0xa3e635 },
     melee_katana_cobra: { name: "KATANA COBRA", color: 0xef4444, beam: 0xf87171 },
-    AMMO:           { name: "Caixa Tática (Munição + Gelo)", color: 0xfacc15, beam: 0xfacc15 },
-    MED:            { name: "Kit Médico + Colete",           color: 0x10b981, beam: 0x34d399 },
+    AMMO:               { name: "Caixa Tática (Munição + Gelo)", color: 0xfacc15, beam: 0xfacc15 },
+    MED:                { name: "Kit Médico + Colete",           color: 0x10b981, beam: 0x34d399 },
   };
   const lootSpawns = [
     // SOLARIS CITY
     [-106, -34, "ar_valkyrie"], [-98, -40, "sg_titan"], [-114, -46, "smg_pulse"],
-    [-102, -52, "pistol_viper"], [-112, -26, "AMMO"], [-96, -28, "MED"], [-109, -39, "dmr_woodpecker"],
-    [-94, -46, "ar_qbz95"], [-100, -32, "smg_p90_cat"], [-104, -44, "ar_custom_mk"], [-110, -49, "ar_as3"],
-    [-118, -36, "smg_msmc"], [-92, -38, "ar_sak21"],
+    [-102, -52, "smg_p90"], [-112, -26, "AMMO"], [-96, -28, "MED"], [-109, -39, "dmr_woodpecker"],
+    [-94, -46, "ar_ak47"], [-100, -32, "smg_mac10_cat"], [-104, -44, "ar_xm8"],
+    [-112, -40, "ar_scar"], [-105, -36, "ar_scifi"],
     // FORTE MILITAR
     [6, -118, "ar_valkyrie"], [18, -122, "sniper_apex"], [-12, -130, "dmr_solaris"],
     [22, -114, "sg_titan"], [0, -126, "AMMO"], [-6, -114, "MED"], [12, -128, "lmg_stoner"],
-    [28, -120, "sniper_kar98k"], [10, -112, "sniper_awm_cube"], [14, -120, "melee_katana_cobra"], [-4, -122, "ar_fn_arka"],
-    [-16, -118, "ar_ef88"], [24, -128, "dmr_sks_sage"],
-    // VILA NOVA (now featuring Favela houses, Choto Ghar & São João flags!)
+    [28, -120, "sniper_kar98k"], [10, -112, "ar_scar"], [14, -120, "melee_katana_cobra"],
+    [4, -120, "ar_ak47"], [16, -126, "smg_p90"],
+    // VILA NOVA
     [108, -40, "ar_valkyrie"], [118, -48, "smg_pulse"], [102, -52, "sg_m1887"],
-    [122, -34, "pistol_viper"], [112, -54, "AMMO"], [106, -32, "MED"], [94, -76, "ar_scifi"],
-    [102, -62, "ar_qbz95"], [116, -38, "smg_mac10_cat"], [120, -56, "melee_katana_cobra"], [110, -46, "ar_ef88"],
-    [126, -46, "ar_as3"], [98, -44, "ar_sak21"],
+    [122, -34, "smg_mac10_cat"], [112, -54, "AMMO"], [106, -32, "MED"], [94, -76, "ar_scifi"],
+    [114, -42, "ar_ak47"], [110, -36, "ar_xm8"], [120, -56, "melee_katana_cobra"],
+    [104, -48, "ar_scar"], [126, -46, "dmr_solaris"],
     // PORTO SOLARIS
     [-122, 66, "ar_valkyrie"], [-134, 58, "sg_m1887"], [-118, 82, "smg_pulse"],
     [-136, 76, "dmr_solaris"], [-126, 60, "AMMO"], [-114, 70, "MED"], [-130, 68, "lmg_stoner"],
-    [-138, 66, "sniper_kar98k"], [-124, 76, "ar_tactical"], [-118, 64, "ar_custom_mk"], [-128, 72, "smg_msmc"],
-    [-112, 80, "ar_fn_arka"], [-136, 52, "dmr_sks_sage"],
+    [-138, 66, "sniper_kar98k"], [-122, 72, "ar_xm8"], [-116, 74, "dmr_woodpecker"],
+    [-132, 62, "sg_titan"], [-112, 80, "ar_ak47"],
     // VALE SOMBRIO
     [2, 120, "ar_valkyrie"], [14, 128, "sniper_apex"], [-10, 132, "sg_titan"],
     [6, 138, "smg_pulse"], [-4, 114, "AMMO"], [12, 116, "MED"], [10, 120, "dmr_woodpecker"],
-    [-12, 122, "ar_qbz95"], [20, 124, "smg_p90_cat"], [8, 128, "ar_sak21"],
-    [-16, 116, "ar_as3"], [18, 114, "ar_fn_arka"],
+    [20, 124, "smg_p90"], [8, 128, "ar_scar"], [16, 118, "sniper_kar98k"],
+    [-12, 122, "ar_scifi"], [18, 114, "melee_katana_cobra"],
     // COSTA DOURADA
     [120, 68, "ar_valkyrie"], [132, 78, "smg_pulse"], [114, 86, "dmr_solaris"],
-    [128, 90, "pistol_viper"], [124, 62, "AMMO"], [112, 74, "MED"], [122, 80, "ar_scifi"],
-    [134, 66, "sniper_kar98k"], [118, 76, "smg_mac10_cat"], [126, 72, "dmr_sks_sage"],
-    [136, 76, "ar_ef88"], [114, 68, "smg_msmc"],
-    // Central island crossroads & peaks (easy early pickup right after drop!)
+    [128, 90, "lmg_stoner"], [124, 62, "AMMO"], [112, 74, "MED"], [122, 80, "ar_scifi"],
+    [134, 66, "sniper_kar98k"], [118, 76, "smg_mac10_cat"], [126, 72, "smg_p90"],
+    [130, 82, "sniper_apex"], [118, 62, "ar_ak47"],
+    // Central island crossroads & peaks
     [-16, 18, "sniper_apex"], [-22, 54, "ar_valkyrie"], [28, 14, "sg_m1887"],
     [34, 58, "smg_pulse"], [-54, 4, "ar_scifi"], [0, 0, "dmr_woodpecker"],
-    [14, 8, "sniper_awm_cube"], [-12, -10, "ar_tactical"],
+    [6, -2, "ar_ak47"], [2, 8, "ar_scar"], [-12, -10, "ar_xm8"],
     [8, -6, "MED"], [-6, -4, "AMMO"],
-    // New GitHub Arsenal district drops
-    [-108, -28, "ar_m16a4"], [-90, -44, "smg_apc308"],
-    [20, -134, "sniper_l118a1"], [-8, -110, "sniper_barrett_mrad"],
-    [124, -42, "ar_vhsd"], [104, -56, "ar_qbz192"],
-    [-132, 62, "ar_stg940"], [-116, 74, "dmr_sks_bullpup"],
-    [0, 134, "sniper_lee_metford"], [16, 118, "sniper_hera_h6"],
-    [130, 82, "sniper_sommer_gr"], [118, 62, "smg_ruger_lc"],
   ];
 
   const haloGeo = new THREE.RingGeometry(0.68, 0.96, 20);
@@ -1168,41 +1206,21 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     wrap.add(beam);
 
     const GROUND_WEAPON_LEN = {
-      pistol_viper: 0.78,
-      smg_mac10_cat: 0.92,
-      smg_pulse: 1.02,
-      smg_p90_cat: 1.06,
-      sg_m1887: 1.26,
-      sg_titan: 1.34,
       ar_valkyrie: 1.32,
-      ar_qbz95: 1.28,
-      ar_as3: 1.30,
-      ar_ef88: 1.28,
-      ar_fn_arka: 1.34,
-      smg_msmc: 1.02,
-      ar_sak21: 1.30,
-      dmr_sks_sage: 1.46,
+      ar_ak47: 1.36,
+      ar_scar: 1.36,
+      dmr_solaris: 1.24,
+      ar_xm8: 1.32,
       ar_scifi: 1.30,
-      ar_tactical: 1.32,
-      ar_custom_mk: 1.30,
-      dmr_solaris: 1.34,
+      smg_pulse: 1.02,
+      smg_p90: 1.06,
+      smg_mac10_cat: 0.92,
       dmr_woodpecker: 1.40,
-      lmg_stoner: 1.48,
-      sniper_kar98k: 1.56,
-      sniper_awm_cube: 1.58,
       sniper_apex: 1.62,
-      ar_m16a4: 1.34,
-      smg_apc308: 1.12,
-      sniper_l118a1: 1.60,
-      ar_vhsd: 1.28,
-      ar_stg940: 1.32,
-      dmr_sks_bullpup: 1.36,
-      ar_qbz192: 1.26,
-      sniper_lee_metford: 1.54,
-      sniper_barrett_mrad: 1.68,
-      sniper_hera_h6: 1.54,
-      sniper_sommer_gr: 1.56,
-      smg_ruger_lc: 1.14,
+      sniper_kar98k: 1.56,
+      sg_titan: 1.34,
+      sg_m1887: 1.26,
+      lmg_stoner: 1.48,
       melee_katana_cobra: 1.34,
     };
 
@@ -1324,10 +1342,16 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
   zoneRing.position.y = 2.0;
   scene.add(zoneRing);
 
-  // ---- Drifting sunlit tropical clouds ----
+  // ---- Drifting sunlit shaded tropical clouds ----
   const clouds = [];
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.74 });
-  const puffGeo = new THREE.SphereGeometry(6.8, 7, 5);
+  const cloudMat = new THREE.MeshLambertMaterial({
+    color: 0xfdfcf7,
+    emissive: 0xcfe8ff,
+    emissiveIntensity: 0.22,
+    transparent: true,
+    opacity: 0.82,
+  });
+  const puffGeo = new THREE.SphereGeometry(6.8, 9, 6);
   for (let i = 0; i < 16; i++) {
     const cGroup = new THREE.Group();
     const puffs = 2 + (i % 3);
@@ -1504,9 +1528,13 @@ export function buildMatchScene(isTraining = false, isSoftwareGl = false) {
     targets: [],
     zoneWall,
     zoneRing,
+    terrain: island.terrain,
     water: island.water,
+    riverMesh: island.riverMesh || null,
     matchOceanTex: island.matchOceanTex,
+    matchOceanBumpTex: island.matchOceanBumpTex || null,
     matchRiverTex: island.matchRiverTex || null,
+    matchRiverBumpTex: island.matchRiverBumpTex || null,
     foamRing: island.foamRing,
     radarRing: island.radarRing || null,
     clouds,

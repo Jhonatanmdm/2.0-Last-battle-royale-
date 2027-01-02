@@ -272,60 +272,99 @@ fun CharactersPanel(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(GameCatalog.characters, key = { it.id }) { ch ->
                 val equipped = ch.id == GameCatalog.characterById(profile.selectedCharacterId).id
+                val isBerg = ch.id == "berg_masculino"
                 val accent = parseHex(ch.accentHex)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = SlateElevated,
                     border = BorderStroke(1.5.dp, if (equipped) accent else BorderSubtle)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val charArt = characterDrawableRes(ch.id)
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(accent.copy(alpha = 0.2f))
-                                .border(1.5.dp, accent.copy(alpha = if (equipped) 1f else 0.55f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (charArt != null) {
-                                Image(
-                                    painter = painterResource(id = charArt),
-                                    contentDescription = ch.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Text(
-                                    text = ch.name.take(1),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = accent
-                                )
+                            val charArt = characterDrawableRes(ch.id)
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accent.copy(alpha = 0.2f))
+                                    .border(1.5.dp, accent.copy(alpha = if (equipped) 1f else 0.55f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (charArt != null) {
+                                    Image(
+                                        painter = painterResource(id = charArt),
+                                        contentDescription = ch.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        text = ch.name.take(1),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = accent
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(ch.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text("${ch.role} • ${ch.rarity}", style = MaterialTheme.typography.labelSmall, color = accent)
+                                Text(ch.perk, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            }
+                            Button(
+                                onClick = { onEquip(ch.id) },
+                                enabled = !equipped,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accent,
+                                    contentColor = ObsidianDeep,
+                                    disabledContainerColor = accent.copy(alpha = 0.35f),
+                                    disabledContentColor = TextPrimary
+                                ),
+                                modifier = Modifier.height(48.dp)
+                            ) {
+                                Text(if (equipped) "ATIVO" else "USAR", style = MaterialTheme.typography.labelLarge)
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(ch.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text("${ch.role} • ${ch.rarity}", style = MaterialTheme.typography.labelSmall, color = accent)
-                            Text(ch.perk, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                        }
-                        Button(
-                            onClick = { onEquip(ch.id) },
-                            enabled = !equipped,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accent,
-                                contentColor = ObsidianDeep,
-                                disabledContainerColor = accent.copy(alpha = 0.35f),
-                                disabledContentColor = TextPrimary
-                            ),
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Text(if (equipped) "ATIVO" else "USAR", style = MaterialTheme.typography.labelLarge)
+                        if (isBerg) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    "berg_masculino" to "SKIN ANDERX",
+                                    "berg_clay" to "SKIN CLAY"
+                                ).forEach { (skinId, skinLabel) ->
+                                    val skinActive = profile.selectedCharacterId == skinId
+                                    OutlinedButton(
+                                        onClick = { onEquip(skinId) },
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (skinActive) accent else BorderSubtle
+                                        ),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = if (skinActive) accent.copy(alpha = 0.2f) else Color.Transparent
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("berg_skin_$skinId")
+                                    ) {
+                                        Text(
+                                            skinLabel,
+                                            color = if (skinActive) accent else TextPrimary,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -727,224 +766,3 @@ fun FriendsPanel(
     }
 }
 
-@Composable
-fun SettingsPanel(
-    profile: UserProfile,
-    isGuest: Boolean = false,
-    onLinkGoogle: () -> Unit = {},
-    onOpenHudEditor: () -> Unit = {},
-    onOpenRename: () -> Unit = {},
-    onSaveName: (String) -> Unit,
-    onSaveSettings: (String, Float, Float, Boolean) -> Unit,
-    onClose: () -> Unit,
-    crosshairConfig: com.example.data.CrosshairConfig = com.example.data.CrosshairConfig(),
-    onCrosshairChanged: (com.example.data.CrosshairConfig) -> Unit = {}
-) {
-    var graphics by remember(profile.graphicsQuality) { mutableStateOf(profile.graphicsQuality) }
-    var volume by remember(profile.masterVolume) { mutableFloatStateOf(profile.masterVolume.toFloat()) }
-    var sens by remember(profile.sensitivity) { mutableFloatStateOf(profile.sensitivity.toFloat()) }
-    var autoAim by remember(profile.autoAimEnabled) { mutableStateOf(profile.autoAimEnabled) }
-    val renameCards = remember(profile.ownedSkinIds) {
-        com.example.data.NicknameValidator.availableCardCount(profile)
-    }
-
-    RightSideDrawerFrame("CONFIGURAÇÕES", "Áudio, câmera e gráficos", onClose, 360) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Button(
-                    onClick = onOpenHudEditor,
-                    colors = ButtonDefaults.buttonColors(containerColor = CyberCyan, contentColor = ObsidianDeep),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("open_hud_editor_button")
-                ) {
-                    Icon(Icons.Filled.Gamepad, contentDescription = "Personalizar controles HUD", modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("PERSONALIZAR CONTROLES (HUD)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
-                }
-            }
-            item {
-                CrosshairSettingsSection(
-                    config = crosshairConfig,
-                    onConfigChanged = onCrosshairChanged
-                )
-            }
-            if (isGuest) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xCC2B1D06),
-                        border = BorderStroke(1.dp, AmberGold)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
-                            Text("SALVE SEU PROGRESSO", style = MaterialTheme.typography.labelLarge, color = AmberGold)
-                            Text(
-                                "Você está jogando sem Google. Vincule sua conta quando quiser para não perder skins, moedas e nível.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Button(
-                                onClick = onLinkGoogle,
-                                colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
-                            ) {
-                                Text("VINCULAR CONTA GOOGLE", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = SlateElevated,
-                    border = BorderStroke(1.dp, BorderSubtle)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
-                        Text("NICK ATUAL", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                        Text(
-                            text = profile.displayName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                            color = AmberGold
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Troca por 500 diamantes ou 1 Cartão Troca Nick ($renameCards disponível)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = onOpenRename,
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("settings_open_rename_btn")
-                        ) {
-                            Text("TROCAR NICK", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
-                        }
-                    }
-                }
-            }
-            item {
-                Text("QUALIDADE GRÁFICA 3D", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("LOW" to "BAIXO", "MEDIUM" to "MÉDIO", "HIGH" to "ALTO").forEach { (id, lbl) ->
-                        val active = graphics == id
-                        OutlinedButton(
-                            onClick = { graphics = id },
-                            border = BorderStroke(1.dp, if (active) AmberGold else BorderSubtle),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (active) AmberGold.copy(alpha = 0.22f) else Color.Transparent
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Text(lbl, color = if (active) AmberGold else TextPrimary, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-            item {
-                Text("VOLUME GERAL: ${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
-                Slider(
-                    value = volume,
-                    onValueChange = { volume = it },
-                    colors = SliderDefaults.colors(thumbColor = AmberGold, activeTrackColor = AmberGold)
-                )
-                Text("SENSIBILIDADE DA MIRA: ${"%.2f".format(sens)}x", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
-                Slider(
-                    value = sens,
-                    onValueChange = { sens = it },
-                    valueRange = 0.4f..2.2f,
-                    colors = SliderDefaults.colors(thumbColor = CyberCyan, activeTrackColor = CyberCyan)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Assistência de Mira", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Switch(
-                        checked = autoAim,
-                        onCheckedChange = { autoAim = it },
-                        colors = SwitchDefaults.colors(checkedTrackColor = AmberGold)
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = { onSaveSettings(graphics, volume, sens, autoAim) },
-                    colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = ObsidianDeep),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("save_settings_button")
-                ) {
-                    Text("SALVAR CONFIGURAÇÕES", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ModeSelectPanel(
-    selected: GameModeOption,
-    onSelect: (GameModeOption) -> Unit,
-    onClose: () -> Unit
-) {
-    RightSideDrawerFrame("MODOS DE JOGO", "Online real ou treino 3D solo", onClose, 370, bgResId = R.drawable.img_map_solaris) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(GameModeOption.entries, key = { it.id }) { m ->
-                val active = m == selected
-                val borderCol = when {
-                    active && m.trainingOnly -> CyberCyan
-                    active -> AmberGold
-                    else -> BorderSubtle
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (active) SlateElevated else CarbonBase,
-                    border = BorderStroke(1.5.dp, borderCol),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(m) }
-                        .testTag("mode_option_${m.id.lowercase()}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (m.trainingOnly) Icons.Filled.Radar else Icons.Filled.Public,
-                            contentDescription = null,
-                            tint = if (m.trainingOnly) CyberCyan else AmberGold,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(m.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text(m.shortDesc, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = if (m.trainingOnly) CyberCyan.copy(alpha = 0.2f) else PurpleEpic.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                text = if (m.trainingOnly) "SOLO" else "MAX ${m.maxPlayers}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (m.trainingOnly) CyberCyan else AmberGold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

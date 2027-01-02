@@ -3,7 +3,19 @@ import { GLTFLoader } from "./three/GLTFLoader.js";
 
 const weaponGltfLoader = new GLTFLoader();
 const weaponGlbCache = new Map();
+// Keep live Three.js Material/Geometry refs outside userData so Object3D.clone(true)
+// never JSON-serializes them into plain POJOs (which breaks weapon rendering!).
+const origWeaponMatMap = new WeakMap();
+const origWeaponGeoMap = new WeakMap();
 let weaponSoftwareGl = false;
+
+function isLiveMaterialOrArray(mat) {
+  if (!mat) return false;
+  if (Array.isArray(mat)) {
+    return mat.length > 0 && mat.every((m) => !!(m && m.isMaterial));
+  }
+  return !!mat.isMaterial;
+}
 
 export function setWeaponSoftwareGl(flag) {
   weaponSoftwareGl = !!flag;
@@ -64,50 +76,171 @@ function clampWeaponTexture(tex, maxDim, seenImages) {
   } catch (_) {}
 }
 
-// Real 3D weapon models synced from GitHub (high-clarity mobile WebView PBR)
+// Verified high-quality 3D weapon models synced from GitHub (high-clarity mobile WebView PBR)
 const WEAPON_GLB_DEFS = {
   ar_valkyrie: { url: "./models/gun_m4a1.glb", targetLen: 1.04, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
-  smg_pulse: { url: "./models/mp5_gun.glb", targetLen: 0.72, zOffset: 0.14, yOffset: 0.04, rotY: 0 },
+  ar_ak47: { url: "./models/ak47_classica.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.04, rotY: -Math.PI / 2 },
+  ar_scar: { url: "./models/scar_17.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.04, rotY: -Math.PI / 2 },
   dmr_solaris: { url: "./models/ots-14_groza.glb", targetLen: 0.90, zOffset: 0.18, yOffset: 0.04, rotY: Math.PI / 2 },
-  sniper_apex: { url: "./models/flame_awm_bgmi_pubg_mobile.glb", targetLen: 1.38, zOffset: 0.34, yOffset: 0.05, rotY: -Math.PI / 2 },
-  sg_titan: { url: "./models/shotgun_m10__m1014.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.05, rotY: -Math.PI / 2 },
-  dmr_woodpecker: { url: "./models/free_fire_gun_woodpecker.glb", targetLen: 1.06, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
-  sg_m1887: { url: "./models/free_fire_m1887.glb", targetLen: 0.96, zOffset: 0.20, yOffset: 0.04, rotY: Math.PI / 2 },
-  lmg_stoner: { url: "./models/stoner_machine_gun_green.glb", targetLen: 1.18, zOffset: 0.28, yOffset: 0.05, rotY: Math.PI / 2 },
+  ar_xm8: { url: "./models/xm8_classica.glb", targetLen: 1.04, zOffset: 0.22, yOffset: 0.04, rotY: -Math.PI / 2 },
   ar_scifi: { url: "./models/sci_fi_gun.glb", targetLen: 1.02, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  ar_qbz95: { url: "./models/low-poly_qbz-95.glb", targetLen: 0.98, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  ar_as3: { url: "./models/low-poly_as-3.glb", targetLen: 1.02, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  ar_ef88: { url: "./models/low-poly_ef88_austeyr.glb", targetLen: 0.98, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  ar_fn_arka: { url: "./models/low-poly_fn_arka.glb", targetLen: 1.04, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
-  smg_msmc: { url: "./models/low-poly_msmc.glb", targetLen: 0.72, zOffset: 0.14, yOffset: 0.04, rotY: Math.PI / 2 },
-  ar_sak21: { url: "./models/low-poly_sak-21.glb", targetLen: 1.00, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  dmr_sks_sage: { url: "./models/low-poly_sks_sage.glb", targetLen: 1.18, zOffset: 0.26, yOffset: 0.045, rotY: Math.PI / 2 },
+  smg_pulse: { url: "./models/mp5_gun.glb", targetLen: 0.78, zOffset: 0.16, yOffset: 0.04, rotY: 0 },
+  smg_p90: { url: "./models/p90_classica.glb", targetLen: 0.76, zOffset: 0.16, yOffset: 0.04, rotY: -Math.PI / 2 },
+  smg_mac10_cat: { url: "./models/mac-10__cat_attacc.glb", targetLen: 0.70, zOffset: 0.13, yOffset: 0.04, rotX: Math.PI / 2, rotY: 0 },
+  dmr_woodpecker: { url: "./models/free_fire_gun_woodpecker.glb", targetLen: 1.06, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
+  sniper_apex: { url: "./models/flame_awm_bgmi_pubg_mobile.glb", targetLen: 1.38, zOffset: 0.34, yOffset: 0.05, rotY: -Math.PI / 2 },
   sniper_kar98k: { url: "./models/pubg_mobile_kar_98_new_skin.glb", targetLen: 1.32, zOffset: 0.30, yOffset: 0.05, rotY: Math.PI / 2 },
-  sniper_awm_cube: { url: "./models/awm_cube.glb", targetLen: 1.34, zOffset: 0.32, yOffset: 0.05, rotX: Math.PI / 2, rotY: 0 },
-  smg_p90_cat: { url: "./models/p90__cat_attacc.glb", targetLen: 0.78, zOffset: 0.16, yOffset: 0.04, rotX: Math.PI / 2, rotY: 0 },
-  smg_mac10_cat: { url: "./models/mac-10__cat_attacc.glb", targetLen: 0.64, zOffset: 0.12, yOffset: 0.04, rotX: Math.PI / 2, rotY: 0 },
-  ar_tactical: { url: "./models/tactical_rifle.glb", targetLen: 1.04, zOffset: 0.22, yOffset: 0.04, rotY: 0 },
-  ar_custom_mk: { url: "./models/gun.glb", targetLen: 1.02, zOffset: 0.22, yOffset: 0.04, rotX: Math.PI / 2, rotY: 0 },
-  ar_m16a4: { url: "./models/low-poly_m16a4.glb", targetLen: 1.06, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI / 2 },
-  smg_apc308: { url: "./models/low-poly_bt_apc-308.glb", targetLen: 0.84, zOffset: 0.18, yOffset: 0.04, rotY: Math.PI / 2 },
-  sniper_l118a1: { url: "./models/low-poly_l118a1.glb", targetLen: 1.36, zOffset: 0.32, yOffset: 0.05, rotY: Math.PI / 2 },
-  ar_vhsd: { url: "./models/low-poly_vhs-d.glb", targetLen: 0.98, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  ar_stg940: { url: "./models/low-poly_stg-940.glb", targetLen: 1.02, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
-  dmr_sks_bullpup: { url: "./models/low-poly_sks_bullpup.glb", targetLen: 1.06, zOffset: 0.24, yOffset: 0.045, rotY: Math.PI / 2 },
-  ar_qbz192: { url: "./models/low-poly_qbz-192.glb", targetLen: 0.96, zOffset: 0.20, yOffset: 0.04, rotY: Math.PI / 2 },
-  sniper_lee_metford: { url: "./models/low-poly_lee_metford.glb", targetLen: 1.30, zOffset: 0.30, yOffset: 0.05, rotY: Math.PI / 2 },
-  sniper_barrett_mrad: { url: "./models/low-poly_barrett_mradelr.glb", targetLen: 1.44, zOffset: 0.35, yOffset: 0.05, rotY: Math.PI / 2 },
-  sniper_hera_h6: { url: "./models/low-poly_hera_h6.glb", targetLen: 1.28, zOffset: 0.29, yOffset: 0.05, rotY: Math.PI / 2 },
-  sniper_sommer_gr: { url: "./models/low-poly_sommer__ockenfuss_griffrepetierer.glb", targetLen: 1.32, zOffset: 0.30, yOffset: 0.05, rotY: Math.PI / 2 },
-  smg_ruger_lc: { url: "./models/low-poly_ruger_lc_carbine.glb", targetLen: 0.86, zOffset: 0.18, yOffset: 0.04, rotY: Math.PI / 2 },
+  sg_titan: { url: "./models/shotgun_m10__m1014.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.05, rotY: -Math.PI / 2 },
+  sg_m1887: { url: "./models/free_fire_m1887.glb", targetLen: 1.04, zOffset: 0.22, yOffset: 0.04, rotY: Math.PI / 2 },
+  lmg_stoner: { url: "./models/stoner_machine_gun_green.glb", targetLen: 1.18, zOffset: 0.28, yOffset: 0.05, rotY: Math.PI / 2 },
   melee_katana_cobra: { url: "./models/katana_cobra.glb", targetLen: 1.02, zOffset: 0.40, yOffset: 0.02, rotX: Math.PI / 2, rotY: 0 },
   melee_fists: { url: "./models/katana.glb", targetLen: 0.96, zOffset: 0.38, yOffset: 0.02, rotY: 0, rotX: 0.08 },
 };
 
-function loadWeaponGlbTemplate(weaponId) {
-  const def = WEAPON_GLB_DEFS[weaponId];
+const DEDICATED_WEAPON_SKIN_DEFS = {
+  ar_ak47: {
+    skin_ak47_psx: { url: "./models/ak47_psx.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.04, rotY: Math.PI },
+    skin_ak47_dragao_dourado: { url: "./models/ak47_dragao_dourado.glb", targetLen: 1.12, zOffset: 0.25, yOffset: 0.04, rotY: 0 },
+    skin_ak47_neon_revolution: { url: "./models/ak47_neon_revolution.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.04, rotY: 0 },
+    skin_ak47_spider: { url: "./models/ak47_spider.glb", targetLen: 1.08, zOffset: 0.24, yOffset: 0.04, rotY: -Math.PI / 2 },
+    skin_ak47_pubg_mobile: { url: "./models/ak47_pubg_mobile.glb", targetLen: 1.10, zOffset: 0.24, yOffset: 0.04, rotY: 0 },
+  },
+  ar_xm8: {
+    skin_xm8_jackpot: { url: "./models/xm8_jackpot.glb", targetLen: 1.06, zOffset: 0.22, yOffset: 0.04, rotY: 0 },
+  },
+  smg_p90: {
+    skin_p90_cat_attacc: { url: "./models/p90_cat_attacc_v2.glb", targetLen: 0.80, zOffset: 0.16, yOffset: 0.04, rotY: 0 },
+  },
+  ar_scar: {
+    skin_scar_drop_the_bass: { url: "./models/scar_drop_the_bass.glb", targetLen: 1.10, zOffset: 0.24, yOffset: 0.04, rotY: -Math.PI / 2 },
+  },
+};
+
+export function hasDedicatedWeaponSkinModel(weaponId, skinId) {
+  const byWeapon = DEDICATED_WEAPON_SKIN_DEFS[weaponId];
+  return !!(byWeapon && byWeapon[skinId]);
+}
+
+function freezeSkinnedMeshes(root) {
+  // Bake every SkinnedMesh into static rest/bound geometry using skeleton bone matrices
+  // so Sketchfab Armature-scaled/rotated GLBs (AK-47, XM8, P90) display accurately.
+  root.updateMatrixWorld(true);
+  const skinned = [];
+  root.traverse((o) => {
+    if (o.isLight || o.isCamera) {
+      o.visible = false;
+      if (o.isLight) o.intensity = 0;
+      return;
+    }
+    if (o.isSkinnedMesh) skinned.push(o);
+  });
+  const tmpV = new THREE.Vector3();
+  const tmpN = new THREE.Vector3();
+  const normM = new THREE.Matrix3();
+  const boneM = new THREE.Matrix4();
+  const skinM = new THREE.Matrix4();
+  const sIdx = new THREE.Vector4();
+  const sWgt = new THREE.Vector4();
+
+  skinned.forEach((sm) => {
+    if (!sm.parent || !sm.geometry || !sm.geometry.attributes.position) return;
+    const geo = sm.geometry.clone();
+    const pos = geo.attributes.position;
+    const nrm = geo.attributes.normal;
+    const skinIdxAttr = geo.attributes.skinIndex;
+    const skinWgtAttr = geo.attributes.skinWeight;
+
+    if (sm.skeleton && skinIdxAttr && skinWgtAttr && sm.skeleton.bones && sm.skeleton.bones.length > 0) {
+      try {
+        sm.skeleton.update();
+        const bones = sm.skeleton.bones;
+        const inverses = sm.skeleton.boneInverses;
+        const bindM = sm.bindMatrix;
+        const bindInv = sm.bindMatrixInverse;
+        const hasApply = typeof sm.applyBoneTransform === "function";
+        const newPos = new Float32Array(pos.count * 3);
+        const newNrm = nrm ? new Float32Array(nrm.count * 3) : null;
+
+        for (let i = 0; i < pos.count; i++) {
+          tmpV.fromBufferAttribute(pos, i);
+          if (hasApply && !newNrm) {
+            sm.applyBoneTransform(i, tmpV);
+            newPos[i * 3] = tmpV.x;
+            newPos[i * 3 + 1] = tmpV.y;
+            newPos[i * 3 + 2] = tmpV.z;
+          } else {
+            sIdx.fromBufferAttribute(skinIdxAttr, i);
+            sWgt.fromBufferAttribute(skinWgtAttr, i);
+            const wSum = sWgt.x + sWgt.y + sWgt.z + sWgt.w;
+            if (wSum > 1e-6) {
+              const e = skinM.elements;
+              e[0]=0;e[1]=0;e[2]=0;e[3]=0;e[4]=0;e[5]=0;e[6]=0;e[7]=0;
+              e[8]=0;e[9]=0;e[10]=0;e[11]=0;e[12]=0;e[13]=0;e[14]=0;e[15]=0;
+              const ws = [sWgt.x / wSum, sWgt.y / wSum, sWgt.z / wSum, sWgt.w / wSum];
+              const is = [sIdx.x | 0, sIdx.y | 0, sIdx.z | 0, sIdx.w | 0];
+              for (let k = 0; k < 4; k++) {
+                const w = ws[k];
+                if (w <= 0) continue;
+                const bi = is[k];
+                if (!bones[bi] || !inverses[bi]) continue;
+                boneM.multiplyMatrices(bones[bi].matrixWorld, inverses[bi]);
+                const be = boneM.elements;
+                for (let j = 0; j < 16; j++) e[j] += be[j] * w;
+              }
+              skinM.premultiply(bindInv).multiply(bindM);
+              tmpV.applyMatrix4(skinM);
+              if (newNrm) {
+                tmpN.fromBufferAttribute(nrm, i);
+                normM.getNormalMatrix(skinM);
+                tmpN.applyMatrix3(normM);
+                if (tmpN.lengthSq() > 1e-8) tmpN.normalize();
+                newNrm[i * 3] = tmpN.x;
+                newNrm[i * 3 + 1] = tmpN.y;
+                newNrm[i * 3 + 2] = tmpN.z;
+              }
+            } else if (newNrm) {
+              tmpN.fromBufferAttribute(nrm, i);
+              newNrm[i * 3] = tmpN.x;
+              newNrm[i * 3 + 1] = tmpN.y;
+              newNrm[i * 3 + 2] = tmpN.z;
+            }
+            newPos[i * 3] = Number.isFinite(tmpV.x) ? tmpV.x : pos.getX(i);
+            newPos[i * 3 + 1] = Number.isFinite(tmpV.y) ? tmpV.y : pos.getY(i);
+            newPos[i * 3 + 2] = Number.isFinite(tmpV.z) ? tmpV.z : pos.getZ(i);
+          }
+        }
+        geo.setAttribute("position", new THREE.BufferAttribute(newPos, 3));
+        if (newNrm) {
+          geo.setAttribute("normal", new THREE.BufferAttribute(newNrm, 3));
+        }
+      } catch (err) {
+        console.warn("Weapon skin bake fallback:", sm.name, err);
+      }
+    }
+
+    geo.deleteAttribute("skinIndex");
+    geo.deleteAttribute("skinWeight");
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+
+    const mesh = new THREE.Mesh(geo, sm.material);
+    mesh.name = sm.name || "";
+    mesh.position.copy(sm.position);
+    mesh.quaternion.copy(sm.quaternion);
+    mesh.scale.copy(sm.scale);
+    mesh.visible = sm.visible;
+    while (sm.children.length) mesh.add(sm.children[0]);
+    sm.parent.add(mesh);
+    sm.parent.remove(sm);
+  });
+}
+
+function loadWeaponGlbTemplate(weaponId, skinId = "skin_default") {
+  const isNativeSkinModel = hasDedicatedWeaponSkinModel(weaponId, skinId);
+  const def = isNativeSkinModel ? DEDICATED_WEAPON_SKIN_DEFS[weaponId][skinId] : WEAPON_GLB_DEFS[weaponId];
   if (!def) return null;
-  if (weaponGlbCache.has(weaponId)) return weaponGlbCache.get(weaponId);
+  const cacheKey = isNativeSkinModel ? `${weaponId}__${skinId}` : weaponId;
+  if (weaponGlbCache.has(cacheKey)) return weaponGlbCache.get(cacheKey);
 
   const p = new Promise((resolve) => {
     weaponGltfLoader.load(
@@ -116,6 +249,7 @@ function loadWeaponGlbTemplate(weaponId) {
         try {
           const wrap = new THREE.Group();
           const inner = gltf.scene;
+          freezeSkinnedMeshes(inner);
           inner.updateMatrixWorld(true);
           const rawBox = new THREE.Box3().setFromObject(inner);
           const rawSize = new THREE.Vector3();
@@ -155,13 +289,18 @@ function loadWeaponGlbTemplate(weaponId) {
 
           wrap.add(orient);
           wrap.userData.isRealWeaponGlb = true;
+          wrap.userData.isNativeSkinGlb = isNativeSkinModel;
           const seenImages = new Map();
+          // Count meshes so high-primitive GLBs (like scar_17 with 385 parts) stay smooth on mobile
+          let totalMeshes = 0;
+          wrap.traverse((c) => { if (c.isMesh) totalMeshes++; });
+          const allowCastShadow = !weaponSoftwareGl && totalMeshes <= 40;
           // Balanced crisp texture budget to reduce GPU memory & frame drops on mobile
           const maxTexDim = weaponSoftwareGl ? 256 : 512;
           const hslTmp = { h: 0, s: 0, l: 0 };
           wrap.traverse((c) => {
             if (!c.isMesh) return;
-            c.castShadow = !weaponSoftwareGl;
+            c.castShadow = allowCastShadow;
             c.receiveShadow = false;
             c.frustumCulled = false;
             c.userData.isSharedGlb = true;
@@ -179,43 +318,63 @@ function loadWeaponGlbTemplate(weaponId) {
                   m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
                 }
                 if ("envMapIntensity" in m) {
-                  m.envMapIntensity = m.map ? 1.48 : 1.55;
+                  m.envMapIntensity = m.map ? 1.42 : 1.65;
                 }
-                // Upgrade flat chalky low-poly weapon PBR (metallic=0, roughness=1) into crisp gunmetal / glossy tactical polymer
-                if (!m.map && typeof m.metalness === "number" && typeof m.roughness === "number") {
-                  if (m.metalness < 0.14 && m.roughness > 0.78) {
-                    const isColored = m.color && (m.color.getHSL(hslTmp), hslTmp.s > 0.16);
-                    m.metalness = isColored ? 0.30 : 0.56;
-                    m.roughness = isColored ? 0.36 : 0.28;
-                  } else if (m.metalness >= 0.4) {
-                    m.roughness = Math.min(m.roughness, 0.34);
+                if ("side" in m) {
+                  m.side = THREE.DoubleSide;
+                }
+                // Upgrade flat/dark untextured weapon PBR (e.g., XM8, P90, MP5 details) so silhouettes pop cleanly in the Armory
+                if (!m.map) {
+                  if (m.color) {
+                    const lum = m.color.r * 0.2126 + m.color.g * 0.7152 + m.color.b * 0.0722;
+                    if (lum < 0.14) {
+                      m.color.lerp(new THREE.Color(0x526277), 0.58);
+                      if ("envMapIntensity" in m) m.envMapIntensity = 1.72;
+                    }
                   }
-                } else if (m.map && typeof m.roughness === "number") {
-                  m.roughness = Math.min(m.roughness, 0.60);
-                  if (typeof m.metalness === "number") {
-                    m.metalness = Math.max(m.metalness, 0.18);
+                  if (typeof m.metalness === "number" && typeof m.roughness === "number") {
+                    if (m.metalness < 0.14 && m.roughness > 0.78) {
+                      const isColored = m.color && (m.color.getHSL(hslTmp), hslTmp.s > 0.16);
+                      m.metalness = isColored ? 0.30 : 0.56;
+                      m.roughness = isColored ? 0.36 : 0.32;
+                    } else if (m.metalness >= 0.4) {
+                      m.roughness = Math.min(m.roughness, 0.34);
+                    }
+                  }
+                } else {
+                  // Fix GLBs exported with metallicFactor=1.0 & no metalnessMap (AWM, XM8 Jackpot, AK-47 Dragao) that render black
+                  if (typeof m.metalness === "number" && !m.metalnessMap && m.metalness >= 0.65) {
+                    m.metalness = 0.28;
+                    if (typeof m.roughness === "number") {
+                      m.roughness = Math.min(Math.max(m.roughness, 0.28), 0.56);
+                    }
+                  } else if (typeof m.roughness === "number") {
+                    m.roughness = Math.min(m.roughness, 0.60);
+                    if (typeof m.metalness === "number") {
+                      m.metalness = Math.max(m.metalness, 0.16);
+                    }
                   }
                 }
                 m.needsUpdate = true;
               });
-              c.userData.origWeaponMat = Array.isArray(c.material) ? c.material.slice() : c.material;
             }
           });
           resolve(wrap);
         } catch (err) {
-          weaponGlbCache.delete(weaponId);
-          console.warn("Weapon GLB normalize failed:", weaponId, err);
+          weaponGlbCache.delete(cacheKey);
+          console.warn("Weapon GLB normalize failed:", cacheKey, err);
           resolve(null);
         }
       },
       undefined,
-      () => {
-        weaponGlbCache.delete(weaponId);
+      (err) => {
+        weaponGlbCache.delete(cacheKey);
+        console.warn("Weapon GLB load failed:", cacheKey, def.url, err);
         resolve(null);
       }
     );
   });
-  weaponGlbCache.set(weaponId, p);
+  weaponGlbCache.set(cacheKey, p);
   return p;
 }
 
@@ -232,6 +391,14 @@ export const WEAPON_SKIN_COLORS = {
   skin_toxic_venom: 0x84cc16,
   skin_obsidian_gold: 0xfbbf24,
   skin_frost_diamond: 0x67e8f9,
+  skin_ak47_psx: 0x94a3b8,
+  skin_ak47_dragao_dourado: 0xfacc15,
+  skin_ak47_neon_revolution: 0xec4899,
+  skin_ak47_spider: 0xef4444,
+  skin_ak47_pubg_mobile: 0x38bdf8,
+  skin_xm8_jackpot: 0xfacc15,
+  skin_p90_cat_attacc: 0xf472b6,
+  skin_scar_drop_the_bass: 0x22d3ee,
 };
 
 /**
@@ -395,125 +562,6 @@ export const WEAPON_ATTACHMENTS = {
     sprintCantY: 0.46,
     sprintCantX: 0.22,
   },
-  ar_qbz95: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.10],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.38],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.075,
-    recoilRise: 0.125,
-    reloadTilt: 0.42,
-    reloadRoll: 0.34,
-    sprintCantY: 0.46,
-    sprintCantX: 0.22,
-  },
-  ar_as3: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.09],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.37],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.072,
-    recoilRise: 0.118,
-    reloadTilt: 0.42,
-    reloadRoll: 0.34,
-    sprintCantY: 0.46,
-    sprintCantX: 0.22,
-  },
-  ar_ef88: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.09],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.36],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.074,
-    recoilRise: 0.12,
-    reloadTilt: 0.42,
-    reloadRoll: 0.34,
-    sprintCantY: 0.46,
-    sprintCantX: 0.22,
-  },
-  ar_fn_arka: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.10],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.39],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.082,
-    recoilRise: 0.135,
-    reloadTilt: 0.44,
-    reloadRoll: 0.36,
-    sprintCantY: 0.45,
-    sprintCantX: 0.22,
-  },
-  smg_msmc: {
-    profile: "smg",
-    scale: 0.84,
-    gripPos: [0, 0.055, 0.06],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.03, 0.22],
-    rightArmIdle: [-1.22, -0.16, -0.05],
-    rightElbowIdle: [-0.48, 0.08, 0],
-    leftArmOffset: [0.14, 0.42, 0.06],
-    leftElbowIdle: [-0.60, 0.26, 0],
-    recoilKick: 0.054,
-    recoilRise: 0.088,
-    reloadTilt: 0.38,
-    reloadRoll: 0.32,
-    sprintCantY: 0.50,
-    sprintCantX: 0.20,
-  },
-  ar_sak21: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.09],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.38],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.078,
-    recoilRise: 0.13,
-    reloadTilt: 0.42,
-    reloadRoll: 0.34,
-    sprintCantY: 0.46,
-    sprintCantX: 0.22,
-  },
-  dmr_sks_sage: {
-    profile: "sniper",
-    scale: 0.92,
-    gripPos: [0, 0.055, 0.10],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.015, 0.44],
-    rightArmIdle: [-1.15, -0.12, -0.04],
-    rightElbowIdle: [-0.38, 0.05, 0],
-    leftArmOffset: [0.18, 0.34, 0.06],
-    leftElbowIdle: [-0.46, 0.22, 0],
-    recoilKick: 0.105,
-    recoilRise: 0.175,
-    reloadTilt: 0.46,
-    reloadRoll: 0.38,
-    sprintCantY: 0.42,
-    sprintCantX: 0.24,
-  },
   sniper_kar98k: {
     profile: "sniper",
     scale: 0.92,
@@ -530,40 +578,6 @@ export const WEAPON_ATTACHMENTS = {
     reloadRoll: 0.36,
     sprintCantY: 0.42,
     sprintCantX: 0.24,
-  },
-  sniper_awm_cube: {
-    profile: "sniper",
-    scale: 0.92,
-    gripPos: [0, 0.055, 0.07],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.02, 0.46],
-    rightArmIdle: [-1.14, -0.14, -0.05],
-    rightElbowIdle: [-0.38, 0.06, 0],
-    leftArmOffset: [0.18, 0.34, 0.10],
-    leftElbowIdle: [-0.46, 0.22, 0],
-    recoilKick: 0.125,
-    recoilRise: 0.23,
-    reloadTilt: 0.48,
-    reloadRoll: 0.36,
-    sprintCantY: 0.42,
-    sprintCantX: 0.24,
-  },
-  smg_p90_cat: {
-    profile: "smg",
-    scale: 0.84,
-    gripPos: [0, 0.055, 0.06],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.02, 0.26],
-    rightArmIdle: [-1.22, -0.14, -0.06],
-    rightElbowIdle: [-0.44, 0.06, 0],
-    leftArmOffset: [0.15, 0.38, 0.08],
-    leftElbowIdle: [-0.54, 0.26, 0],
-    recoilKick: 0.052,
-    recoilRise: 0.085,
-    reloadTilt: 0.36,
-    reloadRoll: 0.30,
-    sprintCantY: 0.44,
-    sprintCantX: 0.20,
   },
   smg_mac10_cat: {
     profile: "smg",
@@ -582,117 +596,6 @@ export const WEAPON_ATTACHMENTS = {
     sprintCantY: 0.38,
     sprintCantX: 0.18,
   },
-  ar_tactical: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.10],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.38],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.072,
-    recoilRise: 0.12,
-    reloadTilt: 0.40,
-    reloadRoll: 0.34,
-    sprintCantY: 0.46,
-    sprintCantX: 0.22,
-  },
-  pistol_viper: {
-    profile: "pistol",
-    scale: 0.78,
-    gripPos: [0, 0.05, 0.04],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.06, -0.02],
-    rightArmIdle: [-1.34, -0.10, -0.04],
-    rightElbowIdle: [-0.24, 0.04, 0],
-    leftArmOffset: [0.06, 0.48, 0.04],
-    leftElbowIdle: [-0.34, 0.28, 0],
-    recoilKick: 0.05,
-    recoilRise: 0.12,
-    reloadTilt: 0.34,
-    reloadRoll: 0.28,
-    sprintCantY: 0.30,
-    sprintCantX: 0.16,
-  },
-  ar_custom_mk: {
-    profile: "rifle",
-    scale: 0.90,
-    gripPos: [0, 0.06, 0.10],
-    gripRot: [0, 0, 0],
-    leftHandOffset: [0, -0.025, 0.38],
-    rightArmIdle: [-1.18, -0.14, -0.06],
-    rightElbowIdle: [-0.42, 0.06, 0],
-    leftArmOffset: [0.16, 0.36, 0.08],
-    leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.078,
-    recoilRise: 0.13,
-    reloadTilt: 0.42,
-    reloadRoll: 0.34,
-    sprintCantY: 0.46,
-    sprintCantX: 0.22,
-  },
-  ar_m16a4: {
-    profile: "rifle", scale: 0.92, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.40],
-    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.075, recoilRise: 0.12, reloadTilt: 0.40, reloadRoll: 0.32, sprintCantY: 0.46, sprintCantX: 0.22,
-  },
-  smg_apc308: {
-    profile: "smg", scale: 0.86, gripPos: [0, 0.055, 0.08], gripRot: [0, 0, 0], leftHandOffset: [0, -0.02, 0.28],
-    rightArmIdle: [-1.20, -0.14, -0.06], rightElbowIdle: [-0.40, 0.06, 0], leftArmOffset: [0.14, 0.38, 0.08], leftElbowIdle: [-0.50, 0.24, 0],
-    recoilKick: 0.06, recoilRise: 0.10, reloadTilt: 0.38, reloadRoll: 0.30, sprintCantY: 0.44, sprintCantX: 0.20,
-  },
-  sniper_l118a1: {
-    profile: "sniper", scale: 0.94, gripPos: [0, 0.06, 0.12], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.46],
-    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
-    recoilKick: 0.11, recoilRise: 0.20, reloadTilt: 0.46, reloadRoll: 0.36, sprintCantY: 0.48, sprintCantX: 0.24,
-  },
-  ar_vhsd: {
-    profile: "rifle", scale: 0.90, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.36],
-    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.072, recoilRise: 0.12, reloadTilt: 0.40, reloadRoll: 0.32, sprintCantY: 0.46, sprintCantX: 0.22,
-  },
-  ar_stg940: {
-    profile: "rifle", scale: 0.91, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.38],
-    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.076, recoilRise: 0.13, reloadTilt: 0.42, reloadRoll: 0.34, sprintCantY: 0.46, sprintCantX: 0.22,
-  },
-  dmr_sks_bullpup: {
-    profile: "rifle", scale: 0.92, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.40],
-    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.088, recoilRise: 0.15, reloadTilt: 0.42, reloadRoll: 0.34, sprintCantY: 0.46, sprintCantX: 0.22,
-  },
-  ar_qbz192: {
-    profile: "rifle", scale: 0.90, gripPos: [0, 0.06, 0.10], gripRot: [0, 0, 0], leftHandOffset: [0, -0.025, 0.36],
-    rightArmIdle: [-1.18, -0.14, -0.06], rightElbowIdle: [-0.42, 0.06, 0], leftArmOffset: [0.16, 0.36, 0.08], leftElbowIdle: [-0.52, 0.24, 0],
-    recoilKick: 0.07, recoilRise: 0.11, reloadTilt: 0.40, reloadRoll: 0.32, sprintCantY: 0.46, sprintCantX: 0.22,
-  },
-  sniper_lee_metford: {
-    profile: "sniper", scale: 0.93, gripPos: [0, 0.06, 0.11], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.44],
-    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
-    recoilKick: 0.10, recoilRise: 0.18, reloadTilt: 0.45, reloadRoll: 0.35, sprintCantY: 0.48, sprintCantX: 0.24,
-  },
-  sniper_barrett_mrad: {
-    profile: "sniper", scale: 0.96, gripPos: [0, 0.065, 0.12], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.48],
-    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
-    recoilKick: 0.13, recoilRise: 0.22, reloadTilt: 0.48, reloadRoll: 0.36, sprintCantY: 0.50, sprintCantX: 0.25,
-  },
-  sniper_hera_h6: {
-    profile: "sniper", scale: 0.92, gripPos: [0, 0.06, 0.11], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.44],
-    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
-    recoilKick: 0.10, recoilRise: 0.17, reloadTilt: 0.44, reloadRoll: 0.34, sprintCantY: 0.48, sprintCantX: 0.24,
-  },
-  sniper_sommer_gr: {
-    profile: "sniper", scale: 0.94, gripPos: [0, 0.06, 0.11], gripRot: [0, 0, 0], leftHandOffset: [0, -0.03, 0.44],
-    rightArmIdle: [-1.16, -0.14, -0.06], rightElbowIdle: [-0.44, 0.06, 0], leftArmOffset: [0.18, 0.34, 0.10], leftElbowIdle: [-0.54, 0.22, 0],
-    recoilKick: 0.105, recoilRise: 0.19, reloadTilt: 0.45, reloadRoll: 0.35, sprintCantY: 0.48, sprintCantX: 0.24,
-  },
-  smg_ruger_lc: {
-    profile: "smg", scale: 0.87, gripPos: [0, 0.055, 0.08], gripRot: [0, 0, 0], leftHandOffset: [0, -0.02, 0.29],
-    rightArmIdle: [-1.20, -0.14, -0.06], rightElbowIdle: [-0.40, 0.06, 0], leftArmOffset: [0.14, 0.38, 0.08], leftElbowIdle: [-0.50, 0.24, 0],
-    recoilKick: 0.058, recoilRise: 0.10, reloadTilt: 0.38, reloadRoll: 0.30, sprintCantY: 0.44, sprintCantX: 0.20,
-  },
   melee_katana_cobra: {
     profile: "melee",
     scale: 1.0,
@@ -709,6 +612,74 @@ export const WEAPON_ATTACHMENTS = {
     reloadRoll: 0,
     sprintCantY: 0,
     sprintCantX: 0,
+  },
+  ar_ak47: {
+    profile: "rifle",
+    scale: 0.89,
+    gripPos: [0, 0.06, 0.09],
+    gripRot: [0, 0, 0],
+    leftHandOffset: [0, -0.025, 0.40],
+    rightArmIdle: [-1.18, -0.14, -0.06],
+    rightElbowIdle: [-0.42, 0.06, 0],
+    leftArmOffset: [0.16, 0.36, 0.08],
+    leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.092,
+    recoilRise: 0.155,
+    reloadTilt: 0.44,
+    reloadRoll: 0.38,
+    sprintCantY: 0.46,
+    sprintCantX: 0.22,
+  },
+  ar_xm8: {
+    profile: "rifle",
+    scale: 0.89,
+    gripPos: [0, 0.06, 0.09],
+    gripRot: [0, 0, 0],
+    leftHandOffset: [0, -0.025, 0.38],
+    rightArmIdle: [-1.18, -0.14, -0.06],
+    rightElbowIdle: [-0.42, 0.06, 0],
+    leftArmOffset: [0.16, 0.36, 0.08],
+    leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.076,
+    recoilRise: 0.128,
+    reloadTilt: 0.42,
+    reloadRoll: 0.35,
+    sprintCantY: 0.46,
+    sprintCantX: 0.22,
+  },
+  smg_p90: {
+    profile: "smg",
+    scale: 0.84,
+    gripPos: [0, 0.055, 0.06],
+    gripRot: [0, 0, 0],
+    leftHandOffset: [0, -0.02, 0.26],
+    rightArmIdle: [-1.22, -0.14, -0.06],
+    rightElbowIdle: [-0.44, 0.06, 0],
+    leftArmOffset: [0.15, 0.38, 0.08],
+    leftElbowIdle: [-0.54, 0.26, 0],
+    recoilKick: 0.050,
+    recoilRise: 0.082,
+    reloadTilt: 0.36,
+    reloadRoll: 0.30,
+    sprintCantY: 0.44,
+    sprintCantX: 0.20,
+  },
+  ar_scar: {
+    profile: "rifle",
+    scale: 0.90,
+    gripPos: [0, 0.06, 0.10],
+    gripRot: [0, 0, 0],
+    leftHandOffset: [0, -0.025, 0.40],
+    rightArmIdle: [-1.18, -0.14, -0.06],
+    rightElbowIdle: [-0.42, 0.06, 0],
+    leftArmOffset: [0.16, 0.36, 0.08],
+    leftElbowIdle: [-0.52, 0.24, 0],
+    recoilKick: 0.084,
+    recoilRise: 0.138,
+    reloadTilt: 0.42,
+    reloadRoll: 0.36,
+    sprintCantY: 0.45,
+    sprintCantX: 0.22,
   },
   melee_fists: {
     profile: "melee",
@@ -1008,70 +979,93 @@ function getWeaponSkinMap(skinId) {
  * seamlessly from buttstock -> grip -> magazine -> receiver -> barrel -> muzzle!
  */
 function applyPlanarWeaponWrapUVs(group) {
+  const savedParent = group.parent;
+  const savedPos = group.position.clone();
+  const savedQuat = group.quaternion.clone();
+  const savedScale = group.scale.clone();
+  if (savedParent) savedParent.remove(group);
+  group.position.set(0, 0, 0);
+  group.quaternion.identity();
+  group.scale.set(1, 1, 1);
   group.updateMatrixWorld(true);
+
   const bbox = new THREE.Box3();
   const meshes = [];
   group.traverse((c) => {
     if (!c.isMesh || c.userData.isCrystalEdge) return;
     if (c.userData.skinRole === "lens") return;
-    c.geometry = c.geometry.clone();
-    c.updateMatrix();
+    if (!c.userData.planarUvCloned && c.geometry) {
+      if (!origWeaponGeoMap.has(c)) {
+        origWeaponGeoMap.set(c, c.geometry);
+      }
+      c.geometry = c.geometry.clone();
+      c.userData.planarUvCloned = true;
+      c.userData.isSharedGlb = false;
+    }
     bbox.expandByObject(c);
     meshes.push(c);
   });
 
-  if (meshes.length === 0 || bbox.isEmpty()) return;
+  if (meshes.length > 0 && !bbox.isEmpty()) {
+    const spanX = Math.max(0.05, bbox.max.x - bbox.min.x);
+    const spanY = Math.max(0.05, bbox.max.y - bbox.min.y);
+    const spanZ = Math.max(0.05, bbox.max.z - bbox.min.z);
 
-  const spanX = Math.max(0.05, bbox.max.x - bbox.min.x);
-  const spanY = Math.max(0.05, bbox.max.y - bbox.min.y);
-  const spanZ = Math.max(0.05, bbox.max.z - bbox.min.z);
+    const vPos = new THREE.Vector3();
+    const vNorm = new THREE.Vector3();
+    const normMat = new THREE.Matrix3();
+    const invGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    const meshToGroup = new THREE.Matrix4();
 
-  const vPos = new THREE.Vector3();
-  const vNorm = new THREE.Vector3();
-  const normMat = new THREE.Matrix3();
-
-  for (const mesh of meshes) {
-    const pos = mesh.geometry.attributes.position;
-    if (!pos) continue;
-    let norm = mesh.geometry.attributes.normal;
-    if (!norm) {
-      mesh.geometry.computeVertexNormals();
-      norm = mesh.geometry.attributes.normal;
-    }
-
-    const uvs = new Float32Array(pos.count * 2);
-    normMat.getNormalMatrix(mesh.matrix);
-
-    for (let i = 0; i < pos.count; i++) {
-      vPos.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrix);
-      vNorm.fromBufferAttribute(norm, i).applyMatrix3(normMat).normalize();
-
-      const ax = Math.abs(vNorm.x);
-      const ay = Math.abs(vNorm.y);
-      const az = Math.abs(vNorm.z);
-
-      let u, v;
-      if (ax >= ay && ax >= az) {
-        // Side faces (primary profile seen in showcase & combat)
-        u = (vPos.z - bbox.min.z) / spanZ;
-        v = (vPos.y - bbox.min.y) / spanY;
-      } else if (ay >= ax && ay >= az) {
-        // Top / bottom faces (rails, receivers, grips, undersides)
-        u = (vPos.z - bbox.min.z) / spanZ;
-        v = 0.25 + ((vPos.x - bbox.min.x) / spanX) * 0.50;
-      } else {
-        // Front / back faces (buttplate, muzzle face, magazine ends)
-        u = 0.22 + ((vPos.x - bbox.min.x) / spanX) * 0.56;
-        v = (vPos.y - bbox.min.y) / spanY;
+    for (const mesh of meshes) {
+      const pos = mesh.geometry && mesh.geometry.attributes ? mesh.geometry.attributes.position : null;
+      if (!pos) continue;
+      let norm = mesh.geometry.attributes.normal;
+      if (!norm) {
+        mesh.geometry.computeVertexNormals();
+        norm = mesh.geometry.attributes.normal;
       }
 
-      uvs[i * 2] = Math.max(0.01, Math.min(0.99, u));
-      uvs[i * 2 + 1] = Math.max(0.01, Math.min(0.99, v));
-    }
+      const uvs = new Float32Array(pos.count * 2);
+      meshToGroup.multiplyMatrices(invGroup, mesh.matrixWorld);
+      normMat.getNormalMatrix(meshToGroup);
 
-    mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-    mesh.geometry.attributes.uv.needsUpdate = true;
+      for (let i = 0; i < pos.count; i++) {
+        vPos.fromBufferAttribute(pos, i).applyMatrix4(meshToGroup);
+        vNorm.fromBufferAttribute(norm, i).applyMatrix3(normMat);
+        if (vNorm.lengthSq() > 1e-8) vNorm.normalize();
+
+        const ax = Math.abs(vNorm.x);
+        const ay = Math.abs(vNorm.y);
+        const az = Math.abs(vNorm.z);
+
+        let u, v;
+        if (ax >= ay && ax >= az) {
+          u = (vPos.z - bbox.min.z) / spanZ;
+          v = (vPos.y - bbox.min.y) / spanY;
+        } else if (ay >= ax && ay >= az) {
+          u = (vPos.z - bbox.min.z) / spanZ;
+          v = 0.22 + ((vPos.x - bbox.min.x) / spanX) * 0.56;
+        } else {
+          u = 0.22 + ((vPos.x - bbox.min.x) / spanX) * 0.56;
+          v = (vPos.y - bbox.min.y) / spanY;
+        }
+
+        uvs[i * 2] = Math.max(0.01, Math.min(0.99, Number.isFinite(u) ? u : 0.5));
+        uvs[i * 2 + 1] = Math.max(0.01, Math.min(0.99, Number.isFinite(v) ? v : 0.5));
+      }
+
+      mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+      mesh.geometry.attributes.uv.needsUpdate = true;
+    }
+    group.userData.planarUvApplied = true;
   }
+
+  group.position.copy(savedPos);
+  group.quaternion.copy(savedQuat);
+  group.scale.copy(savedScale);
+  if (savedParent) savedParent.add(group);
+  group.updateMatrixWorld(true);
 }
 
 function makeMat(color, rough = 0.38, metal = 0.65, emissive = 0x000000, emInt = 0) {
@@ -1091,7 +1085,7 @@ function addPart(group, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, role = "body"
   m.castShadow = false;
   m.receiveShadow = true;
   m.userData.skinRole = role;
-  m.userData.origWeaponMat = mat;
+  origWeaponMatMap.set(m, mat);
   group.add(m);
   return m;
 }
@@ -1125,7 +1119,8 @@ function getCachedSkinMaterials(skinId) {
         roughness: def.rough,
         transparent: def.crystal,
         opacity: def.opacity,
-        depthWrite: true,
+        depthWrite: !def.crystal || def.opacity >= 0.85,
+        side: THREE.DoubleSide,
       })
     : null;
   if (wrapMat) wrapMat.userData.shared = true;
@@ -1138,6 +1133,7 @@ function getCachedSkinMaterials(skinId) {
         emissiveIntensity: 1.35,
         metalness: 0.9,
         roughness: 0.08,
+        side: THREE.DoubleSide,
       });
   if (lensMat) lensMat.userData.shared = true;
 
@@ -1158,7 +1154,7 @@ export function disposeWeaponGroup(group) {
       try { c.geometry.dispose(); } catch (_) {}
     }
     const mats = Array.isArray(c.material) ? c.material : (c.material ? [c.material] : []);
-    const orig = c.userData ? c.userData.origWeaponMat : null;
+    const orig = origWeaponMatMap.get(c) || null;
     const isOrigMat = (m) => Array.isArray(orig) ? orig.includes(m) : m === orig;
     mats.forEach((m) => {
       if (!m || (m.userData && m.userData.shared) || disposedMats.has(m)) return;
@@ -1180,6 +1176,24 @@ export function disposeWeaponGroup(group) {
 export function applySkinToWeaponGroup(group, skinId = "skin_default") {
   if (!group) return;
   group.userData.currentSkinId = skinId;
+  // Preserve authentic Sketchfab GLB textures when a dedicated model-swap skin (e.g. AK-47 / XM8 / P90 / SCAR skins) is loaded
+  const isNativeSkinModel = !!group.userData.isNativeSkinGlb && hasDedicatedWeaponSkinModel(group.userData.weaponId, skinId);
+  if (isNativeSkinModel) {
+    group.traverse((c) => {
+      if (c.isMesh && !c.userData.isCrystalEdge) {
+        const origMat = origWeaponMatMap.get(c);
+        if (isLiveMaterialOrArray(origMat)) {
+          c.material = origMat;
+        }
+        const origGeo = origWeaponGeoMap.get(c);
+        if (origGeo) {
+          c.geometry = origGeo;
+          c.userData.planarUvApplied = false;
+        }
+      }
+    });
+    return;
+  }
   const { wrapMat, lensMat, crystalEdgeMat } = getCachedSkinMaterials(skinId);
 
   // Remove any previously added crystalline ice wireframe edges (dispose geometry only; material is shared!)
@@ -1194,39 +1208,51 @@ export function applySkinToWeaponGroup(group, skinId = "skin_default") {
     }
   });
 
+  // Compute smooth planar UVs once per instance when wrapping a real GLB weapon with a custom skin texture
+  if (wrapMat && !group.userData.planarUvApplied) {
+    applyPlanarWeaponWrapUVs(group);
+  }
+
   group.traverse((c) => {
     if (!c.isMesh || c.userData.isCrystalEdge) return;
+    const origMat = origWeaponMatMap.get(c);
 
     if (c.userData.skinRole === "lens") {
       if (lensMat) {
         c.material = lensMat;
-      } else if (c.userData.origWeaponMat) {
-        c.material = c.userData.origWeaponMat;
+      } else if (isLiveMaterialOrArray(origMat)) {
+        c.material = origMat;
       }
       return;
     }
 
     if (wrapMat) {
-      // Full-weapon wrap: stock, grip, mag, receiver, scope body, rail, handguard, barrel, muzzle!
+      // Full-weapon wrap using smooth continuous planar UVs
       c.material = wrapMat;
       const posAttr = c.geometry && c.geometry.attributes ? c.geometry.attributes.position : null;
-      const allowEdges = !c.userData.isSharedGlb || (posAttr && posAttr.count <= 3200);
+      const allowEdges = !!posAttr && posAttr.count <= 1400;
       if (crystalEdgeMat && c.geometry && allowEdges) {
-        const edgesGeo = new THREE.EdgesGeometry(c.geometry, 26);
+        const edgesGeo = new THREE.EdgesGeometry(c.geometry, 30);
         const edges = new THREE.LineSegments(edgesGeo, crystalEdgeMat);
         edges.userData.isCrystalEdge = true;
         c.add(edges);
       }
-    } else if (c.userData.origWeaponMat) {
-      c.material = c.userData.origWeaponMat;
+    } else if (isLiveMaterialOrArray(origMat)) {
+      // Restore authentic base GLB geometry UVs + materials cleanly
+      const origGeo = origWeaponGeoMap.get(c);
+      if (origGeo) {
+        c.geometry = origGeo;
+        c.userData.planarUvApplied = false;
+        c.userData.planarUvCloned = false;
+      }
+      c.material = origMat;
     }
   });
 }
 
 /**
- * Builds sculpted 3D Battle Royale weapons facing +Z with seamless planar full-wrap UVs.
- * Supports: ar_valkyrie, smg_pulse, dmr_solaris, sniper_apex, sg_titan, pistol_viper, melee_fists.
- * Returns { group, muzzleZ, muzzleY }
+ * Loads real 3D GitHub weapon GLB models facing +Z (no procedural box fallbacks).
+ * Returns { group, muzzleZ, muzzleY, attach, rightGripNode, leftGripNode, muzzleNode }
  */
 export function centerWeaponForGroundDisplay(weaponGroup, targetLen = 1.28) {
   if (!weaponGroup) return;
@@ -1283,135 +1309,20 @@ export function centerWeaponForGroundDisplay(weaponGroup, targetLen = 1.28) {
 }
 
 export function buildWeaponMesh(weaponId = "ar_valkyrie", skinId = "skin_default", onModelReady = null) {
+  const safeId = WEAPON_GLB_DEFS[weaponId] ? weaponId : "ar_valkyrie";
   const g = new THREE.Group();
-  g.name = "weapon_" + weaponId;
+  g.name = "weapon_" + safeId;
 
-  const darkMetal = makeMat(0x1e2430, 0.34, 0.82);
-  const paintMat = makeMat(0x475569, 0.4, 0.58);
-  const gripMat = makeMat(0x141820, 0.82, 0.14);
-  const accentMat = makeMat(0xf59e0b, 0.3, 0.55, 0xf59e0b, 0.22);
-  const lensMat = makeMat(0x38bdf8, 0.08, 0.9, 0x0ea5e9, 0.95);
-  const shellRed = makeMat(0xdc2626, 0.45, 0.2);
+  const def = WEAPON_GLB_DEFS[safeId];
+  const targetLen = (def && def.targetLen) || 1.02;
+  const zOffset = (def && def.zOffset) || 0.22;
+  const yOffset = (def && def.yOffset) || 0.04;
+  let muzzleZ = safeId === "melee_fists" || safeId === "melee_katana_cobra"
+    ? 0.42
+    : Math.max(0.45, zOffset + targetLen * 0.46);
+  let muzzleY = Math.max(0.03, yOffset + 0.015);
 
-  let muzzleZ = 0.85;
-  let muzzleY = 0.04;
-
-  if (weaponId === "melee_fists") {
-    return { group: g, muzzleZ: 0.42, muzzleY: 0.04 };
-  } else if (weaponId === "pistol_viper") {
-    addPart(g, new THREE.BoxGeometry(0.056, 0.072, 0.30), paintMat, 0, 0.06, 0.08);
-    addPart(g, new THREE.BoxGeometry(0.05, 0.046, 0.28), darkMetal, 0, 0.015, 0.07);
-    addPart(g, new THREE.BoxGeometry(0.062, 0.014, 0.22), accentMat, 0, 0.062, 0.09);
-    addPart(g, new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8), darkMetal, 0, 0.062, 0.26, Math.PI / 2);
-    addPart(g, new THREE.BoxGeometry(0.046, 0.15, 0.065), gripMat, 0, -0.065, -0.04, -0.26);
-    addPart(g, new THREE.BoxGeometry(0.04, 0.016, 0.07), accentMat, 0, -0.135, -0.055, -0.26);
-    addPart(g, new THREE.BoxGeometry(0.042, 0.03, 0.048), darkMetal, 0, 0.106, 0.01);
-    addPart(g, new THREE.BoxGeometry(0.03, 0.022, 0.01), lensMat, 0, 0.108, 0.034, 0, 0, 0, "lens");
-    muzzleZ = 0.34;
-    muzzleY = 0.062;
-  } else if (weaponId === "smg_pulse") {
-    addPart(g, new THREE.BoxGeometry(0.075, 0.125, 0.36), paintMat, 0, 0.04, 0.04);
-    addPart(g, new THREE.BoxGeometry(0.082, 0.018, 0.30), accentMat, 0, 0.048, 0.05);
-    addPart(g, new THREE.BoxGeometry(0.068, 0.032, 0.28), darkMetal, 0, 0.112, 0.06);
-    addPart(g, new THREE.CylinderGeometry(0.029, 0.029, 0.28, 10), darkMetal, 0, 0.055, 0.34, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.032, 0.032, 0.024, 10), accentMat, 0, 0.055, 0.44, Math.PI / 2);
-    addPart(g, new THREE.BoxGeometry(0.048, 0.14, 0.065), gripMat, 0, -0.07, -0.06, -0.22);
-    addPart(g, new THREE.BoxGeometry(0.04, 0.11, 0.044), gripMat, 0, -0.04, 0.18);
-    addPart(g, new THREE.BoxGeometry(0.042, 0.24, 0.058), darkMetal, 0, -0.1, 0.08, 0.14);
-    addPart(g, new THREE.BoxGeometry(0.048, 0.022, 0.24), darkMetal, 0, 0.055, -0.24);
-    addPart(g, new THREE.BoxGeometry(0.052, 0.12, 0.035), gripMat, 0, 0.02, -0.36);
-    addPart(g, new THREE.BoxGeometry(0.048, 0.048, 0.065), darkMetal, 0, 0.148, 0.02);
-    addPart(g, new THREE.BoxGeometry(0.034, 0.032, 0.01), lensMat, 0, 0.15, 0.052, 0, 0, 0, "lens");
-    muzzleZ = 0.50;
-    muzzleY = 0.055;
-  } else if (weaponId === "sniper_apex") {
-    addPart(g, new THREE.BoxGeometry(0.086, 0.135, 0.58), paintMat, 0, 0.04, 0.08);
-    addPart(g, new THREE.BoxGeometry(0.072, 0.095, 0.40), paintMat, 0, 0.05, 0.48);
-    addPart(g, new THREE.BoxGeometry(0.092, 0.016, 0.72), accentMat, 0, 0.045, 0.28);
-    addPart(g, new THREE.CylinderGeometry(0.02, 0.026, 0.80, 12), darkMetal, 0, 0.058, 0.86, Math.PI / 2);
-    addPart(g, new THREE.BoxGeometry(0.06, 0.06, 0.14), accentMat, 0, 0.058, 1.24);
-    addPart(g, new THREE.CylinderGeometry(0.014, 0.014, 0.09, 6), darkMetal, 0.06, 0.055, -0.02, 0, 0, Math.PI / 2);
-    addPart(g, new THREE.BoxGeometry(0.032, 0.06, 0.04), darkMetal, 0, 0.14, 0.02);
-    addPart(g, new THREE.BoxGeometry(0.032, 0.06, 0.04), darkMetal, 0, 0.14, 0.22);
-    addPart(g, new THREE.CylinderGeometry(0.038, 0.038, 0.34, 12), darkMetal, 0, 0.19, 0.12, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.041, 0.041, 0.04, 12), accentMat, 0, 0.19, 0.24, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.052, 0.04, 0.12, 12), darkMetal, 0, 0.19, 0.34, Math.PI / 2);
-    addPart(g, new THREE.CircleGeometry(0.046, 12), lensMat, 0, 0.19, 0.402, 0, 0, 0, "lens");
-    addPart(g, new THREE.BoxGeometry(0.074, 0.135, 0.38), paintMat, 0, 0.02, -0.38);
-    addPart(g, new THREE.BoxGeometry(0.062, 0.036, 0.20), accentMat, 0, 0.10, -0.35);
-    addPart(g, new THREE.BoxGeometry(0.052, 0.15, 0.09), darkMetal, 0, -0.07, 0.14);
-    addPart(g, new THREE.CylinderGeometry(0.01, 0.012, 0.29, 6), darkMetal, -0.05, -0.09, 0.62, 0.35, 0, 0.22);
-    addPart(g, new THREE.CylinderGeometry(0.01, 0.012, 0.29, 6), darkMetal, 0.05, -0.09, 0.62, 0.35, 0, -0.22);
-    muzzleZ = 1.32;
-    muzzleY = 0.058;
-  } else if (weaponId === "dmr_solaris") {
-    addPart(g, new THREE.BoxGeometry(0.082, 0.13, 0.52), paintMat, 0, 0.04, 0.06);
-    addPart(g, new THREE.BoxGeometry(0.07, 0.09, 0.34), paintMat, 0, 0.05, 0.42);
-    addPart(g, new THREE.BoxGeometry(0.088, 0.016, 0.54), accentMat, 0, 0.044, 0.22);
-    addPart(g, new THREE.CylinderGeometry(0.018, 0.022, 0.62, 10), darkMetal, 0, 0.055, 0.72, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10), darkMetal, 0, 0.055, 1.04, Math.PI / 2);
-    addPart(g, new THREE.BoxGeometry(0.078, 0.025, 0.34), accentMat, 0, 0.115, 0.08);
-    addPart(g, new THREE.BoxGeometry(0.028, 0.055, 0.04), darkMetal, 0, 0.135, 0.02);
-    addPart(g, new THREE.BoxGeometry(0.028, 0.055, 0.04), darkMetal, 0, 0.135, 0.18);
-    addPart(g, new THREE.CylinderGeometry(0.034, 0.034, 0.28, 12), darkMetal, 0, 0.18, 0.1, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.046, 0.036, 0.1, 12), darkMetal, 0, 0.18, 0.28, Math.PI / 2);
-    addPart(g, new THREE.CircleGeometry(0.04, 12), lensMat, 0, 0.18, 0.332, 0, 0, 0, "lens");
-    addPart(g, new THREE.BoxGeometry(0.068, 0.13, 0.34), paintMat, 0, 0.02, -0.34);
-    addPart(g, new THREE.BoxGeometry(0.058, 0.032, 0.18), accentMat, 0, 0.095, -0.31);
-    addPart(g, new THREE.BoxGeometry(0.05, 0.16, 0.08), darkMetal, 0, -0.07, 0.12);
-    addPart(g, new THREE.BoxGeometry(0.05, 0.15, 0.065), gripMat, 0, -0.07, -0.1, -0.2);
-    addPart(g, new THREE.CylinderGeometry(0.009, 0.011, 0.26, 6), darkMetal, -0.045, -0.08, 0.56, 0.35, 0, 0.22);
-    addPart(g, new THREE.CylinderGeometry(0.009, 0.011, 0.26, 6), darkMetal, 0.045, -0.08, 0.56, 0.35, 0, -0.22);
-    muzzleZ = 1.18;
-    muzzleY = 0.055;
-  } else if (weaponId === "sg_titan") {
-    addPart(g, new THREE.BoxGeometry(0.095, 0.135, 0.42), paintMat, 0, 0.04, 0.05);
-    addPart(g, new THREE.CylinderGeometry(0.029, 0.032, 0.62, 10), darkMetal, 0, 0.072, 0.48, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.024, 0.024, 0.52, 10), darkMetal, 0, 0.018, 0.44, Math.PI / 2);
-    addPart(g, new THREE.BoxGeometry(0.082, 0.072, 0.2), paintMat, 0, 0.008, 0.36);
-    addPart(g, new THREE.BoxGeometry(0.068, 0.026, 0.34), accentMat, 0, 0.105, 0.42);
-    for (let i = 0; i < 4; i++) {
-      addPart(g, new THREE.CylinderGeometry(0.014, 0.014, 0.062, 8), shellRed, -0.056, 0.045, -0.03 + i * 0.042);
-    }
-    addPart(g, new THREE.BoxGeometry(0.056, 0.145, 0.072), gripMat, 0, -0.075, -0.1, -0.28);
-    addPart(g, new THREE.BoxGeometry(0.082, 0.145, 0.32), paintMat, 0, 0.01, -0.3);
-    addPart(g, new THREE.BoxGeometry(0.086, 0.16, 0.036), gripMat, 0, 0.0, -0.46);
-    muzzleZ = 0.80;
-    muzzleY = 0.072;
-  } else {
-    // ar_valkyrie — sleek tactical assault rifle with sculpted rail, angled stock & curved magazine
-    addPart(g, new THREE.BoxGeometry(0.084, 0.132, 0.46), paintMat, 0, 0.042, 0.04);
-    addPart(g, new THREE.BoxGeometry(0.074, 0.102, 0.36), paintMat, 0, 0.048, 0.38);
-    // Sleek angled nose shroud
-    addPart(g, new THREE.BoxGeometry(0.068, 0.072, 0.14), paintMat, 0, 0.045, 0.56, 0.14);
-    // Integrated carry-rail / optic arch
-    addPart(g, new THREE.BoxGeometry(0.052, 0.022, 0.56), darkMetal, 0, 0.132, 0.22, -0.04);
-    addPart(g, new THREE.BoxGeometry(0.058, 0.048, 0.16), darkMetal, 0, 0.148, 0.02);
-    addPart(g, new THREE.BoxGeometry(0.044, 0.038, 0.014), lensMat, 0, 0.148, 0.102, 0, 0, 0, "lens");
-    addPart(g, new THREE.BoxGeometry(0.026, 0.052, 0.032), darkMetal, 0, 0.128, 0.48);
-    // Heavy barrel + muzzle brake
-    addPart(g, new THREE.CylinderGeometry(0.019, 0.022, 0.30, 10), darkMetal, 0, 0.052, 0.68, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(0.025, 0.025, 0.08, 8), darkMetal, 0, 0.052, 0.83, Math.PI / 2);
-    // Angled side trim ridge
-    addPart(g, new THREE.BoxGeometry(0.090, 0.022, 0.60), accentMat, 0, 0.048, 0.20);
-    // Curved segmented magazine (two angled segments for iconic silhouette)
-    addPart(g, new THREE.BoxGeometry(0.052, 0.13, 0.082), darkMetal, 0, -0.06, 0.15, 0.14);
-    addPart(g, new THREE.BoxGeometry(0.052, 0.14, 0.080), darkMetal, 0, -0.175, 0.195, 0.36);
-    addPart(g, new THREE.BoxGeometry(0.056, 0.024, 0.088), accentMat, 0, -0.238, 0.228, 0.36);
-    // Ergonomic angled pistol grip + trigger guard
-    addPart(g, new THREE.BoxGeometry(0.052, 0.16, 0.072), gripMat, 0, -0.075, -0.09, -0.30);
-    addPart(g, new THREE.BoxGeometry(0.036, 0.016, 0.11), darkMetal, 0, -0.038, 0.02);
-    // Angled foregrip
-    addPart(g, new THREE.BoxGeometry(0.046, 0.10, 0.056), gripMat, 0, -0.035, 0.38, 0.38);
-    // Sculpted tactical buttstock + cheek rest + buttpad
-    addPart(g, new THREE.BoxGeometry(0.058, 0.052, 0.20), darkMetal, 0, 0.052, -0.24);
-    addPart(g, new THREE.BoxGeometry(0.070, 0.125, 0.26), paintMat, 0, 0.022, -0.34, 0.06);
-    addPart(g, new THREE.BoxGeometry(0.074, 0.165, 0.044), gripMat, 0, 0.008, -0.47);
-    muzzleZ = 0.87;
-    muzzleY = 0.052;
-  }
-
-  const attach = getWeaponAttachment(weaponId);
+  const attach = getWeaponAttachment(safeId);
 
   const rightGripNode = new THREE.Object3D();
   rightGripNode.name = "RightHandGrip";
@@ -1428,26 +1339,27 @@ export function buildWeaponMesh(weaponId = "ar_valkyrie", skinId = "skin_default
   muzzleNode.position.set(0, muzzleY, muzzleZ);
   g.add(muzzleNode);
 
+  g.userData.weaponId = safeId;
   g.userData.attach = attach;
   g.userData.rightGripNode = rightGripNode;
   g.userData.leftGripNode = leftGripNode;
   g.userData.muzzleNode = muzzleNode;
   g.userData.currentSkinId = skinId;
+  const nativeSkin = hasDedicatedWeaponSkinModel(safeId, skinId);
+  g.userData.isNativeSkinGlb = nativeSkin;
 
-  // Project continuous planar UVs across the assembled procedural weapon once
-  applyPlanarWeaponWrapUVs(g);
-  applySkinToWeaponGroup(g, skinId);
-
-  // Seamlessly upgrade to real 3D GitHub weapon GLB once loaded (zero blank frame!)
-  const glbPromise = loadWeaponGlbTemplate(weaponId);
+  // Load ONLY the real 3D GitHub / Arsenal weapon GLB (no ugly procedural box geometry)
+  const glbPromise = loadWeaponGlbTemplate(safeId, skinId);
   if (glbPromise) {
     glbPromise.then((tpl) => {
       if (!tpl || !g.userData || g.userData.disposed) return;
-      // Hide procedural fallback parts once real GLB is attached
-      g.children.forEach((child) => {
-        if (child.isMesh) child.visible = false;
-      });
       const realModel = tpl.clone(true);
+      realModel.traverse((c) => {
+        if (c.isMesh && isLiveMaterialOrArray(c.material)) {
+          origWeaponMatMap.set(c, Array.isArray(c.material) ? c.material.slice() : c.material);
+        }
+      });
+      g.userData.isNativeSkinGlb = !!tpl.userData.isNativeSkinGlb;
       g.add(realModel);
       applySkinToWeaponGroup(g, g.userData.currentSkinId || skinId);
       if (typeof onModelReady === "function") onModelReady(g);

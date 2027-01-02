@@ -129,7 +129,17 @@ private fun vaultCategoryIcon(cat: VaultCategory): ImageVector = when (cat) {
 
 private fun vaultThumbKey(item: VaultItemDef, selectedWeaponId: String): String = when (item.category) {
     VaultCategory.ROUPAS -> "char:${item.targetCharId ?: item.id}"
-    VaultCategory.ARMAS -> "wskin:$selectedWeaponId:${item.targetSkinId ?: "skin_default"}"
+    VaultCategory.ARMAS -> {
+        val skinId = item.targetSkinId ?: "skin_default"
+        val previewWeapon = when {
+            skinId.startsWith("skin_ak47_") -> "ar_ak47"
+            skinId.startsWith("skin_xm8_") -> "ar_xm8"
+            skinId.startsWith("skin_p90_") -> "smg_p90"
+            skinId.startsWith("skin_scar_") -> "ar_scar"
+            else -> selectedWeaponId
+        }
+        "wskin:$previewWeapon:$skinId"
+    }
     VaultCategory.GELOS -> "item:${item.previewModelId ?: "gloo_wall_free_fire"}"
     else -> "vault:${item.id}"
 }
@@ -150,9 +160,17 @@ private fun buildVaultPreviewJson(
             }
         }
         VaultCategory.ARMAS -> {
+            val skinId = item.targetSkinId ?: "skin_default"
+            val previewWeapon = when {
+                skinId.startsWith("skin_ak47_") -> "ar_ak47"
+                skinId.startsWith("skin_xm8_") -> "ar_xm8"
+                skinId.startsWith("skin_p90_") -> "smg_p90"
+                skinId.startsWith("skin_scar_") -> "ar_scar"
+                else -> profile.selectedWeaponId
+            }
             obj.put("previewType", "WEAPON")
-            obj.put("weaponId", profile.selectedWeaponId)
-            obj.put("skinId", item.targetSkinId ?: "skin_default")
+            obj.put("weaponId", previewWeapon)
+            obj.put("skinId", skinId)
         }
         VaultCategory.GELOS -> {
             obj.put("previewType", "GLOO")
@@ -172,7 +190,7 @@ private fun buildVaultPreviewJson(
         VaultCategory.EMOTES -> {
             obj.put("previewType", "EMOTE")
             obj.put("charId", profile.selectedCharacterId)
-            obj.put("emoteId", item.emoteId ?: "emote_aura")
+            obj.put("emoteId", item.emoteId ?: "emote_provocar")
         }
         else -> {
             obj.put("previewType", "FASHION")
@@ -262,10 +280,10 @@ fun VaultScreen(
             .fillMaxSize()
             .background(
                 Brush.horizontalGradient(
-                    0.0f to VaultBgDeep.copy(alpha = 0.96f),
-                    0.50f to VaultBgDeep.copy(alpha = 0.86f),
-                    0.62f to Color(0x44070B14),
-                    1.0f to Color(0x28070B14)
+                    0.0f to VaultBgDeep.copy(alpha = 0.94f),
+                    (if (rm.isCompactWidth) 0.44f else 0.39f) to VaultBgDeep.copy(alpha = 0.78f),
+                    (if (rm.isCompactWidth) 0.56f else 0.50f) to Color.Transparent,
+                    1.0f to Color.Transparent
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -494,9 +512,9 @@ fun VaultScreen(
                 // 2. MIDDLE INVENTORY GRID COLUMN (Rarity dropdown + crisp 3-col square tiles)
                 Column(
                     modifier = Modifier
-                        .weight(if (rm.isCompactWidth) 1.05f else 1.02f)
+                        .weight(if (rm.isCompactWidth) 0.96f else 0.92f)
                         .fillMaxHeight()
-                        .background(Color(0xB8090E18))
+                        .background(Color(0xA6090E18))
                         .border(0.8.dp, Color(0x28FFFFFF))
                         .padding(horizontal = 6.dp, vertical = 5.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -623,7 +641,7 @@ fun VaultScreen(
                 // 3. WIDE OPEN RIGHT 3D SHOWCASE VIEWPORT (drag-to-rotate passes straight through!)
                 Box(
                     modifier = Modifier
-                        .weight(if (rm.isCompactWidth) 1.0f else 1.25f)
+                        .weight(if (rm.isCompactWidth) 1.12f else 1.38f)
                         .fillMaxHeight()
                 ) {
                     // Top-left subtle stage label

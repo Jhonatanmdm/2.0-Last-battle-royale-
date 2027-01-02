@@ -100,8 +100,8 @@ private fun rewardVisualPalette(reward: ElitePassReward): RewardPalette = when (
     "skin_neon_violet" -> RewardPalette(Color(0xFFA855F7), Color(0xFF2E1065), "NEON VIOLETA")
     "skin_crimson_apex" -> RewardPalette(Color(0xFFEF4444), Color(0xFF450A0A), "APEX RUBRO")
     "skin_royal_gold" -> RewardPalette(Color(0xFFFACC15), Color(0xFF422006), "OURO REAL")
-    "pack_cyber_jetpack" -> RewardPalette(Color(0xFF22D3EE), Color(0xFF0F172A), "JETPACK CYBER")
-    "pack_katana_shield" -> RewardPalette(Color(0xFFEF4444), Color(0xFF1E293B), "ESCUDO KATANA")
+    "item_mochila_militar" -> RewardPalette(Color(0xFF84CC16), Color(0xFF1E293B), "MOCHILA MILITAR")
+    "pack_electrify_bunny" -> RewardPalette(Color(0xFF22D3EE), Color(0xFF2E1065), "BUNNY ELÉTRICA")
     "offer_gloo_ice" -> RewardPalette(Color(0xFF67E8F9), Color(0xFF0C4A6E), "GELO 3D")
     else -> when (reward.iconType) {
         "COIN" -> RewardPalette(SunsetGold, Color(0xFF422006), "${reward.coins} OURO")
@@ -116,8 +116,7 @@ private fun rewardArtDrawableRes(reward: ElitePassReward): Int? = when (reward.g
     "skin_neon_violet" -> R.drawable.img_wskin_neon_violet
     "skin_crimson_apex" -> R.drawable.img_wskin_inferno_lava
     "skin_royal_gold" -> R.drawable.img_wskin_royal_gold
-    "pack_cyber_jetpack" -> R.drawable.img_pack_cyber_jetpack
-    "pack_katana_shield" -> R.drawable.img_pack_katana_shield
+    "item_mochila_militar" -> R.drawable.img_item_mochila_militar
     "offer_gloo_ice" -> R.drawable.img_item_gloo_default
     else -> null
 }

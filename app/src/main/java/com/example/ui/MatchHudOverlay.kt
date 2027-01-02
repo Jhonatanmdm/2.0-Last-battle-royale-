@@ -220,8 +220,7 @@ fun MatchHudOverlay(
         // Crosshair reticle & tactical mil-dot sniper scope (works for ALL 3 sniper rifles!)
         if (hud.phase == "GROUND" && !hud.matchEnded) {
             val isSniperEquipped = hud.selectedWeaponId == "sniper_apex" ||
-                hud.selectedWeaponId == "sniper_kar98k" ||
-                hud.selectedWeaponId == "sniper_awm_cube"
+                hud.selectedWeaponId == "sniper_kar98k"
             if (!(hud.aiming && isSniperEquipped)) {
                 DynamicCrosshairCanvas(
                     config = crosshairConfig,
@@ -634,21 +633,69 @@ fun MatchHudOverlay(
             }
         }
 
-        // Plane eject button
+        // Plane eject button + tactical flight progress bar
         if (hud.phase == "PLANE" && !hud.matchEnded) {
-            Button(
-                onClick = onEject,
-                colors = ButtonDefaults.buttonColors(containerColor = SolarYellow, contentColor = ObsidianDeep),
-                shape = RoundedCornerShape(10.dp),
+            val pct = (hud.planeProgress.coerceIn(0f, 1f) * 100f).toInt()
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 52.dp)
-                    .height(52.dp)
-                    .testTag("eject_plane_button")
+                    .padding(bottom = 44.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Filled.FlightTakeoff, contentDescription = "Saltar do avião")
-                Spacer(Modifier.width(8.dp))
-                Text("SALTAR DO AVIÃO", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xBB070D19),
+                    border = BorderStroke(1.dp, SolarYellow.copy(alpha = 0.65f)),
+                    modifier = Modifier.width(236.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "C-170 VALKYRIE • ALT 108m",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "$pct%",
+                                color = SolarYellow,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 10.sp
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { hud.planeProgress.coerceIn(0f, 1f) },
+                            color = SolarYellow,
+                            trackColor = Color(0x33FFFFFF),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onEject,
+                    colors = ButtonDefaults.buttonColors(containerColor = SolarYellow, contentColor = ObsidianDeep),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("eject_plane_button")
+                ) {
+                    Icon(Icons.Filled.FlightTakeoff, contentDescription = "Saltar do avião")
+                    Spacer(Modifier.width(8.dp))
+                    Text("SALTAR DO AVIÃO", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                }
             }
         }
 

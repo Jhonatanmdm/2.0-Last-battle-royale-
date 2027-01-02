@@ -274,8 +274,10 @@ private fun GameHostScreen(
     val selectedPetId by hudPrefs.selectedPetId.collectAsStateWithLifecycle()
     val vaultLoadout by hudPrefs.vaultLoadout.collectAsStateWithLifecycle()
     val weaponSkins by hudPrefs.weaponSkins.collectAsStateWithLifecycle()
+    val lobbyWeaponId by hudPrefs.lobbyWeaponId.collectAsStateWithLifecycle()
     val crosshairConfig by hudPrefs.crosshairConfig.collectAsStateWithLifecycle()
     var rankedTeamMode by remember { mutableStateOf("SOLO") }
+    var isRankedMode by remember { mutableStateOf(false) }
 
     val screen by vm.screen.collectAsStateWithLifecycle()
     val selectedMode by vm.selectedMode.collectAsStateWithLifecycle()
@@ -323,6 +325,7 @@ private fun GameHostScreen(
                 AppScreen.CHARACTERS -> "CHARACTERS"
                 AppScreen.SHOP -> "SHOP"
                 AppScreen.INVENTORY -> "INVENTORY"
+                AppScreen.PROFILE -> "PROFILE"
                 else -> "LOBBY"
             }
             engineController.setLobbyState(
@@ -332,7 +335,8 @@ private fun GameHostScreen(
                 subMode = subMode,
                 volume = profile.masterVolume.toFloat(),
                 muted = muted,
-                sensitivity = profile.sensitivity.toFloat()
+                sensitivity = profile.sensitivity.toFloat(),
+                graphicsQuality = profile.graphicsQuality
             )
         }
     }
@@ -361,7 +365,8 @@ private fun GameHostScreen(
                 targetPlayers = 50,
                 weaponSkinsJson = hudPrefs.weaponSkinsJson(weaponSkins),
                 carSkinId = selectedCarSkinId,
-                vaultLoadoutJson = VaultCatalog.buildFashionStyleJson(vaultLoadout).toString()
+                vaultLoadoutJson = VaultCatalog.buildFashionStyleJson(vaultLoadout).toString(),
+                graphicsQuality = profile.graphicsQuality
             )
         }
     }
@@ -384,6 +389,12 @@ private fun GameHostScreen(
 
     LaunchedEffect(weaponSkins) {
         engineController.setWeaponSkins(hudPrefs.weaponSkinsJson(weaponSkins))
+    }
+
+    LaunchedEffect(lobbyWeaponId, screen) {
+        if (screen != AppScreen.MATCH_3D) {
+            engineController.setLobbyWeapon(lobbyWeaponId)
+        }
     }
 
     LaunchedEffect(screen, roomPlayers, isTraining) {
@@ -434,12 +445,15 @@ private fun GameHostScreen(
             screen != AppScreen.ELITE_PASS &&
             screen != AppScreen.RANKED &&
             screen != AppScreen.PROFILE &&
-            screen != AppScreen.HUD_EDITOR
+            screen != AppScreen.HUD_EDITOR &&
+            screen != AppScreen.SETTINGS &&
+            screen != AppScreen.MODE_SELECT
         ) {
             LobbyChromeOverlay(
                 profile = profile,
                 currentScreen = screen,
                 selectedMode = selectedMode,
+                isRankedMode = isRankedMode,
                 openRoomsCount = openRooms.size,
                 onlinePlayersCount = publicPlayers.size + 1,
                 muted = muted,
@@ -544,6 +558,18 @@ private fun GameHostScreen(
             AppScreen.ARSENAL -> WeaponsScreen(
                 profile = profile,
                 weaponSkins = weaponSkins,
+                lobbyWeaponId = lobbyWeaponId,
+                onToggleLobbyWeapon = { wId ->
+                    engineController.playUiClick()
+                    val next = if (lobbyWeaponId == wId) "" else wId
+                    hudPrefs.setLobbyWeapon(next)
+                    engineController.setLobbyWeapon(next)
+                    if (next.isEmpty()) {
+                        vm.showToast("Arma removida do menu!")
+                    } else {
+                        vm.showToast("${GameCatalog.weaponById(next).name} equipada no menu!")
+                    }
+                },
                 onPreviewWeapon = { wId, sId -> engineController.previewShowcaseWeapon(wId, sId) },
                 onEquipWeaponSkin = { wId, sId ->
                     engineController.playUiClick()
@@ -681,6 +707,7 @@ private fun GameHostScreen(
                 globalPlayers = publicPlayers,
                 onPlayRanked = {
                     engineController.playUiClick()
+                    isRankedMode = true
                     vm.selectMode(GameModeOption.fromId(rankedTeamMode))
                     vm.startPlayFlow()
                 },
@@ -715,6 +742,10 @@ private fun GameHostScreen(
                     engineController.playUiClick()
                     vm.navigate(AppScreen.INVENTORY)
                 },
+                onResetRotation = {
+                    engineController.playUiClick()
+                    engineController.resetPreviewRotation()
+                },
                 onShowToast = { vm.showToast(it) },
                 onBack = { vm.navigate(AppScreen.LOBBY) }
             )
@@ -734,6 +765,7 @@ private fun GameHostScreen(
                 onSaveName = { vm.updateDisplayName(it) },
                 onSaveSettings = { g, v, s, a ->
                     vm.updateSettings(g, v, s, a)
+                    engineController.setGraphicsQuality(g)
                     engineController.setAudio(v, muted)
                 },
                 onClose = { vm.navigate(AppScreen.LOBBY) },
@@ -752,9 +784,26 @@ private fun GameHostScreen(
             )
             AppScreen.MODE_SELECT -> ModeSelectPanel(
                 selected = selectedMode,
+                isRankedSelected = isRankedMode,
                 onSelect = {
                     engineController.playUiClick()
                     vm.selectMode(it)
+                },
+                onSelectWithRanked = { mode, ranked ->
+                    engineController.playUiClick()
+                    isRankedMode = ranked
+                    if (mode in listOf(GameModeOption.SOLO, GameModeOption.DUO, GameModeOption.SQUAD)) {
+                        rankedTeamMode = mode.id
+                    }
+                    vm.selectMode(mode)
+                    vm.showToast(
+                        if (ranked) "BR Ranqueada • ${mode.id}" else "Modo selecionado: ${mode.label}"
+                    )
+                },
+                onOpenRankedScreen = {
+                    engineController.playUiClick()
+                    isRankedMode = true
+                    vm.navigate(AppScreen.RANKED)
                 },
                 onClose = { vm.navigate(AppScreen.LOBBY) }
             )

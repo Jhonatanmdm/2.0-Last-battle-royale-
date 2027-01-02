@@ -96,13 +96,15 @@ class GameEngineController {
         subMode: String,
         volume: Float,
         muted: Boolean,
-        sensitivity: Float
+        sensitivity: Float,
+        graphicsQuality: String = "HIGH"
     ) {
         val c = JSONObject.quote(charId)
         val w = JSONObject.quote(weaponId)
         val s = JSONObject.quote(skinId)
         val m = JSONObject.quote(subMode)
-        eval("window.LBR && window.LBR.setLobbyState($c,$w,$s,$m,$volume,$muted,$sensitivity);")
+        val g = JSONObject.quote(graphicsQuality)
+        eval("window.LBR && window.LBR.setLobbyState($c,$w,$s,$m,$volume,$muted,$sensitivity,$g);")
     }
 
     fun enterMatch(
@@ -121,7 +123,8 @@ class GameEngineController {
         vaultLoadoutJson: String = "",
         teamMode: String = "SOLO",
         targetPlayers: Int = 50,
-        weaponSkinsJson: String = "{}"
+        weaponSkinsJson: String = "{}",
+        graphicsQuality: String = "HIGH"
     ) {
         val cfg = JSONObject().apply {
             put("uid", uid)
@@ -131,6 +134,7 @@ class GameEngineController {
             put("weaponSkinId", skinId)
             put("glooSkinId", glooSkinId)
             put("carSkinId", carSkinId)
+            put("graphicsQuality", graphicsQuality)
             if (vaultLoadoutJson.isNotBlank()) {
                 runCatching { JSONObject(vaultLoadoutJson) }.getOrNull()?.let {
                     put("vaultLoadout", it)
@@ -148,6 +152,9 @@ class GameEngineController {
         eval("window.LBR && window.LBR.enterMatch($cfg);")
     }
 
+    fun setGraphicsQuality(quality: String) =
+        eval("window.LBR && window.LBR.setGraphicsQuality(${JSONObject.quote(quality)});")
+
     fun enterLobby() = eval("window.LBR && window.LBR.enterLobby();")
     fun setJoystick(jx: Float, jy: Float) = eval("window.LBR && window.LBR.setJoystick($jx,$jy);")
     fun setFiring(active: Boolean) = eval("window.LBR && window.LBR.setFiring($active);")
@@ -161,6 +168,7 @@ class GameEngineController {
     fun previewShowcaseWeapon(weaponId: String, skinId: String) =
         eval("window.LBR && window.LBR.previewShowcaseWeapon(${JSONObject.quote(weaponId)},${JSONObject.quote(skinId)});")
     fun setWeaponSkins(json: String) = eval("window.LBR && window.LBR.setWeaponSkins(${JSONObject.quote(json)});")
+    fun setLobbyWeapon(weaponId: String) = eval("window.LBR && window.LBR.setLobbyWeapon(${JSONObject.quote(weaponId)});")
     fun applyVaultLoadout(json: String) = eval("window.LBR && window.LBR.applyVaultLoadout(${JSONObject.quote(json)});")
     fun playEmote(emoteId: String) = eval("window.LBR && window.LBR.playEmote(${JSONObject.quote(emoteId)});")
     fun playMatchEmote(emoteId: String) = eval("window.LBR && window.LBR.playMatchEmote(${JSONObject.quote(emoteId)});")
@@ -352,7 +360,7 @@ private class JsBridge(
                     airdropZ = j.optDouble("airdropZ", 0.0).toFloat(),
                     regionName = j.optString("regionName", "ILHA SOLARIS"),
                     planeAngleDeg = j.optInt("planeAngleDeg", 25),
-                    planeProgress = j.optDouble("planeProgress", 0.0).toFloat(),
+                    planeProgress = j.optDouble("planeProgress", 0.0).toFloat().coerceIn(0f, 1f),
                     matchEnded = j.optBoolean("matchEnded", false),
                     victory = j.optBoolean("victory", false)
                 )
@@ -479,7 +487,7 @@ fun ThreeGameWebView(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "O WebView reiniciou para liberar memória gráfica.",
+                        text = "O motor gráfico reiniciou para liberar memória.",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )
@@ -511,7 +519,7 @@ fun ThreeGameWebView(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                         setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                        setBackgroundColor(android.graphics.Color.parseColor("#0B4B92"))
+                        setBackgroundColor(android.graphics.Color.parseColor("#12152A"))
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
@@ -522,7 +530,17 @@ fun ThreeGameWebView(
                             useWideViewPort = true
                             loadWithOverviewMode = true
                         }
-                        webChromeClient = WebChromeClient()
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
+                                if (consoleMessage?.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                    android.util.Log.e(
+                                        "LBR_WebView",
+                                        "${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})"
+                                    )
+                                }
+                                return super.onConsoleMessage(consoleMessage)
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun shouldInterceptRequest(
                                 view: WebView,

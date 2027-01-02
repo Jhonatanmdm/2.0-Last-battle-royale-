@@ -947,7 +947,7 @@ private fun ShopPreviewCard(
                 ) {
                     Text(
                         when {
-                            isMissingModel -> "SEM .GLB"
+                            isMissingModel -> "INDISPONÍVEL"
                             isEquipped -> "EQUIPADO"
                             isOwned -> "NO COFRE"
                             else -> item.category.label
@@ -1009,7 +1009,7 @@ private fun ShopPreviewCard(
 
                 if (item.missingModelFile != null) {
                     Text(
-                        "Arquivo necessário: ${item.missingModelFile}",
+                        "Item disponível em breve.",
                         color = Color(0xFFFDE047),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -1167,7 +1167,7 @@ private fun ShopPrimaryCtaButton(
     onClick: () -> Unit
 ) {
     val label = when {
-        isMissingModel -> "MODELO .GLB NECESSÁRIO"
+        isMissingModel -> "EM BREVE"
         isEquipped -> "EQUIPADO"
         isOwned && (
             item.kind == "CHARACTER" ||
@@ -1569,7 +1569,7 @@ private fun ShopProductCard(
                 ) {
                     Text(
                         when {
-                            item.missingModelFile != null -> "SEM GLB"
+                            item.missingModelFile != null -> "EM BREVE"
                             equipped -> "EQUIP."
                             owned -> "OK"
                             item.shapeTag != null -> item.shapeTag

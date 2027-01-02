@@ -21,9 +21,11 @@ import {
 import {
   makeHelipadDeckTexture,
   makeTerrainDetailTexture,
+  makeTerrainBumpTexture,
   makeRoadTexture,
   makeStreetTexture,
   makeOceanWaveTexture,
+  makeOceanBumpTexture,
   makeWoodPlankTexture,
   makeWoodBarkTexture,
   makeMilitaryConcreteTexture,
@@ -541,13 +543,17 @@ export function buildSolarisIsland(scene, physics, isSoftwareGl = false) {
   terrainGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
 
+  const terrainBumpTex = makeTerrainBumpTexture();
   const terrain = new THREE.Mesh(
     terrainGeo,
     new THREE.MeshStandardMaterial({
       map: makeTerrainDetailTexture(),
+      bumpMap: isSoftwareGl ? null : terrainBumpTex,
+      bumpScale: isSoftwareGl ? 0 : 0.22,
       vertexColors: true,
-      roughness: 0.93,
+      roughness: 0.90,
       metalness: 0.02,
+      envMapIntensity: 0.45,
     })
   );
   terrain.receiveShadow = true;
@@ -556,17 +562,31 @@ export function buildSolarisIsland(scene, physics, isSoftwareGl = false) {
   physics.setTerrainMesh(terrain);
   if (physics.setTerrainHeightFn) physics.setTerrainHeightFn(sampleTerrainMeshHeight);
 
-  // ---- 2. ANIMATED TURQUOISE OCEAN + SHALLOW COVE + ORGANIC SHORE FOAM ----
+  // ---- 2. ANIMATED SPECULAR TURQUOISE OCEAN + SHALLOW COVE + ORGANIC SHORE FOAM ----
   const matchOceanTex = makeOceanWaveTexture();
-  matchOceanTex.repeat.set(36, 36);
+  matchOceanTex.repeat.set(34, 34);
+  const matchOceanBumpTex = makeOceanBumpTexture();
+  matchOceanBumpTex.repeat.set(42, 42);
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(1800, 1800),
-    new THREE.MeshLambertMaterial({
-      map: matchOceanTex,
-      color: 0x0b7ec2,
-      transparent: true,
-      opacity: 0.90,
-    })
+    isSoftwareGl
+      ? new THREE.MeshLambertMaterial({
+          map: matchOceanTex,
+          color: 0x0b7ec2,
+          transparent: true,
+          opacity: 0.92,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: matchOceanTex,
+          bumpMap: matchOceanBumpTex,
+          bumpScale: 0.34,
+          color: 0x0b78a6,
+          roughness: 0.16,
+          metalness: 0.40,
+          transparent: true,
+          opacity: 0.91,
+          envMapIntensity: 1.45,
+        })
   );
   water.rotation.x = -Math.PI / 2;
   water.position.y = OCEAN_LEVEL;
@@ -574,20 +594,22 @@ export function buildSolarisIsland(scene, physics, isSoftwareGl = false) {
 
   // Bright turquoise shallow-water halo tracing the actual coastline!
   const shallowRing = new THREE.Mesh(
-    buildCoastalFoamRibbon(10, 32, OCEAN_LEVEL + 0.06, 128),
-    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.34, depthWrite: false })
+    buildCoastalFoamRibbon(10, 34, OCEAN_LEVEL + 0.06, 128),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.36, depthWrite: false })
   );
   scene.add(shallowRing);
 
   const foamRing = new THREE.Mesh(
-    buildCoastalFoamRibbon(-2, 5.2, OCEAN_LEVEL + 0.12, 128),
-    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.62, depthWrite: false })
+    buildCoastalFoamRibbon(-2, 5.4, OCEAN_LEVEL + 0.12, 128),
+    new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.68, depthWrite: false })
   );
   scene.add(foamRing);
 
-  // ---- 3. VARIABLE-WIDTH ANIMATED TURQUOISE RIVER MESH (MATCHES RIVERBED EXACTLY!) ----
+  // ---- 3. VARIABLE-WIDTH ANIMATED SPECULAR TURQUOISE RIVER MESH ----
   const matchRiverTex = makeOceanWaveTexture();
   matchRiverTex.repeat.set(1, 2);
+  const matchRiverBumpTex = makeOceanBumpTexture();
+  matchRiverBumpTex.repeat.set(1, 3);
   const riverGeo = buildDrapedRibbonGeometry(
     RIVER_POINTS,
     (u) => getRiverWidthAtT(u) * 1.18,
@@ -599,13 +621,26 @@ export function buildSolarisIsland(scene, physics, isSoftwareGl = false) {
   );
   const riverMesh = new THREE.Mesh(
     riverGeo,
-    new THREE.MeshLambertMaterial({
-      map: matchRiverTex,
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.90,
-      side: THREE.DoubleSide,
-    })
+    isSoftwareGl
+      ? new THREE.MeshLambertMaterial({
+          map: matchRiverTex,
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.90,
+          side: THREE.DoubleSide,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: matchRiverTex,
+          bumpMap: matchRiverBumpTex,
+          bumpScale: 0.22,
+          color: 0x1eaed4,
+          roughness: 0.18,
+          metalness: 0.36,
+          transparent: true,
+          opacity: 0.90,
+          side: THREE.DoubleSide,
+          envMapIntensity: 1.35,
+        })
   );
   scene.add(riverMesh);
 
@@ -1204,8 +1239,8 @@ export function buildSolarisIsland(scene, physics, isSoftwareGl = false) {
     const trunkInst = new THREE.InstancedMesh(tTrunkGeo, barkMat, treeSpots.length);
     const crown1Inst = new THREE.InstancedMesh(tCrown1Geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), treeSpots.length);
     const crown2Inst = new THREE.InstancedMesh(tCrown2Geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), treeSpots.length);
-    const darkPalette = [0x1f642f, 0x266c36, 0x2c7a3b, 0x255e30];
-    const lightPalette = [0x3b9640, 0x4ca944, 0x5cb346, 0x35823b];
+    const darkPalette = [0x1b5e2e, 0x216b35, 0x267537, 0x1e562c];
+    const lightPalette = [0x3d9f43, 0x4fb546, 0x62be47, 0x33873a];
 
     treeSpots.forEach(([x, y, z, s, ry], idx) => {
       dummy.position.set(x, y + 2.2 * s, z);
@@ -1329,7 +1364,9 @@ export function buildSolarisIsland(scene, physics, isSoftwareGl = false) {
     terrain,
     water,
     matchOceanTex,
+    matchOceanBumpTex,
     matchRiverTex,
+    matchRiverBumpTex,
     foamRing,
     shallowRing,
     riverMesh,

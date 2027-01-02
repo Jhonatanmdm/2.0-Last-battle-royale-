@@ -38,11 +38,11 @@ data class ResponsiveMetrics(
     val fontScale: Float = minOf(widthScale, heightScale).coerceIn(0.84f, 1.16f)
     val controlScale: Float = (heightDp / 400f).coerceIn(0.82f, 1.16f)
 
-    // Lobby layout dimensions (matches new sleek slanted Battle Royale menu, zero overlap on 640x360 dp)
-    val lobbyLeftWidth: Dp = (widthDp * 0.255f).coerceIn(168f, 224f).dp
-    val lobbyRightWidth: Dp = (widthDp * 0.22f).coerceIn(148f, 192f).dp
-    val lobbyStartWidth: Dp = (widthDp * 0.275f).coerceIn(186f, 242f).dp
-    val lobbyProfileNameWidth: Dp = (widthDp * 0.125f).coerceIn(72f, 112f).dp
+    // Lobby layout dimensions (fits cleanly from compact 600dp phones to tablets with zero overlap)
+    val lobbyLeftWidth: Dp = (widthDp * (if (isCompactWidth) 0.245f else 0.255f)).coerceIn(156f, 224f).dp
+    val lobbyRightWidth: Dp = (widthDp * (if (isCompactWidth) 0.21f else 0.22f)).coerceIn(140f, 192f).dp
+    val lobbyStartWidth: Dp = (widthDp * (if (isCompactWidth) 0.27f else 0.275f)).coerceIn(176f, 242f).dp
+    val lobbyProfileNameWidth: Dp = (widthDp * 0.12f).coerceIn(66f, 112f).dp
     val lobbyTopBarClearance: Dp = if (isCompactHeight) 49.dp else 54.dp
     val lobbyBottomClearance: Dp = if (isCompactHeight) 36.dp else 44.dp
     val lobbyRightBottomClearance: Dp = if (isCompactHeight) 60.dp else 68.dp

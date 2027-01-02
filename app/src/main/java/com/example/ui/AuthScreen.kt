@@ -182,16 +182,16 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit
 ) {
     val auth = safeFirebaseAuth(context) ?: run {
-        onAuthError("Login Google indisponível neste build (Firebase não configurado). Use Jogar sem Google."); return
+        onAuthError("Login Google indisponível no momento. Use Jogar sem Google."); return
     }
     val cm = credentialManager ?: run {
         onAuthError("Serviço de login Google indisponível neste aparelho. Use Jogar sem Google."); return
     }
     val activity = context.findActivity() ?: run {
-        onAuthError("Contexto de Activity indisponível para login Google."); return
+        onAuthError("Não foi possível abrir o login Google agora."); return
     }
     val clientId = resolveWebClientId(context) ?: run {
-        onAuthError("Login Google indisponível neste build (google-services.json ausente). Use Jogar sem Google."); return
+        onAuthError("Login Google indisponível no momento. Use Jogar sem Google."); return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
@@ -212,7 +212,7 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Falha no login Google.")
+            onAuthError("Não foi possível concluir o login Google. Tente novamente.")
         }
     }
 }

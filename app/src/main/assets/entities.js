@@ -1,15 +1,17 @@
 import * as THREE from "./three/three.module.min.js";
 import { GLTFLoader } from "./three/GLTFLoader.js";
 import { FBXLoader } from "./three/FBXLoader.js";
-import { buildWeaponMesh, applySkinToWeaponGroup, getWeaponAttachment, disposeWeaponGroup } from "./weapons.js";
+import { buildWeaponMesh, applySkinToWeaponGroup, getWeaponAttachment, disposeWeaponGroup, hasDedicatedWeaponSkinModel } from "./weapons.js";
 import { makeGlooWallTexture, makeContactShadowTexture } from "./textures.js";
 
 // Per-character anatomical right-hand weapon attachment sockets (hip & ADS positions)
+// Calibrated to ~0.82-0.88m rifle length on 1.76m operators (matching Tony SCAR-17 reference)
 const WEAPON_SOCKETS = {
-  kaelen: { x: 0.0, y: -0.22, z: 0.02, scale: 0.90 },
-  defiers_anthem: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
-  berg_clay: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
-  berg_masculino: { x: 0.24, y: 1.05, z: 0.26, adsX: 0.16, adsY: 1.22, adsZ: 0.34, scale: 0.95 },
+  kaelen: { x: 0.0, y: -0.22, z: 0.02, scale: 0.88 },
+  defiers_anthem: { x: -0.22, y: 1.08, z: 0.28, adsX: -0.14, adsY: 1.24, adsZ: 0.34, scale: 0.90 },
+  berg_clay: { x: -0.22, y: 1.08, z: 0.28, adsX: -0.14, adsY: 1.24, adsZ: 0.34, scale: 0.90 },
+  berg_masculino: { x: -0.22, y: 1.08, z: 0.28, adsX: -0.14, adsY: 1.24, adsZ: 0.34, scale: 0.90 },
+  tony: { x: -0.22, y: 1.08, z: 0.28, adsX: -0.14, adsY: 1.24, adsZ: 0.34, scale: 0.90 },
 };
 
 const fbxLoader = new FBXLoader();
@@ -239,380 +241,16 @@ export function loadClampedGlbModel(path, opts = {}) {
   return p.then((scene) => scene.clone(true));
 }
 
-export const CUSTOM_BACKPACK_IDS = [
-  "pack_cyber_jetpack",
-  "pack_dragon_wings",
-  "pack_katana_shield",
-  "pack_crystal_core",
-  "pack_solar_drone",
-  "pack_shadow_dragon",
-  "pack_pink_bunny",
-];
+// Only real GitHub GLB backpacks are supported (mochila_militar.glb & electrify_bunny_free_fire_backpack.glb)
+export const CUSTOM_BACKPACK_IDS = [];
 
 export const GLB_BACKPACK_IDS = [
   "pack_electrify_bunny",
 ];
 
-/**
- * Builds 5 genuinely distinct 3D backpack shapes facing outward toward -Z,
- * with the flat spine mount seated at z = 0 (aligned with mochila_militar.glb).
- */
-export function buildCustomBackpackMesh(backpackId, isSoftwareGl = false) {
+export function buildCustomBackpackMesh(_backpackId, _isSoftwareGl = false) {
   const root = new THREE.Group();
-  root.name = "custom_pack_" + backpackId;
   root.userData.isCustomPack = true;
-
-  const std = (color, rough = 0.34, metal = 0.72, emissive = 0x000000, emInt = 0) =>
-    new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive, emissiveIntensity: emInt });
-  const basic = (color, opacity = 0.92) =>
-    new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: THREE.DoubleSide });
-
-  const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    m.castShadow = !isSoftwareGl;
-    m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  };
-
-  if (backpackId === "pack_cyber_jetpack") {
-    const hull = std(0x111827, 0.28, 0.85);
-    const steel = std(0x334155, 0.35, 0.78);
-    const cyan = std(0x22d3ee, 0.16, 0.4, 0x06b6d4, 1.35);
-    const glow = basic(0x67e8f9, 0.9);
-
-    // Core spine chassis
-    add(root, new THREE.BoxGeometry(0.28, 0.34, 0.11), hull, 0, 0.02, -0.06);
-    add(root, new THREE.BoxGeometry(0.18, 0.24, 0.08), steel, 0, 0.04, -0.12);
-    // Glowing central reactor ring
-    const ring = add(root, new THREE.TorusGeometry(0.068, 0.015, 8, 20), cyan, 0, 0.04, -0.165);
-    add(root, new THREE.SphereGeometry(0.042, 12, 12), glow, 0, 0.04, -0.155);
-    ring.userData.animPulse = true;
-
-    // Twin angled turbine thruster pods
-    [-1, 1].forEach((s) => {
-      const pod = new THREE.Group();
-      pod.position.set(s * 0.175, 0.01, -0.11);
-      pod.rotation.set(0.18, 0, s * -0.16);
-      root.add(pod);
-      add(pod, new THREE.CylinderGeometry(0.062, 0.072, 0.36, 12), hull, 0, 0, 0);
-      add(pod, new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), cyan, 0, 0.11, 0);
-      add(pod, new THREE.CylinderGeometry(0.078, 0.056, 0.08, 12), steel, 0, -0.19, 0);
-      // Side stabilizer fin
-      add(pod, new THREE.BoxGeometry(0.016, 0.18, 0.12), steel, s * 0.075, 0.04, -0.04, 0, 0, s * -0.2);
-      // Glowing exhaust jet cone
-      const flame = add(pod, new THREE.ConeGeometry(0.052, 0.18, 10), glow, 0, -0.30, 0, Math.PI, 0, 0);
-      flame.userData.animPulse = true;
-    });
-
-    // Twin upper intake horns
-    add(root, new THREE.BoxGeometry(0.055, 0.12, 0.08), steel, -0.14, 0.21, -0.09, -0.25, 0, -0.18);
-    add(root, new THREE.BoxGeometry(0.055, 0.12, 0.08), steel, 0.14, 0.21, -0.09, -0.25, 0, 0.18);
-  } else if (backpackId === "pack_dragon_wings") {
-    const obsidian = std(0x18121e, 0.34, 0.68);
-    const crimson = std(0xdc2626, 0.25, 0.45, 0xef4444, 0.95);
-    const ember = basic(0xf97316, 0.92);
-
-    // Armored dorsal spine core
-    add(root, new THREE.BoxGeometry(0.14, 0.34, 0.10), obsidian, 0, 0.02, -0.055);
-    add(root, new THREE.OctahedronGeometry(0.075, 0), crimson, 0, 0.05, -0.11);
-    const coreGlow = add(root, new THREE.OctahedronGeometry(0.042, 0), ember, 0, 0.05, -0.145);
-    coreGlow.userData.animPulse = true;
-
-    // Sculpted wing shape (positive X side; mirror for left)
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0, 0.06);
-    wingShape.lineTo(0.16, 0.28);
-    wingShape.lineTo(0.46, 0.36);
-    wingShape.lineTo(0.38, 0.12);
-    wingShape.lineTo(0.52, 0.06);
-    wingShape.lineTo(0.32, -0.06);
-    wingShape.lineTo(0.38, -0.19);
-    wingShape.lineTo(0.16, -0.12);
-    wingShape.lineTo(0, -0.09);
-    wingShape.closePath();
-    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.026, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 });
-
-    [-1, 1].forEach((s) => {
-      const wingPivot = new THREE.Group();
-      wingPivot.position.set(s * 0.05, 0.04, -0.085);
-      wingPivot.rotation.set(0.08, s * 0.34, 0);
-      wingPivot.userData.animFlap = s;
-      root.add(wingPivot);
-
-      const blade = new THREE.Mesh(wingGeo, obsidian);
-      blade.scale.set(s, 1, 1);
-      wingPivot.add(blade);
-
-      // Glowing ember veins along wing ridges
-      add(wingPivot, new THREE.BoxGeometry(0.42, 0.022, 0.042), crimson, s * 0.22, 0.22, 0.014, 0, 0, s * 0.44);
-      add(wingPivot, new THREE.BoxGeometry(0.36, 0.018, 0.04), ember, s * 0.22, 0.04, 0.014, 0, 0, s * 0.05);
-      add(wingPivot, new THREE.BoxGeometry(0.28, 0.016, 0.038), crimson, s * 0.19, -0.11, 0.014, 0, 0, s * -0.26);
-    });
-  } else if (backpackId === "pack_katana_shield") {
-    const steel = std(0x1f2937, 0.3, 0.88);
-    const gold = std(0xfacc15, 0.2, 0.92, 0xeab308, 0.42);
-    const bladeMat = std(0xe2e8f0, 0.12, 0.96, 0x93c5fd, 0.38);
-    const wrapRed = std(0xb91c1c, 0.58, 0.18);
-
-    // Hexagonal armored samurai back shield
-    const shield = add(root, new THREE.CylinderGeometry(0.21, 0.21, 0.065, 6), steel, 0, 0.01, -0.065, Math.PI / 2, Math.PI / 6, 0);
-    shield.scale.set(1.0, 1.0, 1.24);
-    add(root, new THREE.CylinderGeometry(0.15, 0.15, 0.075, 6), gold, 0, 0.01, -0.078, Math.PI / 2, Math.PI / 6, 0);
-    add(root, new THREE.CylinderGeometry(0.105, 0.105, 0.085, 6), steel, 0, 0.01, -0.084, Math.PI / 2, Math.PI / 6, 0);
-    add(root, new THREE.OctahedronGeometry(0.05, 0), gold, 0, 0.01, -0.13);
-
-    // Twin crossed katanas (scabbard + exposed glowing edge + gold tsuba + red wrapped hilt)
-    [-1, 1].forEach((s) => {
-      const k = new THREE.Group();
-      k.position.set(0, 0.04, -0.115 + s * 0.012);
-      k.rotation.set(0, 0, s * 0.62);
-      root.add(k);
-      // Lower scabbard
-      add(k, new THREE.BoxGeometry(0.032, 0.56, 0.022), steel, 0, -0.12, 0);
-      // Glowing upper blade tip peeking down/side
-      add(k, new THREE.BoxGeometry(0.024, 0.22, 0.014), bladeMat, 0, -0.44, 0);
-      // Gold guard (tsuba)
-      add(k, new THREE.BoxGeometry(0.095, 0.02, 0.052), gold, 0, 0.16, 0);
-      // Wrapped katana handle rising over shoulders
-      add(k, new THREE.BoxGeometry(0.032, 0.22, 0.032), wrapRed, 0, 0.28, 0);
-      add(k, new THREE.BoxGeometry(0.038, 0.032, 0.038), gold, 0, 0.39, 0);
-    });
-  } else if (backpackId === "pack_crystal_core") {
-    const iceDark = std(0x0c4a6e, 0.22, 0.72, 0x0284c7, 0.35);
-    const crystal = std(0x38bdf8, 0.08, 0.32, 0x0ea5e9, 1.05);
-    const diamond = std(0xe0f2fe, 0.06, 0.65, 0x67e8f9, 0.85);
-    const ringMat = std(0x7dd3fc, 0.15, 0.85, 0x38bdf8, 1.2);
-
-    // Compact obsidian cradle
-    add(root, new THREE.CylinderGeometry(0.14, 0.10, 0.22, 6), iceDark, 0, -0.02, -0.065);
-
-    // Floating central prism crystal core
-    const core = add(root, new THREE.OctahedronGeometry(0.11, 0), diamond, 0, 0.05, -0.15);
-    core.scale.set(0.85, 1.45, 0.85);
-    core.userData.animPulse = true;
-
-    // Spinning halo orbit ring
-    const halo = add(root, new THREE.TorusGeometry(0.19, 0.012, 8, 24), ringMat, 0, 0.05, -0.15, 0.55, 0.25, 0);
-    halo.userData.animSpin = true;
-
-    // 6 radiating glacial crystal shards
-    const shardDefs = [
-      { x: 0, y: 0.24, z: -0.10, rx: -0.25, rz: 0, sy: 1.5, r: 0.055 },
-      { x: -0.15, y: 0.14, z: -0.11, rx: -0.18, rz: 0.62, sy: 1.35, r: 0.048 },
-      { x: 0.15, y: 0.14, z: -0.11, rx: -0.18, rz: -0.62, sy: 1.35, r: 0.048 },
-      { x: -0.19, y: -0.02, z: -0.10, rx: -0.1, rz: 1.15, sy: 1.1, r: 0.042 },
-      { x: 0.19, y: -0.02, z: -0.10, rx: -0.1, rz: -1.15, sy: 1.1, r: 0.042 },
-      { x: 0, y: -0.18, z: -0.09, rx: 0.25, rz: Math.PI, sy: 0.95, r: 0.042 },
-    ];
-    shardDefs.forEach((s, idx) => {
-      const m = add(root, new THREE.ConeGeometry(s.r, 0.20, 5), idx % 2 === 0 ? crystal : diamond, s.x, s.y, s.z, s.rx, 0, s.rz);
-      m.scale.set(1, s.sy, 0.85);
-    });
-  } else if (backpackId === "pack_shadow_dragon") {
-    // Mochila Dragão Sombrio — Charcoal matte armored winged dragon matching user artwork
-    const scaleDark = std(0x272a2e, 0.42, 0.55);
-    const scaleDeep = std(0x14171a, 0.52, 0.42);
-    const bronze = std(0xa0644a, 0.46, 0.35);
-    const hornBone = std(0xcfd4da, 0.32, 0.18);
-    const eyeGold = basic(0xfacc15, 1.0);
-    const fangWhite = std(0xf8fafc, 0.22, 0.08);
-    const ridgeGray = std(0x646b73, 0.4, 0.5);
-
-    // Tapered segmented dragon torso plates (7 stacked ridges)
-    const segSpecs = [
-      { y: 0.20, w: 0.14, h: 0.07, d: 0.10, z: -0.075 },
-      { y: 0.14, w: 0.19, h: 0.075, d: 0.12, z: -0.082 },
-      { y: 0.07, w: 0.24, h: 0.08, d: 0.13, z: -0.088 },
-      { y: 0.00, w: 0.25, h: 0.08, d: 0.13, z: -0.088 },
-      { y: -0.07, w: 0.22, h: 0.078, d: 0.12, z: -0.082 },
-      { y: -0.14, w: 0.17, h: 0.072, d: 0.10, z: -0.072 },
-      { y: -0.21, w: 0.11, h: 0.068, d: 0.08, z: -0.062 },
-    ];
-    segSpecs.forEach((sg, idx) => {
-      const seg = add(root, new THREE.CylinderGeometry(sg.w * 0.48, sg.w * 0.52, sg.h, 7), idx % 2 === 0 ? scaleDark : scaleDeep, 0, sg.y, sg.z);
-      seg.scale.set(1.08, 1, 0.72);
-      // Dorsal spine ridge stripe
-      add(root, new THREE.BoxGeometry(0.016, sg.h * 0.96, 0.025), ridgeGray, 0, sg.y, sg.z - sg.d * 0.36);
-      // Bronze belly edge peeks on sides
-      if (idx >= 2 && idx <= 5) {
-        add(root, new THREE.BoxGeometry(0.032, sg.h * 0.85, 0.055), bronze, sg.w * 0.46, sg.y, sg.z + 0.02);
-      }
-    });
-    // Tapered curled tail tip
-    const tail = add(root, new THREE.ConeGeometry(0.055, 0.16, 6), scaleDark, 0.02, -0.30, -0.06, 0.18, 0, 2.75);
-    tail.scale.set(1, 1, 0.75);
-
-    // Turned dragon head looking right with horns, golden eye & white fangs
-    const headPivot = new THREE.Group();
-    headPivot.position.set(0.05, 0.27, -0.088);
-    headPivot.rotation.set(0.05, -0.35, -0.08);
-    root.add(headPivot);
-    const skull = add(headPivot, new THREE.BoxGeometry(0.15, 0.105, 0.12), scaleDark, 0.01, 0.01, 0);
-    skull.scale.set(1.05, 0.95, 0.92);
-    // Snout
-    add(headPivot, new THREE.BoxGeometry(0.12, 0.065, 0.095), scaleDark, 0.10, -0.012, 0.005);
-    // Bronze lower jaw accent
-    add(headPivot, new THREE.BoxGeometry(0.11, 0.028, 0.08), bronze, 0.04, -0.042, 0.01);
-    // Glowing amber eyes
-    add(headPivot, new THREE.BoxGeometry(0.034, 0.02, 0.018), eyeGold, 0.065, 0.018, -0.058, 0, 0, -0.18);
-    // Bared white fangs
-    for (let f = 0; f < 4; f++) {
-      add(headPivot, new THREE.ConeGeometry(0.009, 0.026, 4), fangWhite, 0.075 + f * 0.021, -0.028, -0.042, Math.PI, 0, 0);
-    }
-    // Swept pale grey horns
-    add(headPivot, new THREE.ConeGeometry(0.018, 0.135, 6), hornBone, -0.045, 0.095, -0.028, -0.45, 0, 0.55);
-    add(headPivot, new THREE.ConeGeometry(0.015, 0.11, 6), hornBone, -0.02, 0.082, 0.032, 0.35, 0, 0.65);
-
-    // Wide sculpted bat-like dragon wings with bone claws
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0, 0.06);
-    wingShape.lineTo(0.16, 0.18);
-    wingShape.lineTo(0.38, 0.12);
-    wingShape.lineTo(0.46, -0.08);
-    wingShape.lineTo(0.38, -0.18);
-    wingShape.lineTo(0.28, -0.06);
-    wingShape.lineTo(0.20, -0.16);
-    wingShape.lineTo(0.12, -0.08);
-    wingShape.lineTo(0, -0.10);
-    wingShape.closePath();
-    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1 });
-
-    [-1, 1].forEach((s) => {
-      const wp = new THREE.Group();
-      wp.position.set(s * 0.07, 0.07, -0.105);
-      wp.rotation.set(0.06, s * 0.24, 0);
-      wp.userData.animFlap = s;
-      root.add(wp);
-      const blade = new THREE.Mesh(wingGeo, scaleDark);
-      blade.scale.set(s, 1, 1);
-      wp.add(blade);
-      // Darker recessed membrane panels + bone claws
-      add(wp, new THREE.BoxGeometry(0.22, 0.018, 0.03), ridgeGray, s * 0.12, 0.12, 0.01, 0, 0, s * 0.35);
-      add(wp, new THREE.BoxGeometry(0.26, 0.015, 0.028), ridgeGray, s * 0.24, 0.02, 0.01, 0, 0, s * -0.52);
-      // Pale bone claw spikes on wing tips
-      add(wp, new THREE.ConeGeometry(0.019, 0.07, 5), hornBone, s * 0.17, 0.19, 0.012, 0, 0, s * 0.35);
-      add(wp, new THREE.ConeGeometry(0.016, 0.06, 5), hornBone, s * 0.45, -0.09, 0.012, 0, 0, s * -2.2);
-      add(wp, new THREE.ConeGeometry(0.014, 0.055, 5), hornBone, s * 0.38, -0.18, 0.012, 0, 0, s * -2.6);
-      add(wp, new THREE.ConeGeometry(0.013, 0.05, 5), hornBone, s * 0.20, -0.16, 0.012, 0, 0, s * 2.8);
-    });
-  } else if (backpackId === "pack_pink_bunny") {
-    // Mochila Coelhinha Retalho — Plush hot-pink stitched bunny matching user artwork
-    const pink = std(0xff52c8, 0.78, 0.04);
-    const pinkLight = std(0xffa8e2, 0.82, 0.02);
-    const pinkInner = std(0xb92b8b, 0.84, 0.02);
-    const bowRed = std(0xef233c, 0.55, 0.08);
-    const patchGrey = std(0xa1a1aa, 0.72, 0.05);
-    const buttonDark = std(0x3f3f46, 0.35, 0.25);
-    const stitchWhite = basic(0xfdf2f8, 0.95);
-    const heartRed = basic(0xe11d48, 1.0);
-
-    // Wide plush bunny head (main upper cushion)
-    const head = add(root, new THREE.SphereGeometry(0.185, 16, 12), pink, 0, 0.11, -0.105);
-    head.scale.set(1.26, 0.84, 0.62);
-
-    // Upright LEFT ear (viewer's left looking at back = -X)
-    const leftEar = new THREE.Group();
-    leftEar.position.set(-0.10, 0.25, -0.105);
-    leftEar.rotation.set(-0.08, 0, 0.28);
-    root.add(leftEar);
-    const lOuter = add(leftEar, new THREE.SphereGeometry(0.068, 10, 12), pink, 0, 0.14, 0);
-    lOuter.scale.set(0.82, 2.35, 0.42);
-    const lInner = add(leftEar, new THREE.SphereGeometry(0.042, 8, 10), pinkInner, 0, 0.135, -0.024);
-    lInner.scale.set(0.75, 2.15, 0.24);
-
-    // Floppy RIGHT ear bent down with tiny red heart emblem
-    const rightEar = new THREE.Group();
-    rightEar.position.set(0.11, 0.24, -0.105);
-    rightEar.rotation.set(-0.06, 0, -0.24);
-    root.add(rightEar);
-    const rBase = add(rightEar, new THREE.SphereGeometry(0.058, 10, 10), pink, 0, 0.09, 0);
-    rBase.scale.set(0.82, 1.55, 0.42);
-    const rFold = new THREE.Group();
-    rFold.position.set(0.07, 0.15, -0.01);
-    rFold.rotation.set(0, 0, -2.55);
-    rightEar.add(rFold);
-    const rTip = add(rFold, new THREE.SphereGeometry(0.054, 10, 10), pink, 0, 0.105, 0);
-    rTip.scale.set(0.82, 2.0, 0.42);
-    // Tiny red heart charm on floppy ear tip
-    add(rFold, new THREE.SphereGeometry(0.014, 6, 6), heartRed, -0.008, 0.165, -0.028);
-    add(rFold, new THREE.SphereGeometry(0.014, 6, 6), heartRed, 0.008, 0.165, -0.028);
-    add(rFold, new THREE.ConeGeometry(0.02, 0.026, 4), heartRed, 0, 0.148, -0.028, 0, 0, Math.PI);
-
-    // Grey stitched patch on left forehead
-    add(root, new THREE.BoxGeometry(0.078, 0.062, 0.02), patchGrey, -0.125, 0.175, -0.195, 0.15, 0.25, 0.35);
-    // Diagonal white stitches across face
-    for (let st = 0; st < 5; st++) {
-      add(root, new THREE.BoxGeometry(0.032, 0.008, 0.012), stitchWhite, -0.01 + st * 0.038, 0.215 - st * 0.036, -0.215 + st * 0.01, 0, 0, -0.78);
-    }
-    // Two dark grey vertical slit button eyes
-    add(root, new THREE.BoxGeometry(0.022, 0.064, 0.022), buttonDark, -0.09, 0.115, -0.218);
-    add(root, new THREE.BoxGeometry(0.022, 0.064, 0.022), buttonDark, 0.09, 0.115, -0.218);
-    // Tiny black stitched nose
-    add(root, new THREE.BoxGeometry(0.03, 0.015, 0.015), buttonDark, 0, 0.052, -0.222);
-
-    // Bright red plush bow tie under chin
-    const bow = new THREE.Group();
-    bow.position.set(0, -0.025, -0.165);
-    root.add(bow);
-    add(bow, new THREE.BoxGeometry(0.048, 0.042, 0.034), bowRed, 0, 0, 0);
-    const bL = add(bow, new THREE.ConeGeometry(0.044, 0.088, 6), bowRed, -0.056, 0, 0, 0, 0, -Math.PI / 2);
-    bL.scale.set(1, 1, 0.55);
-    const bR = add(bow, new THREE.ConeGeometry(0.044, 0.088, 6), bowRed, 0.056, 0, 0, 0, 0, Math.PI / 2);
-    bR.scale.set(1, 1, 0.55);
-
-    // Rounded plush bunny body + light belly + zigzag stitch
-    const bodyP = add(root, new THREE.SphereGeometry(0.115, 14, 10), pink, 0, -0.125, -0.095);
-    bodyP.scale.set(1.0, 1.18, 0.65);
-    const belly = add(root, new THREE.SphereGeometry(0.072, 10, 10), pinkLight, 0, -0.14, -0.158);
-    belly.scale.set(0.88, 1.05, 0.32);
-    for (let z = 0; z < 4; z++) {
-      add(root, new THREE.BoxGeometry(0.026, 0.007, 0.012), stitchWhite, -0.018 + (z % 2) * 0.018, -0.095 - z * 0.022, -0.175, 0, 0, z % 2 === 0 ? 0.55 : -0.55);
-    }
-
-    // Dangling plush arms & legs
-    [-1, 1].forEach((s) => {
-      const arm = add(root, new THREE.SphereGeometry(0.04, 8, 8), pink, s * 0.115, -0.11, -0.10, 0, 0, s * -0.25);
-      arm.scale.set(0.75, 1.95, 0.68);
-      const leg = add(root, new THREE.SphereGeometry(0.042, 8, 8), pink, s * 0.056, -0.25, -0.095);
-      leg.scale.set(0.82, 1.38, 0.72);
-    });
-  } else {
-    // pack_solar_drone — Sleek White/Gold Aerospace Drone Pack
-    const white = std(0xf1f5f9, 0.26, 0.48);
-    const dark = std(0x1e293b, 0.4, 0.72);
-    const gold = std(0xf59e0b, 0.22, 0.88, 0xfbbf24, 0.55);
-    const amber = basic(0xfde047, 0.95);
-
-    // Rounded aerodynamic carapace
-    const shell = add(root, new THREE.SphereGeometry(0.16, 12, 10), white, 0, 0.03, -0.08);
-    shell.scale.set(1.05, 1.25, 0.52);
-    // Glowing solar energy dish
-    add(root, new THREE.CylinderGeometry(0.082, 0.092, 0.035, 16), dark, 0, 0.04, -0.155, Math.PI / 2, 0, 0);
-    const dish = add(root, new THREE.CylinderGeometry(0.06, 0.06, 0.042, 16), gold, 0, 0.04, -0.158, Math.PI / 2, 0, 0);
-    dish.userData.animPulse = true;
-    add(root, new THREE.SphereGeometry(0.025, 8, 8), amber, 0, 0.04, -0.18);
-
-    // 4 folded quad-rotor drone arms + spinning rotor blades
-    const armDefs = [
-      { sx: -1, sy: 1, y: 0.16, rotZ: -0.58 },
-      { sx: 1, sy: 1, y: 0.16, rotZ: 0.58 },
-      { sx: -1, sy: -1, y: -0.10, rotZ: 0.65 },
-      { sx: 1, sy: -1, y: -0.10, rotZ: -0.65 },
-    ];
-    armDefs.forEach((a) => {
-      add(root, new THREE.BoxGeometry(0.24, 0.028, 0.034), dark, a.sx * 0.18, a.y, -0.11, 0, 0, a.rotZ);
-      const podX = a.sx * 0.28;
-      const podY = a.y + a.sy * 0.08;
-      add(root, new THREE.CylinderGeometry(0.046, 0.042, 0.028, 12), white, podX, podY, -0.125, Math.PI / 2, 0, 0);
-      add(root, new THREE.TorusGeometry(0.056, 0.008, 6, 16), gold, podX, podY, -0.135);
-      const rotor = add(root, new THREE.BoxGeometry(0.095, 0.014, 0.008), amber, podX, podY, -0.145);
-      rotor.userData.animSpin = true;
-    });
-  }
-
   return root;
 }
 
@@ -1021,16 +659,68 @@ function loadBergMasculinoAsset() {
   });
 }
 
-// === Real GLB Emote Library (ONLY user-provided GitHub GLBs) ===
+function loadTonyAsset() {
+  return loadAnimatedGlbAsset("./models/tony.glb", {
+    targetHeight: 1.76,
+    maxTexDim: globalSoftwareGl ? 128 : 256,
+    castShadow: true,
+  });
+}
+
+// === Real GLB Emote Library (ONLY the 5 official Tony emotes from tony_emotes.glb) ===
+const TONY_EMOTE_PACK_PATH = "./models/tony_emotes.glb";
 const REAL_EMOTE_GLB_FILES = {
-  emote_aura: "./models/aura_free_fire_emote.glb",
-  emote_boss_energy: "./models/boss_energy_emote_free_fire.glb",
-  emote_funk_carnival: "./models/funk_canival_free_fire_emote.glb",
-  emote_panther_move: "./models/phanter_move_emote_free_fire.glb",
-  emote_chicken: "./models/Acts_like_a_chicken.glb",
-  emote_clap: "./models/Claps_the_hands.glb",
-  emote_laugh: "./models/Laughs_out_loud.glb",
+  emote_provocar: { path: TONY_EMOTE_PACK_PATH, clipIndex: 0, clipMatch: "neener" },
+  emote_limpar_ombro: { path: TONY_EMOTE_PACK_PATH, clipIndex: 1, clipMatch: "shoulder" },
+  emote_muay_thai: { path: TONY_EMOTE_PACK_PATH, clipIndex: 2, clipMatch: "thai" },
+  emote_corte: { path: TONY_EMOTE_PACK_PATH, clipIndex: 3, clipMatch: "throat" },
+  emote_nao_me_ve: { path: TONY_EMOTE_PACK_PATH, clipIndex: 4, clipMatch: "see me" },
 };
+
+const TONY_EMOTE_SPINE_MAP = {
+  Spine1: "Spine",
+  Spine2: "Spine1",
+  Spine3: "Spine2",
+  Spine4: "Spine3",
+};
+function normalizeTonyEmoteBoneName(rawName) {
+  const cleaned = String(rawName || "")
+    .replace(/_\d+$/, "")
+    .replace(/(Left|Right)Thigh/, "$1UpLeg")
+    .replace(/(Left|Right)Shin/, "$1Leg")
+    .replace(/ToeTip/, "Toe_End")
+    .replace(/Toe$/, "ToeBase");
+  return TONY_EMOTE_SPINE_MAP[cleaned] || cleaned;
+}
+
+let _tonyEmotePackPromise = null;
+function loadTonyEmotePackAsset() {
+  if (_tonyEmotePackPromise) return _tonyEmotePackPromise;
+  _tonyEmotePackPromise = loadAnimatedGlbAsset(TONY_EMOTE_PACK_PATH, { targetHeight: 1.76, stripMeshes: true })
+    .then((data) => {
+      if (!data || !data.scene) return null;
+      data.scene.traverse((o) => {
+        if (o.name) o.name = normalizeTonyEmoteBoneName(o.name);
+      });
+      const anims = (data.animations || []).map((clip) => {
+        const c = clip.clone();
+        c.tracks.forEach((tr) => {
+          const dot = tr.name.indexOf(".");
+          if (dot > 0) {
+            const nodePart = normalizeTonyEmoteBoneName(tr.name.slice(0, dot));
+            tr.name = nodePart + tr.name.slice(dot);
+          }
+        });
+        return c;
+      });
+      return { scene: data.scene, animations: anims };
+    })
+    .catch(() => {
+      _tonyEmotePackPromise = null;
+      return null;
+    });
+  return _tonyEmotePackPromise;
+}
 
 const REAL_ACTION_GLB_FILES = {
   stand_fight: "./models/Stands_in_a_fighting_stance.glb",
@@ -1124,28 +814,28 @@ const CANONICAL_BONE_ORDER = [
 // 4) UE Mannequin (Acts_like_a_chicken / Aims_a_rifle / Shoots_a_rifle / Runs / Sprints / Stands / Claps / Laughs / Death)
 // Plus auto-rigged static GLBs (defiers_anthem / bonebruiser / chisel_dream / chisel_dream_beta)
 const CANONICAL_BONE_REGEXES = {
-  hips: /^(mixamorig:?Hips|bone_Hips|pelvis)(_\d+)?$/i,
-  spine: /^(mixamorig:?Spine|bone_Spine|spine_01)(_\d+)?$/i,
-  spine1: /^(mixamorig:?Spine1|bone_Spine1|spine_02)(_\d+)?$/i,
-  spine2: /^(mixamorig:?Spine2|spine_03|spine_04|spine_05)(_\d+)?$/i,
-  neck: /^(mixamorig:?Neck|bone_Neck|neck_01)(_\d+)?$/i,
-  head: /^(mixamorig:?Head|bone_Head|head)(_\d+)?$/i,
-  clavL: /^(mixamorig:?LeftShoulder|bone_LeftClav|clavicle_l)(_\d+)?$/i,
-  upperArmL: /^(mixamorig:?LeftArm|bone_LeftArm|upperarm_l)(_\d+)?$/i,
-  lowerArmL: /^(mixamorig:?LeftForeArm|bone_LeftForeArm|lowerarm_l)(_\d+)?$/i,
-  handL: /^(mixamorig:?LeftHand|bone_LeftHand|hand_l)(_\d+)?$/i,
-  clavR: /^(mixamorig:?RightShoulder|bone_RightClav|clavicle_r)(_\d+)?$/i,
-  upperArmR: /^(mixamorig:?RightArm|bone_RightArm|upperarm_r)(_\d+)?$/i,
-  lowerArmR: /^(mixamorig:?RightForeArm|bone_RightForeArm|lowerarm_r)(_\d+)?$/i,
-  handR: /^(mixamorig:?RightHand|bone_RightHand|hand_r)(_\d+)?$/i,
-  thighL: /^(mixamorig:?LeftUpLeg|bone_LeftLegUpper|thigh_l)(_\d+)?$/i,
-  calfL: /^(mixamorig:?LeftLeg|bone_LeftLeg|calf_l)(_\d+)?$/i,
-  footL: /^(mixamorig:?LeftFoot|bone_LeftAnkle|foot_l)(_\d+)?$/i,
-  toeL: /^(mixamorig:?LeftToeBase|bone_LeftToe|ball_l)(_\d+)?$/i,
-  thighR: /^(mixamorig:?RightUpLeg|bone_RightLegUpper|thigh_r)(_\d+)?$/i,
-  calfR: /^(mixamorig:?RightLeg|bone_RightLeg|calf_r)(_\d+)?$/i,
-  footR: /^(mixamorig:?RightFoot|bone_RightAnkle|foot_r)(_\d+)?$/i,
-  toeR: /^(mixamorig:?RightToeBase|bone_RightToe|ball_r)(_\d+)?$/i,
+  hips: /^((mixamorig:?)?Hips|bone_Hips|pelvis)(_\d+)?$/i,
+  spine: /^((mixamorig:?)?Spine|bone_Spine|spine_01)(_\d+)?$/i,
+  spine1: /^((mixamorig:?)?Spine1|bone_Spine1|spine_02)(_\d+)?$/i,
+  spine2: /^((mixamorig:?)?Spine2|spine_03|spine_04|spine_05)(_\d+)?$/i,
+  neck: /^((mixamorig:?)?Neck|bone_Neck|neck_01)(_\d+)?$/i,
+  head: /^((mixamorig:?)?Head|bone_Head|head)(_\d+)?$/i,
+  clavL: /^((mixamorig:?)?LeftShoulder|bone_LeftClav|clavicle_l)(_\d+)?$/i,
+  upperArmL: /^((mixamorig:?)?LeftArm|bone_LeftArm|upperarm_l)(_\d+)?$/i,
+  lowerArmL: /^((mixamorig:?)?LeftForeArm|bone_LeftForeArm|lowerarm_l)(_\d+)?$/i,
+  handL: /^((mixamorig:?)?LeftHand|bone_LeftHand|hand_l)(_\d+)?$/i,
+  clavR: /^((mixamorig:?)?RightShoulder|bone_RightClav|clavicle_r)(_\d+)?$/i,
+  upperArmR: /^((mixamorig:?)?RightArm|bone_RightArm|upperarm_r)(_\d+)?$/i,
+  lowerArmR: /^((mixamorig:?)?RightForeArm|bone_RightForeArm|lowerarm_r)(_\d+)?$/i,
+  handR: /^((mixamorig:?)?RightHand|bone_RightHand|hand_r)(_\d+)?$/i,
+  thighL: /^((mixamorig:?)?LeftUpLeg|bone_LeftLegUpper|thigh_l)(_\d+)?$/i,
+  calfL: /^((mixamorig:?)?LeftLeg|bone_LeftLeg|calf_l)(_\d+)?$/i,
+  footL: /^((mixamorig:?)?LeftFoot|bone_LeftAnkle|foot_l)(_\d+)?$/i,
+  toeL: /^((mixamorig:?)?LeftToeBase|bone_LeftToe|ball_l)(_\d+)?$/i,
+  thighR: /^((mixamorig:?)?RightUpLeg|bone_RightLegUpper|thigh_r)(_\d+)?$/i,
+  calfR: /^((mixamorig:?)?RightLeg|bone_RightLeg|calf_r)(_\d+)?$/i,
+  footR: /^((mixamorig:?)?RightFoot|bone_RightAnkle|foot_r)(_\d+)?$/i,
+  toeR: /^((mixamorig:?)?RightToeBase|bone_RightToe|ball_r)(_\d+)?$/i,
 };
 
 function findCanonicalBones(root) {
@@ -1766,6 +1456,402 @@ function applyCanonicalPoseToRig(targetRigOrBones, targetCharRoot, deltas, hipDe
   }
 }
 
+// Axis-agnostic anti-T-pose guard: lowers horizontally splayed arms (e.g. Wolf3D / Berg GLBs)
+// directly in char-root space so it works identically regardless of bone local axes.
+const _atpRootInvM = new THREE.Matrix4();
+const _atpRootQInv = new THREE.Quaternion();
+const _atpPosA = new THREE.Vector3();
+const _atpPosB = new THREE.Vector3();
+const _atpCurDir = new THREE.Vector3();
+const _atpDesDir = new THREE.Vector3();
+const _atpFixQ = new THREE.Quaternion();
+const _atpCurWorldQ = new THREE.Quaternion();
+const _atpParentWorldQ = new THREE.Quaternion();
+const _atpDesiredWorldQ = new THREE.Quaternion();
+const _atpTmpPos = new THREE.Vector3();
+const _atpTmpScale = new THREE.Vector3();
+
+function applyAntiTPoseToRig(targetRigOrBones, targetCharRoot, thresholdY = -0.94, relaxForearm = true) {
+  if (!targetRigOrBones || !targetCharRoot) return;
+  const targetBones = targetRigOrBones.bones ? targetRigOrBones.bones : targetRigOrBones;
+  if (!targetBones) return;
+  targetCharRoot.updateWorldMatrix(true, true);
+  _atpRootInvM.copy(targetCharRoot.matrixWorld).invert();
+  targetCharRoot.matrixWorld.decompose(_atpTmpPos, _atpRootQInv, _atpTmpScale);
+  _atpRootQInv.invert();
+
+  const pairs = [
+    ["upperArmL", "lowerArmL", "handL"],
+    ["upperArmR", "lowerArmR", "handR"],
+  ];
+  for (let i = 0; i < pairs.length; i++) {
+    const uInfo = targetBones[pairs[i][0]];
+    const lInfo = targetBones[pairs[i][1]];
+    if (!uInfo || !lInfo || !uInfo.bone || !lInfo.bone || !uInfo.bone.parent) continue;
+
+    const sideSign = uInfo.restCharPos && Math.abs(uInfo.restCharPos.x) > 0.01
+      ? (uInfo.restCharPos.x >= 0 ? 1 : -1)
+      : (i === 0 ? 1 : -1);
+
+    _atpPosA.setFromMatrixPosition(uInfo.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+    _atpPosB.setFromMatrixPosition(lInfo.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+    _atpCurDir.subVectors(_atpPosB, _atpPosA);
+    if (_atpCurDir.lengthSq() < 1e-6) continue;
+    _atpCurDir.normalize();
+
+    if (_atpCurDir.y > thresholdY || Math.abs(_atpCurDir.x) > 0.24) {
+      // Tuck arms cleanly alongside torso (fixes both T-pose and Wolf3D/Berg wide A-pose!)
+      _atpDesDir.set(sideSign * 0.14, -0.985, 0.08).normalize();
+      _atpFixQ.setFromUnitVectors(_atpCurDir, _atpDesDir);
+
+      uInfo.bone.matrixWorld.decompose(_atpTmpPos, _atpCurWorldQ, _atpTmpScale);
+      const curCharQ = _atpCurWorldQ.premultiply(_atpRootQInv);
+      _atpDesiredWorldQ.copy(_atpFixQ).multiply(curCharQ);
+      uInfo.bone.parent.matrixWorld.decompose(_atpTmpPos, _atpParentWorldQ, _atpTmpScale);
+      _atpParentWorldQ.premultiply(_atpRootQInv).invert();
+      uInfo.bone.quaternion.copy(_atpParentWorldQ).multiply(_atpDesiredWorldQ);
+      uInfo.bone.updateMatrix();
+      uInfo.bone.updateWorldMatrix(false, true);
+    }
+
+    // Relax forearm independently so elbows stay sleekly bent forward instead of flaring out
+    const hInfo = targetBones[pairs[i][2]];
+    if (relaxForearm && hInfo && hInfo.bone && lInfo.bone.parent) {
+      _atpPosA.setFromMatrixPosition(lInfo.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+      _atpPosB.setFromMatrixPosition(hInfo.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+      _atpCurDir.subVectors(_atpPosB, _atpPosA);
+      if (_atpCurDir.lengthSq() > 1e-6) {
+        _atpCurDir.normalize();
+        if (_atpCurDir.y > -0.96 || Math.abs(_atpCurDir.x) > 0.20) {
+          _atpDesDir.set(sideSign * 0.05, -0.955, 0.27).normalize();
+          _atpFixQ.setFromUnitVectors(_atpCurDir, _atpDesDir);
+          lInfo.bone.matrixWorld.decompose(_atpTmpPos, _atpCurWorldQ, _atpTmpScale);
+          const lCharQ = _atpCurWorldQ.premultiply(_atpRootQInv);
+          _atpDesiredWorldQ.copy(_atpFixQ).multiply(lCharQ);
+          lInfo.bone.parent.matrixWorld.decompose(_atpTmpPos, _atpParentWorldQ, _atpTmpScale);
+          _atpParentWorldQ.premultiply(_atpRootQInv).invert();
+          lInfo.bone.quaternion.copy(_atpParentWorldQ).multiply(_atpDesiredWorldQ);
+          lInfo.bone.updateMatrix();
+          lInfo.bone.updateWorldMatrix(false, true);
+        }
+      }
+    }
+  }
+}
+
+// Axis-agnostic heroic low-ready / showcase weapon hold pose for GLB heroes in the lobby/menu.
+// Aimed directly in char-root space so Berg (both skins) & Defier grip rifles/SMGs/katanas cleanly!
+function _aimBoneSegmentCharSpace(bone, childBone, targetCharRoot, desDir) {
+  if (!bone || !childBone || !bone.parent) return;
+  _atpPosA.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(_atpRootInvM);
+  _atpPosB.setFromMatrixPosition(childBone.matrixWorld).applyMatrix4(_atpRootInvM);
+  _atpCurDir.subVectors(_atpPosB, _atpPosA);
+  if (_atpCurDir.lengthSq() < 1e-6) return;
+  _atpCurDir.normalize();
+  _atpDesDir.copy(desDir).normalize();
+  _atpFixQ.setFromUnitVectors(_atpCurDir, _atpDesDir);
+
+  bone.matrixWorld.decompose(_atpTmpPos, _atpCurWorldQ, _atpTmpScale);
+  const curCharQ = _atpCurWorldQ.premultiply(_atpRootQInv);
+  _atpDesiredWorldQ.copy(_atpFixQ).multiply(curCharQ);
+  bone.parent.matrixWorld.decompose(_atpTmpPos, _atpParentWorldQ, _atpTmpScale);
+  _atpParentWorldQ.premultiply(_atpRootQInv).invert();
+  bone.quaternion.copy(_atpParentWorldQ).multiply(_atpDesiredWorldQ);
+  bone.updateMatrix();
+  bone.updateWorldMatrix(false, true);
+}
+
+function applyLobbyWeaponHoldPose(targetRigOrBones, targetCharRoot, profile, weaponMount, t = 0) {
+  if (!targetRigOrBones || !targetCharRoot) return;
+  const targetBones = targetRigOrBones.bones ? targetRigOrBones.bones : targetRigOrBones;
+  if (!targetBones) return;
+  targetCharRoot.updateWorldMatrix(true, true);
+  _atpRootInvM.copy(targetCharRoot.matrixWorld).invert();
+  targetCharRoot.matrixWorld.decompose(_atpTmpPos, _atpRootQInv, _atpTmpScale);
+  _atpRootQInv.invert();
+
+  const sway = Math.sin(t * 1.65) * 0.018;
+  const breath = Math.sin(t * 1.9) * 0.010;
+  const uR = targetBones.upperArmR;
+  const lR = targetBones.lowerArmR;
+  const hR = targetBones.handR;
+  const uL = targetBones.upperArmL;
+  const lL = targetBones.lowerArmL;
+  const hL = targetBones.handL;
+  const rSign = (uR && uR.restCharPos && uR.restCharPos.x >= 0) ? 1 : -1;
+  const lSign = -rSign;
+
+  if (profile === "melee") {
+    // Heroic katana-ready stance: right hand raised forward-side, left hand poised relaxed
+    if (uR && lR) _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.28, y: -0.78, z: 0.56 + sway });
+    if (lR && hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: rSign * 0.06, y: 0.22 + sway, z: 0.96 });
+    if (uL && lL) _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.20, y: -0.94, z: 0.22 });
+    if (lL && hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: lSign * 0.08, y: -0.82, z: 0.56 });
+    if (weaponMount && hR && hR.bone) {
+      targetCharRoot.updateWorldMatrix(true, true);
+      _atpPosA.setFromMatrixPosition(hR.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+      weaponMount.position.set(_atpPosA.x, _atpPosA.y + 0.02 + breath, _atpPosA.z + 0.02);
+      weaponMount.rotation.set(-0.62 + sway * 0.6, rSign * 0.22, rSign * -0.18);
+    }
+    return;
+  }
+
+  // Tactical low-ready two-handed chest carry (rifle / SMG / DMR / sniper / shotgun / LMG)
+  if (uR && lR) _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.24, y: -0.84, z: 0.48 });
+  if (lR && hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: lSign * 0.16, y: -0.14 + sway, z: 0.96 });
+  if (uL && lL) _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.18, y: -0.78, z: 0.58 });
+  if (lL && hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: rSign * 0.46, y: 0.02 + sway, z: 0.88 });
+
+  if (weaponMount && hR && hR.bone) {
+    targetCharRoot.updateWorldMatrix(true, true);
+    _atpPosA.setFromMatrixPosition(hR.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+    const isShort = profile === "smg" || profile === "pistol";
+    // Seat grip directly inside right palm with barrel angled heroically across the chest
+    weaponMount.position.set(
+      _atpPosA.x + lSign * 0.01,
+      _atpPosA.y + 0.015 + breath,
+      _atpPosA.z + 0.03
+    );
+    weaponMount.rotation.set(
+      (isShort ? -0.18 : -0.24) + sway * 0.45,
+      rSign * (isShort ? -0.52 : -0.62),
+      rSign * 0.08
+    );
+  }
+}
+
+const _mgTmpDir = new THREE.Vector3();
+const _mgForegrip = new THREE.Vector3();
+const _mgElbowPos = new THREE.Vector3();
+const _mgHandPos = new THREE.Vector3();
+const _mgKickBack = new THREE.Vector3();
+
+// Axis-agnostic Free Fire-style combat pose + live right-palm weapon seating & left-hand foregrip IK.
+// Guarantees Berg Clay, Berg Masculino, and Defier's Anthem all grip rifles/SMGs/shotguns/katanas cleanly.
+function applyMatchWeaponGripPose(targetRigOrBones, targetCharRoot, opts, weaponMount) {
+  if (!targetRigOrBones || !targetCharRoot) return false;
+  const targetBones = targetRigOrBones.bones ? targetRigOrBones.bones : targetRigOrBones;
+  if (!targetBones) return false;
+
+  const uR = targetBones.upperArmR;
+  const lR = targetBones.lowerArmR;
+  const hR = targetBones.handR;
+  const uL = targetBones.upperArmL;
+  const lL = targetBones.lowerArmL;
+  const hL = targetBones.handL;
+  if (!uR || !lR || !uL || !lL) return false;
+
+  if (opts.isThrowing) return false;
+
+  targetCharRoot.updateWorldMatrix(true, true);
+  _atpRootInvM.copy(targetCharRoot.matrixWorld).invert();
+  targetCharRoot.matrixWorld.decompose(_atpTmpPos, _atpRootQInv, _atpTmpScale);
+  _atpRootQInv.invert();
+
+  const rSign = (uR.restCharPos && uR.restCharPos.x >= 0) ? 1 : -1;
+  const lSign = -rSign;
+  const t = opts.t || 0;
+  const ads = opts.ads || 0;
+  const recoil = opts.recoil || 0;
+  const pitch = opts.pitch || 0;
+  const moveAmt = opts.moveAmt || 0;
+  const cycle = opts.cycle || 0;
+  const swayAmp = THREE.MathUtils.lerp(1.0, 0.22, ads);
+  const breath = Math.sin(t * 2.1) * 0.008 * swayAmp;
+  const strideX = Math.cos(t * (opts.cadence || 11.6) * 0.5) * Math.min(1, moveAmt) * 0.018 * swayAmp;
+  const strideY = Math.sin(t * (opts.cadence || 11.6)) * Math.min(1, moveAmt) * 0.014 * swayAmp;
+
+  // 1) Freefall skydiving wide arched pose
+  if (opts.isFreefall) {
+    const flutter = Math.sin(t * 7.4) * 0.08;
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.86, y: 0.22 + flutter, z: -0.42 });
+    if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: rSign * 0.68, y: 0.52 + flutter, z: 0.48 });
+    _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.86, y: 0.22 - flutter, z: -0.42 });
+    if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: lSign * 0.68, y: 0.52 - flutter, z: 0.48 });
+    return true;
+  }
+
+  // 2) Parachute overhead steering toggle grip
+  if (opts.isParachute) {
+    const steer = opts.strafe || 0;
+    const pull = opts.fwd || 0;
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.38, y: 0.86 - steer * 0.08, z: 0.32 + pull * 0.12 });
+    if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: lSign * 0.10, y: 0.96, z: 0.24 });
+    _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.38, y: 0.86 + steer * 0.08, z: 0.32 + pull * 0.12 });
+    if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: rSign * 0.10, y: 0.96, z: 0.24 });
+    return true;
+  }
+
+  // 3) Unarmed (fists) athletic stance / sprint arm pump / punch
+  if (!opts.hasWeapon) {
+    if (opts.aiming || recoil > 0.04) {
+      const punch = recoil * 0.55;
+      _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.18, y: -0.35 + punch * 0.35, z: 0.92 });
+      if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: lSign * 0.16, y: 0.18 + punch * 0.2, z: 0.96 });
+      _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.22, y: -0.45, z: 0.86 });
+      if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: rSign * 0.24, y: 0.38, z: 0.88 });
+    } else if (moveAmt > 0.12) {
+      const amp = opts.isSprinting ? 0.62 : 0.38;
+      const rFwd = THREE.MathUtils.clamp(0.18 + cycle * amp, -0.58, 0.84);
+      const lFwd = THREE.MathUtils.clamp(0.18 - cycle * amp, -0.58, 0.84);
+      _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.18, y: -0.88, z: rFwd });
+      if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: rSign * 0.05, y: opts.isSprinting ? -0.18 : -0.48, z: 0.88 + Math.max(0, rFwd) * 0.2 });
+      _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.18, y: -0.88, z: lFwd });
+      if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: lSign * 0.05, y: opts.isSprinting ? -0.18 : -0.48, z: 0.88 + Math.max(0, lFwd) * 0.2 });
+    } else {
+      // Relaxed athletic idle (never slams arms stiffly flat!)
+      const bSway = Math.sin(t * 2.0) * 0.025;
+      _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.18, y: -0.96, z: 0.18 + bSway });
+      if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: rSign * 0.08, y: -0.78, z: 0.62 + bSway });
+      _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.18, y: -0.96, z: 0.18 - bSway });
+      if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: lSign * 0.08, y: -0.78, z: 0.62 - bSway });
+    }
+    return true;
+  }
+
+  const att = opts.att;
+  const profile = (att && att.profile) || "rifle";
+  const isShort = profile === "smg" || profile === "pistol";
+  const isHeavy = profile === "sniper" || profile === "shotgun" || profile === "lmg";
+  const proneCompX = opts.useProneRootTilt ? -opts.proneBlend * (Math.PI * 0.46) : 0;
+
+  // 4) Katana / Melee blade guard & slash swing
+  if (profile === "melee") {
+    const slash = recoil;
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, {
+      x: rSign * THREE.MathUtils.lerp(0.32, 0.05, slash),
+      y: THREE.MathUtils.lerp(-0.68, -0.22, slash) + cycle * 0.08,
+      z: THREE.MathUtils.lerp(0.64, 0.96, slash),
+    });
+    if (hR) {
+      _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, {
+        x: THREE.MathUtils.lerp(rSign * 0.12, lSign * 0.58, slash),
+        y: THREE.MathUtils.lerp(0.34, -0.24, slash) + pitch * 0.45,
+        z: 0.92,
+      });
+    }
+    _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.24, y: -0.84, z: 0.48 - cycle * 0.12 });
+    if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: lSign * 0.10, y: -0.58, z: 0.80 });
+    if (weaponMount && hR && hR.bone) {
+      targetCharRoot.updateWorldMatrix(true, true);
+      _atpPosA.setFromMatrixPosition(hR.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+      weaponMount.position.set(_atpPosA.x, _atpPosA.y + 0.015 + breath, _atpPosA.z + 0.02);
+      weaponMount.rotation.set(
+        -0.58 + slash * 1.45 - pitch * 0.55 + proneCompX,
+        rSign * (0.20 - slash * 0.85),
+        rSign * (-0.18 + slash * 0.65)
+      );
+    }
+    return true;
+  }
+
+  // 5) Firearms (AR / SMG / DMR / Sniper / Shotgun / LMG) — crisp Free Fire two-handed stances
+  const aimActive = ads > 0.08 || recoil > 0.04;
+  const reloading = !!opts.reloading;
+  const reloadPhase = reloading ? (Math.sin(t * 7.2) * 0.5 + 0.5) : 0;
+  const reloadTilt = opts.reloadTilt || 0;
+  const reloadRoll = opts.reloadRoll || 0;
+  const swapDip = opts.swapDip || 0;
+  const kickDist = recoil * (att ? att.recoilKick : 0.08);
+  const riseAng = recoil * (att ? att.recoilRise : 0.14);
+  const twistY = opts.twistY || 0;
+  const flinchX = opts.flinchX || 0;
+
+  if (opts.proning && !reloading) {
+    // Prone rifle brace: arms extended forward flush with ground, rifle level
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.24, y: 0.04, z: 0.96 });
+    if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: lSign * 0.12, y: 0.06, z: 0.98 });
+  } else if (reloading) {
+    // Reload stance: bring rifle inward across chest while left hand swaps mag
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.28, y: -0.74, z: 0.60 });
+    if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: lSign * 0.20, y: -0.18, z: 0.96 });
+  } else if (opts.isSprinting && !aimActive) {
+    // Iconic Free Fire diagonal chest-carry sprint!
+    const sPump = cycle * 0.12;
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * 0.28, y: -0.68 + sPump * 0.5, z: 0.68 });
+    if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: lSign * 0.28, y: 0.12 + sPump, z: 0.94 });
+  } else {
+    // Blend smoothly from tactical low-ready carry -> tight shoulder ADS!
+    const rUpX = THREE.MathUtils.lerp(0.28, 0.20, ads);
+    const rUpY = THREE.MathUtils.lerp(-0.62, -0.26, ads) + Math.max(0, pitch) * 0.28;
+    const rUpZ = THREE.MathUtils.lerp(0.74, 0.94, ads);
+    const rLoX = THREE.MathUtils.lerp(lSign * 0.18, lSign * 0.09, ads);
+    const rLoY = THREE.MathUtils.lerp(-0.04, 0.14, ads) + pitch * 0.42 + riseAng * 0.35 + cycle * (aimActive ? 0.01 : 0.04);
+    const rLoZ = THREE.MathUtils.lerp(0.98, 0.97, ads);
+
+    _aimBoneSegmentCharSpace(uR.bone, lR.bone, targetCharRoot, { x: rSign * rUpX, y: rUpY, z: rUpZ });
+    if (hR) _aimBoneSegmentCharSpace(lR.bone, hR.bone, targetCharRoot, { x: rLoX, y: rLoY, z: rLoZ });
+  }
+
+  // Seat weaponMount directly inside the live right hand palm
+  if (weaponMount && hR && hR.bone) {
+    targetCharRoot.updateWorldMatrix(true, true);
+    _mgHandPos.setFromMatrixPosition(hR.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+
+    const sprintCantX = (opts.isSprinting && !aimActive && !reloading) ? (att ? att.sprintCantX : 0.22) : 0;
+    const sprintCantY = (opts.isSprinting && !aimActive && !reloading) ? (rSign * -0.52) : 0;
+    const sprintCantZ = (opts.isSprinting && !aimActive && !reloading) ? (rSign * 0.12) : 0;
+
+    // Weapon aims straight along +Z toward the crosshair (adjusted smoothly for pitch, recoil, sprint, reload, prone)
+    const rx = -pitch * 0.88 - riseAng + flinchX * 0.32 + reloadTilt + swapDip * 0.52 - sprintCantX + proneCompX;
+    const ry = THREE.MathUtils.lerp(rSign * -0.06, 0, ads) + twistY * 0.28 + sprintCantY;
+    const rz = reloadRoll + sprintCantZ;
+    weaponMount.rotation.set(rx, ry, rz);
+
+    // Recoil pushes strictly backward along weapon's barrel axis (-Z)
+    _mgKickBack.set(0, 0, -kickDist).applyQuaternion(weaponMount.quaternion);
+
+    weaponMount.position.set(
+      _mgHandPos.x + lSign * (isHeavy ? 0.014 : 0.010) + strideX + _mgKickBack.x,
+      _mgHandPos.y + 0.014 + breath + strideY + (reloading ? -0.035 : 0) - swapDip * 0.10 + _mgKickBack.y,
+      _mgHandPos.z + (isShort ? 0.018 : 0.026) + _mgKickBack.z
+    );
+    weaponMount.updateMatrix();
+  }
+
+  // Left support hand IK -> wraps straight onto weapon foregrip (or dips to magazine while reloading!)
+  targetCharRoot.updateWorldMatrix(true, true);
+  if (reloading) {
+    _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.16, y: -0.78, z: 0.60 });
+    if (hL) {
+      _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, {
+        x: rSign * 0.42,
+        y: -0.34 + reloadPhase * 0.44,
+        z: 0.84,
+      });
+    }
+  } else if (weaponMount && hL && hL.bone) {
+    const sockScale = (opts.sockScale || 0.98) * (att ? att.scale : 0.88);
+    const gp = (att && att.gripPos) ? att.gripPos : [0, 0.06, 0.09];
+    const lf = (att && att.leftHandOffset) ? att.leftHandOffset : [0, -0.025, 0.36];
+    // Transform local foregrip offset into torsoPivot local space
+    _mgForegrip.set(
+      (lf[0] - gp[0]) * sockScale,
+      (lf[1] - gp[1]) * sockScale - 0.015,
+      THREE.MathUtils.clamp((lf[2] - gp[2]) * sockScale, 0.14, 0.44)
+    );
+    _mgForegrip.applyQuaternion(weaponMount.quaternion).add(weaponMount.position);
+
+    // Position left upper arm forward and slightly tucked beneath the foregrip
+    _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, {
+      x: lSign * THREE.MathUtils.lerp(0.16, 0.08, ads),
+      y: opts.proning ? 0.02 : THREE.MathUtils.lerp(-0.68, -0.52, ads),
+      z: opts.proning ? 0.96 : THREE.MathUtils.lerp(0.72, 0.85, ads),
+    });
+
+    // Aim left forearm straight into the weapon's live foregrip point!
+    _mgElbowPos.setFromMatrixPosition(lL.bone.matrixWorld).applyMatrix4(_atpRootInvM);
+    _mgTmpDir.subVectors(_mgForegrip, _mgElbowPos);
+    if (_mgTmpDir.lengthSq() > 1e-5) {
+      _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, _mgTmpDir);
+    }
+  } else {
+    _aimBoneSegmentCharSpace(uL.bone, lL.bone, targetCharRoot, { x: lSign * 0.16, y: -0.72, z: 0.68 });
+    if (hL) _aimBoneSegmentCharSpace(lL.bone, hL.bone, targetCharRoot, { x: rSign * 0.42, y: 0.05, z: 0.90 });
+  }
+  return true;
+}
+
 // Multiply an extra anatomical Euler rotation (in canonical +Z-forward char space) onto a bone delta
 function addBoneEulerDelta(deltas, boneKey, rx, ry, rz) {
   const dq = deltas[boneKey];
@@ -2106,13 +2192,18 @@ function createSkeletalAnimationController() {
 
 const _sharedEmoteDriverPromises = new Map();
 function getSharedEmoteDriver(emoteId) {
-  const path = REAL_EMOTE_GLB_FILES[emoteId];
-  if (!path) return Promise.resolve(null);
+  const def = REAL_EMOTE_GLB_FILES[emoteId];
+  if (!def) return Promise.resolve(null);
   if (_sharedEmoteDriverPromises.has(emoteId)) {
     return _sharedEmoteDriverPromises.get(emoteId);
   }
-  const p = loadAnimatedGlbAsset(path, { targetHeight: 1.76, stripMeshes: true })
-    .then((data) => (data ? createGlbPoseDriver(data) : null));
+  const p = loadTonyEmotePackAsset().then((data) => {
+    if (!data || !data.animations || data.animations.length === 0) return null;
+    const matchClip = data.animations.find((c) => c.name && c.name.toLowerCase().includes(def.clipMatch))
+      || data.animations[def.clipIndex]
+      || data.animations[0];
+    return matchClip ? createGlbPoseDriver(data, matchClip.name) : null;
+  });
   _sharedEmoteDriverPromises.set(emoteId, p);
   return p;
 }
@@ -2728,6 +2819,7 @@ export const CHARACTER_PALETTES = {
   defiers_anthem:    { primary: 0x1e1b4b, accent: 0xa855f7, armor: 0x312e81, visor: 0x22d3ee, skin: 0xd4a373 },
   berg_clay:         { primary: 0x2d2a26, accent: 0xf59e0b, armor: 0x44403c, visor: 0xfacc15, skin: 0xd4a373 },
   berg_masculino:    { primary: 0x172554, accent: 0x38bdf8, armor: 0x1e3a8a, visor: 0x22d3ee, skin: 0xd4a373 },
+  tony:              { primary: 0x1f2937, accent: 0xe4572e, armor: 0x374151, visor: 0xfb923c, skin: 0xd4a373 },
 };
 
 // Exact measured upper-spine anchors keeping mochila_militar.glb flush with straps wrapped over the shoulders
@@ -2735,6 +2827,7 @@ const PACK_ANCHORS = {
   defiers_anthem:    { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
   berg_clay:         { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
   berg_masculino:    { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
+  tony:              { x: 0.0, y: 1.22, z: -0.13, scale: 0.90 },
   kaelen:            { x: 0.0, y: 0.36, z: -0.12, scale: 0.88 },
 };
 
@@ -2743,6 +2836,7 @@ const CHUTE_ANCHORS = {
   defiers_anthem:    { y: 1.37, z: -0.07, halfWidth: 0.165, strapH: 0.34, strapZ: 0.04 },
   berg_clay:         { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
   berg_masculino:    { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
+  tony:              { y: 1.38, z: -0.08, halfWidth: 0.175, strapH: 0.35, strapZ: 0.05 },
   kaelen:            { y: 1.36, z: -0.08, halfWidth: 0.17,  strapH: 0.34, strapZ: 0.05 },
 };
 
@@ -2775,6 +2869,7 @@ function normalizeCharId(raw) {
   if (raw === "defiers_anthem") return "defiers_anthem";
   if (raw === "berg_clay") return "berg_clay";
   if (raw === "berg_masculino") return "berg_masculino";
+  if (raw === "tony") return "tony";
   // Removed legacy characters fall back cleanly to defiers_anthem
   return "defiers_anthem";
 }
@@ -2896,11 +2991,11 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     root.add(group);
 
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.025, 8, 28),
-      new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.78 })
+      new THREE.TorusGeometry(0.36, 0.018, 8, 28),
+      new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.72 })
     );
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.9;
+    ring.position.y = 0.05;
     group.add(ring);
 
     const torsoPivot = new THREE.Group();
@@ -3050,6 +3145,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         slot.torsoPivot.updateMatrixWorld(true);
         slot.retargetRig = captureCanonicalRigData(cloned, slot.torsoPivot, false);
         slot.retargetBones = slot.retargetRig.bones;
+        // Apply immediate natural arms-down stance so Wolf3D/Berg GLBs never flash with open arms on load
+        applyAntiTPoseToRig(slot.retargetRig, slot.torsoPivot, -0.95, true);
         slot.loaded = true;
         slot.loading = false;
         try {
@@ -3065,6 +3162,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   }
   const bergClaySlot = createRiggedGlbSlot("berg_clay", CHARACTER_PALETTES.berg_clay.accent, loadBergClayAsset);
   const bergMascSlot = createRiggedGlbSlot("berg_masculino", CHARACTER_PALETTES.berg_masculino.accent, loadBergMasculinoAsset);
+  const tonySlot = createRiggedGlbSlot("tony", CHARACTER_PALETTES.tony.accent, loadTonyAsset);
   // Local per-rig cache of resolved real GLB/FBX animation drivers + priority Animation Controller
   const animController = createSkeletalAnimationController();
   const emoteDrivers = {};
@@ -3099,13 +3197,13 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (reloading) return "reload_rifle";
     if (proning) return recoil > 0.08 ? "prone_fire" : "prone_idle";
     if (crouching) return (Math.abs(yawVel) > 0.65 && speed < 0.8) ? "crouch_turn" : "crouch_idle";
-    if (recoil > 0.08) return "fire_rifle";
+    if (recoil > 0.08) return aiming ? "fire_rifle" : "shoot_fbx";
     if (aiming) return "shoot_fbx";
     if (isSprinting) return "sprint_fwd";
     if (speed > 0.7) {
       if (strafe < -0.45 && Math.abs(fwd) < 0.65) return "strafe_left";
       if (strafe > 0.45 && Math.abs(fwd) < 0.65) return "strafe_right";
-      if (fwd > 0.25 && strafe < -0.3) return "walk_fwd_left";
+      if (Math.abs(fwd) > 0.25 && Math.abs(strafe) > 0.30) return "walk_fwd_left";
       return "strafe_alt";
     }
     if (Math.abs(yawVel) > 0.75) return "turn_left_45";
@@ -3115,17 +3213,20 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (cId === "defiers_anthem") return defierSlot;
     if (cId === "berg_clay") return bergClaySlot;
     if (cId === "berg_masculino") return bergMascSlot;
+    if (cId === "tony") return tonySlot;
     return null;
   }
   function resetAllRetargetRigs() {
     resetCanonicalRigBones(defierSlot.retargetRig);
     resetCanonicalRigBones(bergClaySlot.retargetRig);
     resetCanonicalRigBones(bergMascSlot.retargetRig);
+    resetCanonicalRigBones(tonySlot.retargetRig);
     resetCanonicalRigBones(kaelenRetargetBones);
   }
   if (currentCharId === "defiers_anthem") defierSlot.ensureLoaded();
   if (currentCharId === "berg_clay") bergClaySlot.ensureLoaded();
   if (currentCharId === "berg_masculino") bergMascSlot.ensureLoaded();
+  if (currentCharId === "tony") tonySlot.ensureLoaded();
 
   // ---- Procedural Articulated Group (Kaelen — Sleek Athletic Free Fire ~1.76m Proportions) ----
   const proceduralGroup = new THREE.Group();
@@ -3531,6 +3632,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   let emoteStartMs = 0;
   let emoteEndMs = 0;
   let customChuteColorSet = false;
+  let showWeaponInLobby = false;
 
   // Optional glowing accent halo on back mount for Vault backpack skin differentiation
   const packAuraMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 });
@@ -3540,33 +3642,38 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
   proceduralPackMount.add(packAura);
 
   function syncActiveVisibility() {
-    // Always keep the player's OWN equipped character visible — and show procedural fallback while any GLB loads!
+    // Keep only the player's equipped GLB character (or a sleek loading ring while downloading) — never flash the blocky fallback robot!
     const isKaelen = currentCharId === "kaelen";
     const isDefier = currentCharId === "defiers_anthem";
     const isBergClay = currentCharId === "berg_clay";
     const isBergMasc = currentCharId === "berg_masculino";
+    const isTony = currentCharId === "tony";
     const activeSlot = getActiveSlotForChar(currentCharId);
     const slotLoaded = activeSlot ? !!activeSlot.loaded : false;
-    const showFallback = isKaelen || (activeSlot ? !slotLoaded : true);
+    const showFallback = isKaelen;
     customGroup.visible = false;
     proceduralGroup.visible = showFallback;
-    if (showFallback && !isKaelen) {
-      const p = CHARACTER_PALETTES[currentCharId] || CHARACTER_PALETTES.defiers_anthem;
-      primaryMat.color.setHex(p.primary);
-      hoodieMat.color.setHex(p.primary);
-      armorMat.color.setHex(p.armor);
-      accentMat.color.setHex(p.accent);
-      accentMat.emissive.setHex(p.accent);
-      visorMat.color.setHex(p.visor);
-      visorMat.emissive.setHex(p.visor);
-      skinMat.color.setHex(p.skin);
-    }
-    defierSlot.group.visible = isDefier && slotLoaded;
-    bergClaySlot.group.visible = isBergClay && slotLoaded;
-    bergMascSlot.group.visible = isBergMasc && slotLoaded;
+
+    defierSlot.group.visible = isDefier;
+    defierSlot.torsoPivot.visible = isDefier && defierSlot.loaded;
+    if (defierSlot.ring) defierSlot.ring.visible = isDefier && !defierSlot.loaded;
+
+    bergClaySlot.group.visible = isBergClay;
+    bergClaySlot.torsoPivot.visible = isBergClay && bergClaySlot.loaded;
+    if (bergClaySlot.ring) bergClaySlot.ring.visible = isBergClay && !bergClaySlot.loaded;
+
+    bergMascSlot.group.visible = isBergMasc;
+    bergMascSlot.torsoPivot.visible = isBergMasc && bergMascSlot.loaded;
+    if (bergMascSlot.ring) bergMascSlot.ring.visible = isBergMasc && !bergMascSlot.loaded;
+
+    tonySlot.group.visible = isTony;
+    tonySlot.torsoPivot.visible = isTony && tonySlot.loaded;
+    if (tonySlot.ring) tonySlot.ring.visible = isTony && !tonySlot.loaded;
+
     if (isDefier) defierSlot.ensureLoaded();
     if (isBergClay) bergClaySlot.ensureLoaded();
     if (isBergMasc) bergMascSlot.ensureLoaded();
+    if (isTony) tonySlot.ensureLoaded();
     rig.muzzle = slotLoaded && activeSlot ? activeSlot.muzzle : muzzle;
     applyChuteFit(currentCharId);
     if (!customChuteColorSet) {
@@ -3636,7 +3743,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     leftLegPivot,
     rightLegPivot,
     weaponMount,
-    muzzle: currentCharId === "defiers_anthem" ? defierSlot.muzzle : (currentCharId === "berg_clay" ? bergClaySlot.muzzle : (currentCharId === "berg_masculino" ? bergMascSlot.muzzle : muzzle)),
+    muzzle: currentCharId === "defiers_anthem" ? defierSlot.muzzle : (currentCharId === "berg_clay" ? bergClaySlot.muzzle : (currentCharId === "berg_masculino" ? bergMascSlot.muzzle : (currentCharId === "tony" ? tonySlot.muzzle : muzzle))),
     chute,
     materials: { primaryMat, hoodieMat, armorMat, accentMat, visorMat, skinMat, hairMat, soleMat, helmetMat, helmetAccentMat },
     weaponModel: null,
@@ -3674,10 +3781,29 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       const normalized = normalizeCharId(nextCharId);
       const changed = normalized !== currentCharId;
       currentCharId = normalized;
+      if (changed) {
+        // Clear previous character's blended pose/emote state so no stale pose bleeds onto the new rig
+        activeEmoteId = "";
+        lastEmoteApplied = false;
+        animController.reset();
+        resetAllRetargetRigs();
+        [defierSlot, bergClaySlot, bergMascSlot, tonySlot].forEach((sl) => {
+          sl.torsoPivot.position.set(0, 0, 0);
+          sl.torsoPivot.rotation.set(0, 0, 0);
+          sl.torsoPivot.scale.set(1, 1, 1);
+        });
+      }
       syncActiveVisibility();
       if (changed) {
         equipWeaponVisual(currentWeaponId);
+        const activeSlot = getActiveSlotForChar(currentCharId);
+        if (activeSlot && activeSlot.loaded && activeSlot.retargetRig) {
+          applyAntiTPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, -0.95, true);
+        }
       }
+    },
+    setShowWeaponInLobby(show) {
+      showWeaponInLobby = !!show;
     },
     setWeapon(nextWeaponId) {
       if (!nextWeaponId) return;
@@ -3693,35 +3819,44 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     },
     setWeaponSkin(nextSkinId) {
       rig.skinId = nextSkinId;
+      const activeSlot = getActiveSlotForChar(currentCharId);
+      const activeModel = activeSlot ? activeSlot.weaponModel : rig.weaponModel;
+      const wantNativeSkin = hasDedicatedWeaponSkinModel(currentWeaponId, nextSkinId);
+      const hasNativeSkin = !!(activeModel && activeModel.userData && activeModel.userData.isNativeSkinGlb);
+      if (activeModel && wantNativeSkin !== hasNativeSkin) {
+        equipWeaponVisual(currentWeaponId);
+        return;
+      }
       applyWeaponSkinToMesh(rig.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(defierSlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(bergClaySlot.weaponModel, nextSkinId);
       applyWeaponSkinToMesh(bergMascSlot.weaponModel, nextSkinId);
+      applyWeaponSkinToMesh(tonySlot.weaponModel, nextSkinId);
     },
     setBackpackVisible(visible) {
       backpackVisible = !!visible;
       defierSlot.packMount.visible = backpackVisible;
       bergClaySlot.packMount.visible = backpackVisible;
       bergMascSlot.packMount.visible = backpackVisible;
+      tonySlot.packMount.visible = backpackVisible;
       proceduralPackMount.visible = backpackVisible;
     },
     setBackpackStyle(nextBackpackId) {
-      const id = nextBackpackId || "vault_pack_default";
+      const rawId = nextBackpackId || "vault_pack_default";
+      const isNone = rawId === "vault_pack_none";
+      const isGlbCustom = GLB_BACKPACK_IDS.includes(rawId);
+      // Map any removed legacy procedural backpack ID safely to default military backpack GLB
+      const id = (isNone || isGlbCustom) ? rawId : "vault_pack_default";
       currentBackpackId = id;
-      const isNone = id === "vault_pack_none";
-      const isCustom = CUSTOM_BACKPACK_IDS.includes(id);
-      const isGlbCustom = GLB_BACKPACK_IDS.includes(id);
-      const isAnyCustom = isCustom || isGlbCustom;
+      const isAnyCustom = isGlbCustom;
       rig.setBackpackVisible(!isNone);
 
-      const syncMount = (mount, scale) => {
-        // Remove previous custom backpack meshes
+      const syncMount = (mount) => {
         for (let i = mount.children.length - 1; i >= 0; i--) {
           if (mount.children[i].userData && mount.children[i].userData.isCustomPack) {
             mount.remove(mount.children[i]);
           }
         }
-        // Toggle default GLB & fallback packs
         mount.children.forEach((child) => {
           if (child.userData && child.userData.isDefaultPack) {
             child.visible = !isAnyCustom && !isNone;
@@ -3729,18 +3864,13 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
             child.visible = !isAnyCustom && !isNone && !defaultPackLoaded;
           }
         });
-        if (isCustom) {
-          const customMesh = buildCustomBackpackMesh(id, isSoftwareGl);
-          const s = (scale || 0.9) * 1.12;
-          customMesh.scale.set(s, s, s);
-          mount.add(customMesh);
-        }
       };
 
-      syncMount(defierSlot.packMount, defierSlot.packAnchor.scale);
-      syncMount(bergClaySlot.packMount, bergClaySlot.packAnchor.scale);
-      syncMount(bergMascSlot.packMount, bergMascSlot.packAnchor.scale);
-      syncMount(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
+      syncMount(defierSlot.packMount);
+      syncMount(bergClaySlot.packMount);
+      syncMount(bergMascSlot.packMount);
+      syncMount(tonySlot.packMount);
+      syncMount(proceduralPackMount);
       proceduralPackMount.position.set(PACK_ANCHORS.kaelen.x, PACK_ANCHORS.kaelen.y, PACK_ANCHORS.kaelen.z);
 
       if (isGlbCustom) {
@@ -3762,21 +3892,12 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           attachGlb(defierSlot.packMount, defierSlot.packAnchor.scale);
           attachGlb(bergClaySlot.packMount, bergClaySlot.packAnchor.scale);
           attachGlb(bergMascSlot.packMount, bergMascSlot.packAnchor.scale);
+          attachGlb(tonySlot.packMount, tonySlot.packAnchor.scale);
           attachGlb(proceduralPackMount, PACK_ANCHORS.kaelen.scale);
         });
       }
 
-      if (id === "vault_pack_cyber") {
-        packAuraMat.color.set("#22d3ee");
-        packAura.visible = true;
-      } else if (id === "vault_pack_gold") {
-        packAuraMat.color.set("#facc15");
-        packAura.visible = true;
-      } else if (!isAnyCustom) {
-        packAura.visible = false;
-      } else {
-        packAura.visible = false;
-      }
+      packAura.visible = false;
     },
     setChuteStyle(primaryHex, accentHex, chuteId = "") {
       if (chuteId === "vault_chute_simple") {
@@ -3944,6 +4065,8 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         }
       }
       const emDrv = emActive ? ensureEmoteDriver(activeEmoteId) : null;
+      const isGlbHero = currentCharId === "defiers_anthem" || currentCharId === "berg_clay" || currentCharId === "berg_masculino" || currentCharId === "tony";
+      // Use Tony's official "Parado" (anim_rifle_idle.fbx) as the idle animation in the menu!
       const lobbyPrimaryDrv = emActive ? emDrv : idleDriver;
       const lobbyCtx = {
         dead: false,
@@ -3978,21 +4101,24 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       defierSlot.group.position.y = 0;
       bergClaySlot.group.position.y = 0;
       bergMascSlot.group.position.y = 0;
+      tonySlot.group.position.y = 0;
       proceduralPackMount.rotation.set(0, 0, 0);
       defierSlot.packMount.rotation.set(0, 0, 0);
       bergClaySlot.packMount.rotation.set(0, 0, 0);
       bergMascSlot.packMount.rotation.set(0, 0, 0);
+      tonySlot.packMount.rotation.set(0, 0, 0);
       animateCustomBackpack(proceduralPackMount, t);
 
-      if (currentCharId === "defiers_anthem" || currentCharId === "berg_clay" || currentCharId === "berg_masculino") {
+      if (isGlbHero) {
         const activeSlot = getActiveSlotForChar(currentCharId);
         activeSlot.ensureLoaded();
-        activeSlot.weaponMount.visible = false;
+        const holdingWeapon = showWeaponInLobby && !emActive && activeSlot.loaded && !!currentWeaponId;
+        activeSlot.weaponMount.visible = holdingWeapon;
         activeSlot.packMount.visible = backpackVisible;
         animateCustomBackpack(activeSlot.packMount, t);
         if (activeSlot.ring.parent === activeSlot.group) {
           activeSlot.ring.rotation.z = t * 2.2;
-          activeSlot.ring.position.y = 0.9 + Math.sin(t * 3.0) * 0.12;
+          activeSlot.ring.position.y = 0.05 + Math.sin(t * 3.0) * 0.02;
         }
         activeSlot.torsoPivot.scale.set(1, 1, 1);
         activeSlot.torsoPivot.position.set(0, 0, 0);
@@ -4000,6 +4126,15 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         if (activeSlot.retargetRig) {
           if (emActive && emDrv) lastEmoteApplied = true;
           applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, lobbyPose.deltas, lobbyPose.hipPosDelta, null, 0.30, 0.38);
+          if (!emActive) {
+            if (holdingWeapon) {
+              const att = getWeaponAttachment(currentWeaponId);
+              applyLobbyWeaponHoldPose(activeSlot.retargetRig, activeSlot.torsoPivot, att.profile, activeSlot.weaponMount, t);
+            } else if (!idleDriver) {
+              // Tuck arms cleanly only until Parado FBX driver finishes loading
+              applyAntiTPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, -0.95, true);
+            }
+          }
         }
         activeSlot.packMount.position.set(activeSlot.packAnchor.x, activeSlot.packAnchor.y + lobbyPose.hipPosDelta.y * 0.25, activeSlot.packAnchor.z);
         if (activeSlot.loaded) return;
@@ -4026,7 +4161,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
           rightLegPivot.rotation.set(0, 0, 0);
           rightKneePivot.rotation.set(0, 0, 0);
         }
-        weaponMount.visible = currentWeaponId !== "melee_fists";
+        weaponMount.visible = showWeaponInLobby && currentWeaponId !== "melee_fists";
         if (weaponMount.visible) {
           const att = getWeaponAttachment(currentWeaponId);
           const rArmX = -0.78;
@@ -4088,6 +4223,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         defierSlot.group.position.y = lift;
         bergClaySlot.group.position.y = lift;
         bergMascSlot.group.position.y = lift;
+        tonySlot.group.position.y = lift;
         return;
       }
       deathElapsed = 0;
@@ -4100,14 +4236,17 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       proneBlend = THREE.MathUtils.lerp(proneBlend, (!dropping && proning) ? 1 : 0, Math.min(1, clampedDt * 11));
       contactShadow.scale.set(1.0 + proneBlend * 0.35, 1.0 + proneBlend * 0.55, 1.0);
 
-      // Lay body flat when prone (stays flush with terrain!)
-      root.rotation.x = -proneBlend * (Math.PI * 0.46);
+      // Lay body flat BELLY-DOWN (+X rotation) when prone — skip root tilt if a real prone FBX driver is playing!
+      const hasProneDrv = proning && (!!actionDrivers.prone_idle || !!actionDrivers.prone_fire);
+      const useProneRootTilt = !dropping && proneBlend > 0.01 && !hasProneDrv;
+      root.rotation.x = useProneRootTilt ? proneBlend * (Math.PI * 0.46) : 0;
       root.rotation.z = 0;
-      const proneLift = proneBlend * 0.22;
+      const proneLift = useProneRootTilt ? proneBlend * 0.22 : 0;
       proceduralGroup.position.y = proneLift;
       defierSlot.group.position.y = proneLift;
       bergClaySlot.group.position.y = proneLift;
       bergMascSlot.group.position.y = proneLift;
+      tonySlot.group.position.y = proneLift;
 
       // Spring-damped squash/stretch physics
       const stiffness = 148;
@@ -4253,7 +4392,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         hasActionDriver: !!actionDrv,
       };
 
-      if (currentCharId === "defiers_anthem" || currentCharId === "berg_clay" || currentCharId === "berg_masculino") {
+      if (currentCharId === "defiers_anthem" || currentCharId === "berg_clay" || currentCharId === "berg_masculino" || currentCharId === "tony") {
         activeSlot.ensureLoaded();
         activeSlot.weaponMount.visible = !dropping && (currentWeaponId !== "melee_fists");
         if (activeSlot.ring.parent === activeSlot.group) {
@@ -4266,8 +4405,9 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
 
         if (activeSlot.retargetRig) {
           activeSlot.torsoPivot.position.set(0, 0, 0);
-          activeSlot.torsoPivot.rotation.set(phys.flinchX * 0.26, phys.twistY * 0.22, phys.flinchZ * 0.26);
-          applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, 0.72);
+          activeSlot.torsoPivot.rotation.set(phys.flinchX * 0.24, phys.twistY * 0.20, phys.flinchZ * 0.24);
+          const hipMaxY = (proning || crouching) ? 0.52 : 0.34;
+          applyCanonicalPoseToRig(activeSlot.retargetRig, activeSlot.torsoPivot, mPose.deltas, mPose.hipPosDelta, null, 0.22, hipMaxY);
         } else {
           activeSlot.torsoPivot.position.set(0, 0, 0);
           activeSlot.torsoPivot.rotation.set(0, 0, 0);
@@ -4284,23 +4424,59 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
         animateCustomBackpack(activeSlot.packMount, t);
 
         const ws = activeSlot.weaponSocket || WEAPON_SOCKETS.defiers_anthem;
-        const swayAmp = THREE.MathUtils.lerp(1.0, 0.28, ads);
-        const swayX = Math.cos(t * cadence * 0.5) * Math.min(1, moveAmt) * 0.022 * swayAmp - phys.twistY * 0.06;
-        const swayY = Math.sin(t * cadence) * Math.min(1, moveAmt) * 0.016 * swayAmp + Math.sin(t * 2.1) * 0.006 * swayAmp;
-        const sprintShiftX = isSprinting ? -0.08 : 0;
-        const sprintShiftY = isSprinting ? -0.04 : 0;
-        const kickZ = recoil * att.recoilKick;
+        const hasWeapon = !dropping && (currentWeaponId !== "melee_fists");
+        const gripped = activeSlot.retargetRig
+          ? applyMatchWeaponGripPose(
+              activeSlot.retargetRig,
+              activeSlot.torsoPivot,
+              {
+                t,
+                cadence,
+                moveAmt,
+                cycle,
+                ads,
+                aiming,
+                recoil,
+                pitch: pitchClamp,
+                reloading,
+                reloadTilt,
+                reloadRoll,
+                swapDip,
+                isSprinting,
+                isFreefall,
+                isParachute,
+                isThrowing,
+                proning,
+                proneBlend,
+                useProneRootTilt,
+                strafe,
+                fwd,
+                twistY: phys.twistY,
+                flinchX: phys.flinchX,
+                att,
+                hasWeapon,
+                sockScale: ws.scale || 0.98,
+              },
+              activeSlot.weaponMount
+            )
+          : false;
 
-        activeSlot.weaponMount.position.set(
-          THREE.MathUtils.lerp(ws.x, ws.adsX, ads) + swayX + sprintShiftX,
-          THREE.MathUtils.lerp(ws.y, ws.adsY, ads) + swayY + reloadDrop - swapDip * 0.26 + sprintShiftY,
-          THREE.MathUtils.lerp(ws.z, ws.adsZ, ads) - kickZ + Math.sin(pitchClamp) * 0.05
-        );
-        activeSlot.weaponMount.rotation.set(
-          -pitchClamp * 0.88 - recoil * att.recoilRise + phys.flinchX * 0.35 + reloadTilt + swapDip * 0.65 + (isSprinting ? att.sprintCantX : 0) + proneBlend * (Math.PI * 0.42),
-          -0.02 + phys.twistY * 0.4 + (isSprinting ? att.sprintCantY : 0),
-          reloadRoll
-        );
+        if (!gripped && hasWeapon) {
+          const swayAmp = THREE.MathUtils.lerp(1.0, 0.28, ads);
+          const swayX = Math.cos(t * cadence * 0.5) * Math.min(1, moveAmt) * 0.022 * swayAmp - phys.twistY * 0.06;
+          const swayY = Math.sin(t * cadence) * Math.min(1, moveAmt) * 0.016 * swayAmp + Math.sin(t * 2.1) * 0.006 * swayAmp;
+          const kickZ = recoil * att.recoilKick;
+          activeSlot.weaponMount.position.set(
+            THREE.MathUtils.lerp(ws.x, ws.adsX, ads) + swayX,
+            THREE.MathUtils.lerp(ws.y, ws.adsY, ads) + swayY + reloadDrop - swapDip * 0.16,
+            THREE.MathUtils.lerp(ws.z, ws.adsZ, ads) - kickZ + Math.sin(pitchClamp) * 0.05
+          );
+          activeSlot.weaponMount.rotation.set(
+            -pitchClamp * 0.88 - recoil * att.recoilRise + phys.flinchX * 0.35 + reloadTilt + swapDip * 0.55 - (isSprinting ? att.sprintCantX : 0) - (useProneRootTilt ? proneBlend * (Math.PI * 0.46) : 0),
+            0.04 + phys.twistY * 0.35 + (isSprinting ? 0.50 : 0),
+            reloadRoll
+          );
+        }
         if (activeSlot.loaded) return;
       }
 
@@ -4427,6 +4603,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
     if (currentCharId === "defiers_anthem") return defierSlot.weaponId || "";
     if (currentCharId === "berg_clay") return bergClaySlot.weaponId || "";
     if (currentCharId === "berg_masculino") return bergMascSlot.weaponId || "";
+    if (currentCharId === "tony") return tonySlot.weaponId || "";
     return rig.weaponId || "";
   }
 
@@ -4444,10 +4621,11 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       if (key === "defiers_anthem") return { obj: defierSlot, mount: defierSlot.weaponMount, muzzleRef: defierSlot.muzzle };
       if (key === "berg_clay") return { obj: bergClaySlot, mount: bergClaySlot.weaponMount, muzzleRef: bergClaySlot.muzzle };
       if (key === "berg_masculino") return { obj: bergMascSlot, mount: bergMascSlot.weaponMount, muzzleRef: bergMascSlot.muzzle };
+      if (key === "tony") return { obj: tonySlot, mount: tonySlot.weaponMount, muzzleRef: tonySlot.muzzle };
       return { obj: rig, mount: weaponMount, muzzleRef: muzzle };
     };
 
-    const allKeys = ["kaelen", "defiers_anthem", "berg_clay", "berg_masculino"];
+    const allKeys = ["kaelen", "defiers_anthem", "berg_clay", "berg_masculino", "tony"];
     allKeys.forEach((key) => {
       const { obj, mount, muzzleRef } = mountForChar(key);
       if (key !== currentCharId) {
@@ -4475,7 +4653,6 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       if (!packMesh) return;
       defaultPackLoaded = true;
       const showDefault = currentBackpackId !== "vault_pack_none"
-        && !CUSTOM_BACKPACK_IDS.includes(currentBackpackId)
         && !GLB_BACKPACK_IDS.includes(currentBackpackId);
       const attach = (slot, targetScale) => {
         const p = packMesh.clone(true);
@@ -4487,6 +4664,7 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
       attach(defierSlot, defierSlot.packAnchor.scale);
       attach(bergClaySlot, bergClaySlot.packAnchor.scale);
       attach(bergMascSlot, bergMascSlot.packAnchor.scale);
+      attach(tonySlot, tonySlot.packAnchor.scale);
       const pKaelen = packMesh.clone(true);
       pKaelen.userData.isDefaultPack = true;
       pKaelen.visible = showDefault;
@@ -4502,185 +4680,209 @@ export function createOperatorRig(charId = "defiers_anthem", skinId = "skin_defa
 }
 
 export function createTransportPlane() {
+  // Sleek tactical cargo transport jet — Solaris Air Force C-170 Valkyrie
   const plane = new THREE.Group();
+  plane.name = "solaris_c170_transport_jet";
 
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.55 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.7 });
-  const stripeMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b, roughness: 0.35, metalness: 0.35, emissive: 0xf59e0b, emissiveIntensity: 0.2
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x3b495c, roughness: 0.42, metalness: 0.56 });
+  const hullLightMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.38, metalness: 0.48 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.44, metalness: 0.72 });
+  const accentAmberMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b, roughness: 0.32, metalness: 0.38, emissive: 0xf59e0b, emissiveIntensity: 0.24
   });
-  const glowCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8, roughness: 0.10, metalness: 0.88, emissive: 0x0284c7, emissiveIntensity: 0.55
+  });
+  const rampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92 });
+  const rampBeamMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
   const glowRed = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const glowGreen = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const glowWhite = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const burnerMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.82, depthWrite: false });
+  const trailMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
+  const wingTrailMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
 
-  // Main fuselage
-  const fuse = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4.2, 18.0), hullMat);
-  fuse.castShadow = true;
-  plane.add(fuse);
+  // Sculpted tapered fuselage along +Z
+  const fuseCore = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 16.5, 16), hullMat);
+  fuseCore.rotation.x = Math.PI / 2;
+  fuseCore.scale.set(1.06, 1.0, 0.92);
+  fuseCore.position.set(0, 0.15, 0.5);
+  fuseCore.castShadow = !globalSoftwareGl;
+  plane.add(fuseCore);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.2, 8), darkMat);
-  nose.rotation.x = Math.PI / 2;
-  nose.position.z = 11.5;
-  plane.add(nose);
+  // Dorsal spine fairing & tactical SATCOM hump
+  const dorsal = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.95, 14.2), hullLightMat);
+  dorsal.position.set(0, 2.15, -0.3);
+  plane.add(dorsal);
+  const satcom = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.45, 12), darkMat);
+  satcom.position.set(0, 2.75, 4.2);
+  plane.add(satcom);
 
-  const cockpitGlass = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.6), glowCyan);
-  cockpitGlass.position.set(0, 1.25, 9.2);
-  plane.add(cockpitGlass);
+  // Tapered tail cone (open rear cargo bay)
+  const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 2.35, 6.2, 14), hullMat);
+  tailCone.rotation.x = Math.PI / 2;
+  tailCone.scale.set(1.04, 1.0, 0.86);
+  tailCone.position.set(0, 0.55, -10.5);
+  plane.add(tailCone);
 
-  // Orange livery stripes
-  const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 16.5), stripeMat);
-  stripeL.position.set(-2.45, 0.2, -0.5);
-  plane.add(stripeL);
-  const stripeR = stripeL.clone();
-  stripeR.position.x = 2.45;
-  plane.add(stripeR);
+  // Aerodynamic nose + radome tip
+  const noseUpper = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 2.35, 4.4, 16), hullLightMat);
+  noseUpper.rotation.x = Math.PI / 2;
+  noseUpper.scale.set(1.05, 1.0, 0.86);
+  noseUpper.position.set(0, -0.05, 10.6);
+  plane.add(noseUpper);
 
-  // Open rear ramp glow
-  const rampGlow = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.2, 0.3), stripeMat);
-  rampGlow.position.set(0, -0.5, -9.05);
-  plane.add(rampGlow);
+  const radome = new THREE.Mesh(new THREE.SphereGeometry(1.36, 16, 12), darkMat);
+  radome.scale.set(1.02, 0.84, 1.65);
+  radome.position.set(0, -0.25, 12.6);
+  plane.add(radome);
 
-  // High wings
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(26.0, 0.55, 4.2), hullMat);
-  wing.position.set(0, 2.1, 1.4);
-  wing.castShadow = true;
-  plane.add(wing);
+  // Wrap-around glowing cockpit windshield
+  const cockpitVisor = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.88, 1.8, 12, 1, false, -Math.PI * 0.42, Math.PI * 0.84), glassMat);
+  cockpitVisor.rotation.x = Math.PI * 0.36;
+  cockpitVisor.position.set(0, 1.28, 10.15);
+  plane.add(cockpitVisor);
 
-  // Tail fin + horizontal stabilizer
-  const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.8, 3.8), stripeMat);
-  tailFin.position.set(0, 4.2, -7.8);
+  // Side fuselage Solaris livery stripes
+  [-2.52, 2.52].forEach((sx) => {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.65, 16.0), accentAmberMat);
+    stripe.position.set(sx, 0.35, 0.5);
+    plane.add(stripe);
+    const bellySponson = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 7.6, 10), darkMat);
+    bellySponson.rotation.x = Math.PI / 2;
+    bellySponson.position.set(sx * 0.84, -1.55, 0.8);
+    plane.add(bellySponson);
+  });
+
+  // Glowing open rear paratrooper drop ramp + soft amber light spill
+  const bayInterior = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.1, 2.2), rampGlowMat);
+  bayInterior.position.set(0, -0.3, -12.6);
+  plane.add(bayInterior);
+  const openRamp = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.22, 3.6), darkMat);
+  openRamp.position.set(0, -1.65, -14.2);
+  openRamp.rotation.x = -0.34;
+  plane.add(openRamp);
+  const rampBeam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 8.5, 12, 1, true), rampBeamMat);
+  rampBeam.rotation.x = -Math.PI * 0.56;
+  rampBeam.position.set(0, -1.5, -16.8);
+  plane.add(rampBeam);
+
+  // Swept high-mount main wings + upturned winglets
+  [-1, 1].forEach((side) => {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.48, 4.6), hullLightMat);
+    wing.position.set(side * 7.8, 1.95, 0.9);
+    wing.rotation.y = side * -0.26;
+    wing.rotation.z = side * -0.05;
+    wing.castShadow = !globalSoftwareGl;
+    plane.add(wing);
+
+    const wingStripe = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.52, 0.65), accentAmberMat);
+    wingStripe.position.set(side * 7.8, 1.95, 1.95);
+    wingStripe.rotation.y = side * -0.26;
+    wingStripe.rotation.z = side * -0.05;
+    plane.add(wingStripe);
+
+    // Upturned winglet
+    const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.9, 2.1), accentAmberMat);
+    winglet.position.set(side * 14.7, 2.65, -1.05);
+    winglet.rotation.z = side * -0.24;
+    winglet.rotation.y = side * -0.2;
+    plane.add(winglet);
+  });
+
+  // High T-Tail vertical fin + swept horizontal stabilizer
+  const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.8, 4.8), hullMat);
+  tailFin.position.set(0, 4.7, -11.4);
+  tailFin.rotation.x = -0.34;
   plane.add(tailFin);
-  const tailWing = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.4, 2.6), hullMat);
-  tailWing.position.set(0, 2.6, -7.8);
-  plane.add(tailWing);
+  const finStripe = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.6, 4.2), accentAmberMat);
+  finStripe.position.set(0, 6.2, -12.0);
+  finStripe.rotation.x = -0.34;
+  plane.add(finStripe);
 
-  // 4 turboprop engines + spinning blades
+  [-1, 1].forEach((side) => {
+    const hStab = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.36, 2.8), hullLightMat);
+    hStab.position.set(side * 3.4, 7.65, -13.1);
+    hStab.rotation.y = side * -0.28;
+    plane.add(hStab);
+  });
+
+  // 4 underwing turbofan jet nacelles + spinning turbine fans + pulsing afterburner cones + contrails
   const props = [];
-  [-9.5, -5.0, 5.0, 9.5].forEach((xPos) => {
-    const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 3.2, 10), darkMat);
+  const rotors = [];
+  const afterburners = [];
+  const trails = [];
+  const enginePositions = [
+    { x: -10.2, y: 0.72, z: 0.35 },
+    { x: -5.4, y: 1.02, z: 1.75 },
+    { x: 5.4, y: 1.02, z: 1.75 },
+    { x: 10.2, y: 0.72, z: 0.35 },
+  ];
+  enginePositions.forEach((ep, idx) => {
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 2.6), darkMat);
+    pylon.position.set(ep.x, ep.y + 0.72, ep.z + 0.2);
+    plane.add(pylon);
+
+    const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.02, 4.2, 14), hullMat);
     nacelle.rotation.x = Math.PI / 2;
-    nacelle.position.set(xPos, 1.4, 2.8);
+    nacelle.position.set(ep.x, ep.y, ep.z);
     plane.add(nacelle);
 
-    const bladeGroup = new THREE.Group();
-    bladeGroup.position.set(xPos, 1.4, 4.55);
-    const blade1 = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 0.08), stripeMat);
-    const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.0, 0.08), stripeMat);
-    bladeGroup.add(blade1, blade2);
-    plane.add(bladeGroup);
-    props.push(bladeGroup);
-  });
+    const intakeRing = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.14, 8, 18), accentAmberMat);
+    intakeRing.position.set(ep.x, ep.y, ep.z + 2.08);
+    plane.add(intakeRing);
 
-  // Wingtip strobe lights
-  const strobeL = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), glowRed);
-  strobeL.position.set(-13.1, 2.1, 1.4);
-  plane.add(strobeL);
-  const strobeR = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), glowCyan);
-  strobeR.position.set(13.1, 2.1, 1.4);
-  plane.add(strobeR);
+    const coreDark = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 4.32, 12), darkMat);
+    coreDark.rotation.x = Math.PI / 2;
+    coreDark.position.set(ep.x, ep.y, ep.z);
+    plane.add(coreDark);
 
-  // Real 3D transport helicopter extracted from so-alterados.zip (clamped crisp textures + spinning rotors)
-  const rotors = [];
-  const maxTexDim = globalSoftwareGl ? 512 : 1024;
-  loadClampedGlbModel("./models/helicoptero.glb", {
-    maxTexDim,
-    castShadow: !globalSoftwareGl,
-    receiveShadow: true,
-    frustumCulled: false,
-    doubleSide: true,
-    disableLights: true,
-    cacheKey: "helicoptero_glb_" + maxTexDim,
-  }).then((heliRaw) => {
-    if (!heliRaw || heliRaw.children.length === 0) return;
-    try {
-      const heli = new THREE.Group();
-      heli.name = "helicoptero_transport";
-      heliRaw.rotation.y = Math.PI / 2; // nose aligned with +Z flight path
-      heliRaw.updateMatrixWorld(true);
-      const rawBox = new THREE.Box3().setFromObject(heliRaw);
-      const rawSize = new THREE.Vector3();
-      const rawCenter = new THREE.Vector3();
-      rawBox.getSize(rawSize);
-      rawBox.getCenter(rawCenter);
-      const span = Math.max(rawSize.x, rawSize.z, 0.01);
-      const sc = 26.0 / span;
-      heliRaw.scale.setScalar(sc);
-      heliRaw.position.set(-rawCenter.x * sc, -rawCenter.y * sc, -rawCenter.z * sc);
-      heli.add(heliRaw);
-      heli.updateMatrixWorld(true);
-
-      // Tune helicopter paint & cockpit glass PBR (model omits metallicFactor -> defaults to 1.0 dark metal)
-      heli.traverse((c) => {
-        if (!c.isMesh || !c.material) return;
-        const mats = Array.isArray(c.material) ? c.material : [c.material];
-        mats.forEach((m) => {
-          if (!m) return;
-          const mName = String(m.name || "").toLowerCase();
-          TEXTURE_SLOTS.forEach((slot) => {
-            const tex = m[slot];
-            if (!tex) return;
-            try {
-              tex.anisotropy = 4;
-              tex.generateMipmaps = true;
-              tex.minFilter = THREE.LinearMipmapLinearFilter;
-              tex.magFilter = THREE.LinearFilter;
-              tex.needsUpdate = true;
-            } catch (_) {}
-          });
-          if (m.map && "colorSpace" in m.map) m.map.colorSpace = THREE.SRGBColorSpace;
-          if (m.emissiveMap && "colorSpace" in m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-          if (mName.includes("window")) {
-            m.metalness = 0.82;
-            m.roughness = 0.14;
-            if ("envMapIntensity" in m) m.envMapIntensity = 1.4;
-          } else {
-            m.metalness = 0.28;
-            m.roughness = 0.42;
-            if ("envMapIntensity" in m) m.envMapIntensity = 1.25;
-          }
-          m.side = THREE.DoubleSide;
-          m.needsUpdate = true;
-        });
-      });
-
-      // Reparent main & tail rotor meshes onto hub-centered pivot Groups so they spin in place cleanly
-      const attachRotorPivot = (mesh, axis) => {
-        if (!mesh || !mesh.parent) return;
-        heli.updateMatrixWorld(true);
-        const wb = new THREE.Box3().setFromObject(mesh);
-        const wc = new THREE.Vector3();
-        wb.getCenter(wc);
-        const pivot = new THREE.Group();
-        pivot.position.copy(wc);
-        heli.worldToLocal(pivot.position);
-        heli.add(pivot);
-        pivot.attach(mesh);
-        rotors.push({ obj: pivot, axis, speed: axis === "y" ? 20 : 32 });
-      };
-
-      const mainRotorCandidates = [];
-      const tailRotorCandidates = [];
-      heli.traverse((c) => {
-        if (!c.isMesh) return;
-        const nm = String(c.name || "").toLowerCase();
-        if (nm.includes("backprop")) tailRotorCandidates.push(c);
-        else if (nm.includes("prop")) mainRotorCandidates.push(c);
-      });
-      mainRotorCandidates.forEach((m) => attachRotorPivot(m, "y"));
-      tailRotorCandidates.forEach((m) => attachRotorPivot(m, "x"));
-
-      // Reposition strobes to helicopter width & hide procedural fallback plane parts
-      strobeL.position.set(-4.2, 0.2, 0);
-      strobeR.position.set(4.2, 0.2, 0);
-      plane.children.forEach((child) => {
-        child.visible = child === strobeL || child === strobeR;
-      });
-      plane.add(heli);
-    } catch (err) {
-      reportGlbError("Erro ao preparar helicoptero.glb: " + ((err && err.message) || err));
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(ep.x, ep.y, ep.z + 1.98);
+    for (let b = 0; b < 3; b++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.18, 0.08), hullLightMat);
+      blade.rotation.z = (b * Math.PI) / 3;
+      fanGroup.add(blade);
     }
+    plane.add(fanGroup);
+    props.push(fanGroup);
+
+    // Pulsing jet afterburner cone
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.68, 5.2, 10, 1, true), burnerMat.clone());
+    cone.rotation.x = -Math.PI / 2;
+    cone.position.set(ep.x, ep.y, ep.z - 4.4);
+    plane.add(cone);
+    afterburners.push(cone);
+
+    // Soft white vapor contrail ribbon
+    const trail = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 68), trailMat);
+    trail.rotation.x = -Math.PI / 2;
+    trail.position.set(ep.x, ep.y, ep.z - 38.5);
+    plane.add(trail);
+    trails.push(trail);
   });
 
-  return { group: plane, props, rotors, strobes: [strobeL, strobeR] };
+  // Subtle wingtip vortex ribbons
+  [-14.7, 14.7].forEach((wx) => {
+    const wt = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 42), wingTrailMat);
+    wt.rotation.x = -Math.PI / 2;
+    wt.position.set(wx, 3.85, -22.5);
+    plane.add(wt);
+    trails.push(wt);
+  });
+
+  // Navigation & anti-collision strobe lights (red port, green starboard, white tail beacon)
+  const strobeL = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), glowRed);
+  strobeL.position.set(-14.9, 3.6, -1.0);
+  plane.add(strobeL);
+  const strobeR = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), glowGreen);
+  strobeR.position.set(14.9, 3.6, -1.0);
+  plane.add(strobeR);
+  const strobeTop = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), glowWhite);
+  strobeTop.position.set(0, 7.95, -13.0);
+  plane.add(strobeTop);
+
+  return { group: plane, props, rotors, strobes: [strobeL, strobeR, strobeTop], afterburners, trails };
 }
 
 export function createTrainingTarget(id, x, y, z) {

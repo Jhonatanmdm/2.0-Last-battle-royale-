@@ -267,7 +267,7 @@ class GameRepository(
                     "selectedCharacterId" to "defiers_anthem",
                     "selectedWeaponId" to "ar_valkyrie",
                     "selectedWeaponSkinId" to "skin_default",
-                    "ownedCharacterIds" to listOf("defiers_anthem", "berg_clay", "berg_masculino"),
+                    "ownedCharacterIds" to listOf("defiers_anthem", "berg_clay", "berg_masculino", "tony"),
                     "ownedSkinIds" to initialSkins,
                     "graphicsQuality" to "HIGH",
                     "masterVolume" to 0.85,

@@ -64,8 +64,6 @@ class SoundEngine {
       dur = 0.29; freqStart = 150; freqEnd = 28; filtFreq = 1480; gainPeak = 0.68;
     } else if (weaponId === "sniper_apex") {
       dur = 0.42; freqStart = 132; freqEnd = 20; filtFreq = 1220; gainPeak = 0.85;
-    } else if (weaponId === "pistol_viper") {
-      dur = 0.10; freqStart = 280; freqEnd = 90; filtFreq = 2400; gainPeak = 0.42;
     } else if (weaponId === "sg_titan") {
       dur = 0.34; freqStart = 112; freqEnd = 22; filtFreq = 980; gainPeak = 0.8;
     } else if (weaponId === "melee_fists") {

@@ -60,7 +60,7 @@ class LocalGuestStore(context: Context) {
             prefs.edit().putString(KEY_CALLSIGN, code).apply()
             code
         }
-        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino")
+        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino", "tony")
         val savedChar = prefs.getString(KEY_SEL_CHAR, "defiers_anthem") ?: "defiers_anthem"
         val normalizedChar = if (savedChar in validChars) savedChar else "defiers_anthem"
         val skins = prefs.getStringSet(KEY_OWNED_SKINS, null)?.toList()?.ifEmpty { listOf("skin_default") }
@@ -192,7 +192,7 @@ class LocalGuestStore(context: Context) {
     }
 
     fun equipCharacter(charId: String) {
-        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino")
+        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino", "tony")
         val valid = if (charId in validChars) charId else "defiers_anthem"
         save(_profile.value.copy(selectedCharacterId = valid, ownedCharacterIds = validChars))
     }
@@ -211,7 +211,7 @@ class LocalGuestStore(context: Context) {
     fun purchaseShopItem(item: ShopItemDef): Pair<Boolean, String> {
         val cur = _profile.value
         if (item.missingModelFile != null) {
-            return false to "Modelo 3D ausente: ${item.missingModelFile}"
+            return false to "Este item ainda não está disponível."
         }
         if (item.kind == "CHARACTER" && item.targetId in cur.ownedCharacterIds) {
             equipCharacter(item.targetId)

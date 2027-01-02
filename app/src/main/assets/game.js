@@ -5,43 +5,23 @@ import { setWeaponSoftwareGl } from "./weapons.js";
 import { soundEngine } from "./audio.js";
 
 const WEAPON_STATS = {
-  ar_valkyrie:    { dmg: 24, rateMs: 112, mag: 30, reloadMs: 1500, spread: 0.017, range: 195 },
-  smg_pulse:      { dmg: 17, rateMs: 76,  mag: 36, reloadMs: 1250, spread: 0.029, range: 140 },
-  dmr_solaris:    { dmg: 46, rateMs: 410, mag: 12, reloadMs: 1750, spread: 0.004, range: 230 },
-  sniper_apex:    { dmg: 92, rateMs: 920, mag: 5,  reloadMs: 2150, spread: 0.001, range: 290 },
-  sg_titan:       { dmg: 64, rateMs: 650, mag: 8,  reloadMs: 1950, spread: 0.068, range: 48  },
-  dmr_woodpecker: { dmg: 54, rateMs: 365, mag: 12, reloadMs: 1700, spread: 0.003, range: 235 },
-  sg_m1887:       { dmg: 84, rateMs: 720, mag: 2,  reloadMs: 1650, spread: 0.056, range: 44  },
-  lmg_stoner:     { dmg: 29, rateMs: 125, mag: 60, reloadMs: 2250, spread: 0.023, range: 185 },
-  ar_scifi:       { dmg: 27, rateMs: 98,  mag: 32, reloadMs: 1400, spread: 0.012, range: 205 },
-  ar_qbz95:       { dmg: 26, rateMs: 106, mag: 30, reloadMs: 1480, spread: 0.015, range: 198 },
-  ar_as3:         { dmg: 25, rateMs: 96,  mag: 32, reloadMs: 1420, spread: 0.014, range: 200 },
-  ar_ef88:        { dmg: 26, rateMs: 108, mag: 30, reloadMs: 1460, spread: 0.013, range: 202 },
-  ar_fn_arka:     { dmg: 29, rateMs: 118, mag: 28, reloadMs: 1580, spread: 0.015, range: 208 },
-  smg_msmc:       { dmg: 19, rateMs: 68,  mag: 35, reloadMs: 1220, spread: 0.025, range: 142 },
-  ar_sak21:       { dmg: 27, rateMs: 112, mag: 30, reloadMs: 1500, spread: 0.016, range: 196 },
-  dmr_sks_sage:   { dmg: 52, rateMs: 380, mag: 15, reloadMs: 1720, spread: 0.003, range: 240 },
-  sniper_kar98k:  { dmg: 88, rateMs: 960, mag: 5,  reloadMs: 2100, spread: 0.001, range: 280 },
-  sniper_awm_cube:{ dmg: 94, rateMs: 940, mag: 5,  reloadMs: 2150, spread: 0.001, range: 292 },
-  smg_p90_cat:    { dmg: 18, rateMs: 70,  mag: 50, reloadMs: 1420, spread: 0.026, range: 145 },
-  smg_mac10_cat:  { dmg: 16, rateMs: 62,  mag: 32, reloadMs: 1180, spread: 0.032, range: 120 },
-  ar_tactical:    { dmg: 25, rateMs: 110, mag: 30, reloadMs: 1500, spread: 0.016, range: 196 },
-  ar_custom_mk:       { dmg: 28, rateMs: 102,  mag: 30, reloadMs: 1460, spread: 0.014, range: 204 },
-  ar_m16a4:           { dmg: 28, rateMs: 108,  mag: 30, reloadMs: 1520, spread: 0.014, range: 210 },
-  smg_apc308:         { dmg: 24, rateMs: 92,   mag: 32, reloadMs: 1380, spread: 0.022, range: 165 },
-  sniper_l118a1:      { dmg: 95, rateMs: 930,  mag: 5,  reloadMs: 2180, spread: 0.001, range: 295 },
-  ar_vhsd:            { dmg: 27, rateMs: 104,  mag: 30, reloadMs: 1490, spread: 0.015, range: 200 },
-  ar_stg940:          { dmg: 29, rateMs: 114,  mag: 30, reloadMs: 1540, spread: 0.016, range: 204 },
-  dmr_sks_bullpup:    { dmg: 50, rateMs: 355,  mag: 16, reloadMs: 1680, spread: 0.004, range: 238 },
-  ar_qbz192:          { dmg: 26, rateMs: 98,   mag: 30, reloadMs: 1450, spread: 0.014, range: 198 },
-  sniper_lee_metford: { dmg: 86, rateMs: 890,  mag: 8,  reloadMs: 2050, spread: 0.002, range: 275 },
-  sniper_barrett_mrad:{ dmg: 104,rateMs: 1050, mag: 5,  reloadMs: 2350, spread: 0.001, range: 320 },
-  sniper_hera_h6:     { dmg: 90, rateMs: 860,  mag: 6,  reloadMs: 2080, spread: 0.001, range: 285 },
-  sniper_sommer_gr:   { dmg: 92, rateMs: 910,  mag: 5,  reloadMs: 2120, spread: 0.001, range: 288 },
-  smg_ruger_lc:       { dmg: 20, rateMs: 74,   mag: 34, reloadMs: 1280, spread: 0.024, range: 152 },
-  melee_katana_cobra: { dmg: 68, rateMs: 360, mag: 0, reloadMs: 0, spread: 0.01, range: 4.1 },
-  pistol_viper:   { dmg: 20, rateMs: 210, mag: 15, reloadMs: 1050, spread: 0.022, range: 95  },
-  melee_fists:    { dmg: 42, rateMs: 380, mag: 0,  reloadMs: 0,    spread: 0.01,  range: 3.4 },
+  ar_valkyrie:        { dmg: 24, rateMs: 112, mag: 30, reloadMs: 1500, spread: 0.017, range: 195 },
+  ar_ak47:            { dmg: 32, rateMs: 118, mag: 30, reloadMs: 1580, spread: 0.019, range: 205 },
+  ar_scar:            { dmg: 30, rateMs: 108, mag: 30, reloadMs: 1500, spread: 0.014, range: 214 },
+  dmr_solaris:        { dmg: 31, rateMs: 110, mag: 30, reloadMs: 1520, spread: 0.015, range: 200 },
+  ar_xm8:             { dmg: 29, rateMs: 102, mag: 30, reloadMs: 1460, spread: 0.015, range: 208 },
+  ar_scifi:           { dmg: 27, rateMs: 98,  mag: 32, reloadMs: 1400, spread: 0.012, range: 205 },
+  smg_pulse:          { dmg: 17, rateMs: 76,  mag: 36, reloadMs: 1250, spread: 0.029, range: 140 },
+  smg_p90:            { dmg: 20, rateMs: 68,  mag: 50, reloadMs: 1520, spread: 0.024, range: 155 },
+  smg_mac10_cat:      { dmg: 16, rateMs: 62,  mag: 32, reloadMs: 1180, spread: 0.032, range: 120 },
+  dmr_woodpecker:     { dmg: 54, rateMs: 365, mag: 12, reloadMs: 1700, spread: 0.003, range: 235 },
+  sniper_apex:        { dmg: 92, rateMs: 920, mag: 5,  reloadMs: 2150, spread: 0.001, range: 290 },
+  sniper_kar98k:      { dmg: 88, rateMs: 960, mag: 5,  reloadMs: 2100, spread: 0.001, range: 280 },
+  sg_titan:           { dmg: 64, rateMs: 650, mag: 8,  reloadMs: 1950, spread: 0.068, range: 48  },
+  sg_m1887:           { dmg: 84, rateMs: 720, mag: 2,  reloadMs: 1650, spread: 0.056, range: 44  },
+  lmg_stoner:         { dmg: 29, rateMs: 125, mag: 60, reloadMs: 2250, spread: 0.023, range: 185 },
+  melee_katana_cobra: { dmg: 68, rateMs: 360, mag: 0,  reloadMs: 0,    spread: 0.01,  range: 4.1 },
+  melee_fists:        { dmg: 42, rateMs: 380, mag: 0,  reloadMs: 0,    spread: 0.01,  range: 3.4 },
 };
 
 const BOT_NAMES = [
@@ -59,7 +39,7 @@ const BOT_NAMES = [
 
 const BOT_ACCENTS = [0xf59e0b, 0x22d3ee, 0xef4444, 0x10b981, 0xa855f7, 0xf97316, 0xec4899];
 const BOT_SKINS = ["skin_default", "skin_solar_amber", "skin_cyber_cyan", "skin_crimson_apex"];
-const BOT_WEAPONS = ["ar_valkyrie", "smg_pulse", "dmr_solaris", "sg_titan", "sniper_apex", "dmr_woodpecker", "sg_m1887", "lmg_stoner", "ar_scifi", "ar_qbz95", "ar_as3", "ar_ef88", "ar_fn_arka", "smg_msmc", "ar_sak21", "dmr_sks_sage", "sniper_kar98k", "sniper_awm_cube", "smg_p90_cat", "smg_mac10_cat", "ar_tactical", "ar_custom_mk", "ar_m16a4", "smg_apc308", "sniper_l118a1", "ar_vhsd", "ar_stg940", "dmr_sks_bullpup", "ar_qbz192", "sniper_lee_metford", "sniper_barrett_mrad", "sniper_hera_h6", "sniper_sommer_gr", "smg_ruger_lc"];
+const BOT_WEAPONS = ["ar_valkyrie", "ar_ak47", "ar_scar", "dmr_solaris", "ar_xm8", "ar_scifi", "smg_pulse", "smg_p90", "smg_mac10_cat", "dmr_woodpecker", "sniper_apex", "sniper_kar98k", "sg_titan", "sg_m1887", "lmg_stoner"];
 
 const canvas = document.getElementById("gameCanvas");
 const hitFlash = document.getElementById("hitFlash");
@@ -68,20 +48,19 @@ const labelsLayer = document.getElementById("labelsLayer");
 const errBanner = document.getElementById("errBanner");
 
 window.addEventListener("error", (ev) => {
-  errBanner.style.display = "block";
-  errBanner.textContent = "3D: " + ev.message;
+  console.error("[Engine]", ev && ev.message ? ev.message : ev);
 });
 window.LBR_REPORT_ERROR = (msg) => {
-  errBanner.style.display = "block";
-  errBanner.textContent = String(msg);
+  console.warn("[Engine]", String(msg));
 };
 
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "default", failIfMajorPerformanceCaveat: false });
 } catch (e) {
+  console.error("[Engine] WebGL init failed:", e);
   errBanner.style.display = "block";
-  errBanner.textContent = "WebGL indisponível: " + (e && e.message ? e.message : e);
+  errBanner.textContent = "Recursos gráficos indisponíveis neste aparelho.";
   throw e;
 }
 
@@ -103,10 +82,13 @@ function getViewportSize() {
   return { w, h, aspect: w / h };
 }
 
+let graphicsQuality = "HIGH"; // "LOW" (Suave) | "MEDIUM" (Médio) | "HIGH" (Ultra)
+
 function getTargetPixelRatio(w, h) {
-  if (isSoftwareGl) return 0.75;
   const dpr = window.devicePixelRatio || 1;
-  return Math.min(dpr, Math.max(w, h) >= 2200 ? 1.15 : 1.0);
+  if (graphicsQuality === "LOW") return isSoftwareGl ? 0.62 : Math.min(dpr, 0.78);
+  if (graphicsQuality === "MEDIUM") return isSoftwareGl ? 0.78 : Math.min(dpr, 1.15);
+  return isSoftwareGl ? 0.92 : Math.min(dpr, Math.max(w, h) >= 2200 ? 1.85 : 1.60);
 }
 
 function adjustFovForAspect(baseFov, aspect) {
@@ -132,9 +114,12 @@ const initVp = getViewportSize();
 renderer.setPixelRatio(getTargetPixelRatio(initVp.w, initVp.h));
 renderer.setSize(initVp.w, initVp.h, false);
 renderer.shadowMap.enabled = !isSoftwareGl;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if ("outputColorSpace" in renderer && typeof THREE.SRGBColorSpace !== "undefined") {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+}
 renderer.toneMapping = isSoftwareGl ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.10;
 
 let glLost = false;
 canvas.addEventListener("webglcontextlost", (e) => {
@@ -195,35 +180,70 @@ let vaultPreviewType = "CHARACTER"; // "CHARACTER" | "FASHION" | "BACKPACK" | "W
 let vaultPreviewModelId = "";
 let savedVaultLoadout = null;
 
-// Lightweight procedural sunset environment map so J.B. Chimpanski's gold suit gleams nicely
+// Full 360° tropical sky + golden sun + ocean bounce PMREM environment map
+// Makes weapon skins, armor metals, sports cars, and ocean waves gleam crisply!
 let sharedEnvMap = null;
 if (!isSoftwareGl && typeof THREE.PMREMGenerator === "function") {
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x2d3560);
+    const envDomeGeo = new THREE.SphereGeometry(20, 24, 16);
+    const envDomeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        uTop: { value: new THREE.Color(0x0d5aa6) },
+        uMid: { value: new THREE.Color(0x52b6f0) },
+        uHor: { value: new THREE.Color(0xffe0b2) },
+        uGnd: { value: new THREE.Color(0x28473a) },
+        uSunDir: { value: new THREE.Vector3(280, 220, -340).normalize() },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTop;
+        uniform vec3 uMid;
+        uniform vec3 uHor;
+        uniform vec3 uGnd;
+        uniform vec3 uSunDir;
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          float y = d.y;
+          vec3 c = y >= 0.0
+            ? mix(mix(uHor, uMid, smoothstep(0.0, 0.35, y)), uTop, smoothstep(0.30, 0.90, y))
+            : mix(uHor * 0.72, uGnd, smoothstep(0.0, -0.45, y));
+          float s = max(dot(d, uSunDir), 0.0);
+          c += vec3(1.0, 0.90, 0.65) * pow(s, 18.0) * 0.95;
+          c += vec3(1.0, 0.98, 0.88) * pow(s, 160.0) * 2.2;
+          gl_FragColor = vec4(c, 1.0);
+        }
+      `,
+    });
+    const envDome = new THREE.Mesh(envDomeGeo, envDomeMat);
+    envScene.add(envDome);
+    // Warm studio accent strip so lobby/armory weapon skins also catch golden & cyan rim glints
     const warmPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffc070, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(14, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffd28a, side: THREE.DoubleSide })
     );
-    warmPanel.position.set(0, 3, -10);
+    warmPanel.position.set(8, 3.5, 9);
+    warmPanel.lookAt(0, 0, 0);
     envScene.add(warmPanel);
     const coolPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 7),
+      new THREE.PlaneGeometry(12, 5),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
     );
-    coolPanel.position.set(8, 2, 8);
+    coolPanel.position.set(-9, 3, -6);
     coolPanel.lookAt(0, 0, 0);
     envScene.add(coolPanel);
-    const skyPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(18, 18),
-      new THREE.MeshBasicMaterial({ color: 0xffe0b2, side: THREE.DoubleSide })
-    );
-    skyPanel.rotation.x = Math.PI / 2;
-    skyPanel.position.y = 9;
-    envScene.add(skyPanel);
-    sharedEnvMap = pmrem.fromScene(envScene, 0.04).texture;
-    [warmPanel, coolPanel, skyPanel].forEach((m) => {
+    sharedEnvMap = pmrem.fromScene(envScene, 0.03).texture;
+    [envDome, warmPanel, coolPanel].forEach((m) => {
       m.geometry.dispose();
       m.material.dispose();
     });
@@ -242,6 +262,21 @@ lobbyPet.root.position.set(-0.88, 0.0, 0.14);
 lobbyWorld.scene.add(lobbyPet.root);
 let lobbyYaw = 0.25;
 let lobbyYawVel = 0;
+let lobbyWeaponId = "ar_valkyrie";
+
+function syncLobbyWeaponDisplay() {
+  if (!lobbyRig) return;
+  const activeWep = lobbyWeaponId || "";
+  if (typeof lobbyRig.setShowWeaponInLobby === "function") {
+    lobbyRig.setShowWeaponInLobby(!!activeWep);
+  }
+  if (activeWep) {
+    if (typeof lobbyRig.setWeaponSkin === "function") {
+      lobbyRig.setWeaponSkin(getSkinForWeapon(activeWep));
+    }
+    if (typeof lobbyRig.setWeapon === "function") lobbyRig.setWeapon(activeWep);
+  }
+}
 
 // Match world (created lazily on enterMatch)
 let matchWorld = null;
@@ -261,9 +296,126 @@ const sharedShockGeo = new THREE.RingGeometry(0.4, 0.72, 24);
 const sharedTracerGeo = new THREE.CylinderGeometry(0.022, 0.044, 1, 5, 1, true);
 const TRACER_UP = new THREE.Vector3(0, 1, 0);
 const sparkMatCache = new Map();
-const MAX_PARTICLES = 56;
-const MAX_TRACERS = 16;
+let MAX_PARTICLES = 64;
+let MAX_TRACERS = 16;
 const MAX_SHOCKWAVES = 8;
+
+function applyGraphicsQuality(rawTier) {
+  const tier = (rawTier === "LOW" || rawTier === "MEDIUM" || rawTier === "HIGH") ? rawTier : "HIGH";
+  graphicsQuality = tier;
+  const vp = getViewportSize();
+  renderer.setPixelRatio(getTargetPixelRatio(vp.w, vp.h));
+  renderer.setSize(vp.w, vp.h, false);
+
+  if (tier === "LOW") {
+    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    camera.far = 320;
+    MAX_PARTICLES = 28;
+    MAX_TRACERS = 10;
+    if (lobbyWorld && lobbyWorld.scene) lobbyWorld.scene.environment = null;
+    if (matchWorld && matchWorld.scene) {
+      matchWorld.scene.environment = null;
+      if (matchWorld.scene.fog && "density" in matchWorld.scene.fog) {
+        matchWorld.scene.fog.density = 0.00175;
+      } else if (matchWorld.scene.fog && "near" in matchWorld.scene.fog) {
+        matchWorld.scene.fog.near = 92;
+        matchWorld.scene.fog.far = 250;
+      }
+      if (matchWorld.terrain && matchWorld.terrain.material && "bumpScale" in matchWorld.terrain.material) {
+        matchWorld.terrain.material.bumpScale = 0;
+      }
+      if (matchWorld.water && matchWorld.water.material && "bumpScale" in matchWorld.water.material) {
+        matchWorld.water.material.bumpScale = 0;
+      }
+      if (matchWorld.riverMesh && matchWorld.riverMesh.material && "bumpScale" in matchWorld.riverMesh.material) {
+        matchWorld.riverMesh.material.bumpScale = 0;
+      }
+      if (matchWorld.sun) matchWorld.sun.castShadow = false;
+    }
+  } else if (tier === "MEDIUM") {
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.autoUpdate = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = isSoftwareGl ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    camera.far = 480;
+    MAX_PARTICLES = 56;
+    MAX_TRACERS = 16;
+    if (lobbyWorld && lobbyWorld.scene) lobbyWorld.scene.environment = sharedEnvMap || null;
+    if (matchWorld && matchWorld.scene) {
+      matchWorld.scene.environment = sharedEnvMap || null;
+      if (matchWorld.scene.fog && "density" in matchWorld.scene.fog) {
+        matchWorld.scene.fog.density = 0.00120;
+      } else if (matchWorld.scene.fog && "near" in matchWorld.scene.fog) {
+        matchWorld.scene.fog.near = 145;
+        matchWorld.scene.fog.far = 410;
+      }
+      if (matchWorld.terrain && matchWorld.terrain.material && "bumpScale" in matchWorld.terrain.material) {
+        matchWorld.terrain.material.bumpScale = isSoftwareGl ? 0 : 0.14;
+      }
+      if (matchWorld.water && matchWorld.water.material && "bumpScale" in matchWorld.water.material) {
+        matchWorld.water.material.bumpScale = isSoftwareGl ? 0 : 0.24;
+      }
+      if (matchWorld.riverMesh && matchWorld.riverMesh.material && "bumpScale" in matchWorld.riverMesh.material) {
+        matchWorld.riverMesh.material.bumpScale = isSoftwareGl ? 0 : 0.16;
+      }
+      if (matchWorld.sun) {
+        matchWorld.sun.castShadow = !isSoftwareGl;
+        if (matchWorld.sun.shadow) {
+          matchWorld.sun.shadow.mapSize.set(1024, 1024);
+          if (matchWorld.sun.shadow.map) {
+            matchWorld.sun.shadow.map.dispose();
+            matchWorld.sun.shadow.map = null;
+          }
+        }
+      }
+    }
+  } else {
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.autoUpdate = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = isSoftwareGl ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    camera.far = 820;
+    MAX_PARTICLES = 96;
+    MAX_TRACERS = 24;
+    if (lobbyWorld && lobbyWorld.scene) lobbyWorld.scene.environment = sharedEnvMap || null;
+    if (matchWorld && matchWorld.scene) {
+      matchWorld.scene.environment = sharedEnvMap || null;
+      if (matchWorld.scene.fog && "density" in matchWorld.scene.fog) {
+        matchWorld.scene.fog.density = 0.00084;
+      } else if (matchWorld.scene.fog && "near" in matchWorld.scene.fog) {
+        matchWorld.scene.fog.near = 220;
+        matchWorld.scene.fog.far = 680;
+      }
+      if (matchWorld.terrain && matchWorld.terrain.material && "bumpScale" in matchWorld.terrain.material) {
+        matchWorld.terrain.material.bumpScale = isSoftwareGl ? 0 : 0.24;
+      }
+      if (matchWorld.water && matchWorld.water.material && "bumpScale" in matchWorld.water.material) {
+        matchWorld.water.material.bumpScale = isSoftwareGl ? 0 : 0.36;
+      }
+      if (matchWorld.riverMesh && matchWorld.riverMesh.material && "bumpScale" in matchWorld.riverMesh.material) {
+        matchWorld.riverMesh.material.bumpScale = isSoftwareGl ? 0 : 0.24;
+      }
+      if (matchWorld.sun) {
+        matchWorld.sun.castShadow = !isSoftwareGl;
+        if (matchWorld.sun.shadow) {
+          matchWorld.sun.shadow.mapSize.set(2048, 2048);
+          if (matchWorld.sun.shadow.map) {
+            matchWorld.sun.shadow.map.dispose();
+            matchWorld.sun.shadow.map = null;
+          }
+        }
+      }
+    }
+  }
+  camera.updateProjectionMatrix();
+  lastShadowX = 99999;
+  lastShadowZ = 99999;
+}
 let hitMarkerTimer = 0;
 let animFrameSeq = 0;
 let didSignalEngineReady = false;
@@ -897,7 +1049,7 @@ function createPooledBotEntry(i, name, isAlly, targetX, targetZ, ejectProgress, 
   const skin = BOT_SKINS[i % BOT_SKINS.length];
   const weapon = BOT_WEAPONS[i % BOT_WEAPONS.length];
   const accent = isAlly ? 0x22d3ee : BOT_ACCENTS[i % BOT_ACCENTS.length];
-  const botCharIds = ["defiers_anthem", "berg_clay", "berg_masculino"];
+  const botCharIds = ["defiers_anthem", "berg_clay", "berg_masculino", "tony"];
   const rig = createOperatorRig(botCharIds[i % botCharIds.length], skin, isSoftwareGl, false);
   if (typeof rig.setWeapon === "function") {
     rig.setWeapon(weapon);
@@ -1173,14 +1325,17 @@ function enterMatch(config) {
   clearLabels();
   disposeMatchWorld();
 
-  matchWorld = buildMatchScene(isTraining, isSoftwareGl);
+  if (config.graphicsQuality) {
+    graphicsQuality = config.graphicsQuality;
+  }
+  matchWorld = buildMatchScene(isTraining, isSoftwareGl || graphicsQuality === "LOW");
   cachedCarSpots = (matchWorld && matchWorld.parkedCarSpots)
     ? matchWorld.parkedCarSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 }))
     : [];
   if (matchWorld && typeof matchWorld.setCarSkin === "function") {
     matchWorld.setCarSkin(selectedCarSkinId);
   }
-  if (sharedEnvMap) matchWorld.scene.environment = sharedEnvMap;
+  applyGraphicsQuality(graphicsQuality);
   matchRig = createOperatorRig(selectedCharId, selectedSkinId, isSoftwareGl, true);
   if (typeof matchRig.setWeapon === "function") {
     matchRig.setWeapon("melee_fists");
@@ -1348,10 +1503,10 @@ function switchWeapon(nextWeaponId) {
   player.reloading = false;
   player.reloadTimer = 0;
   if (matchRig && typeof matchRig.setWeapon === "function") {
-    matchRig.setWeapon(nextWeaponId);
     if (typeof matchRig.setWeaponSkin === "function") {
       matchRig.setWeaponSkin(getSkinForWeapon(nextWeaponId));
     }
+    matchRig.setWeapon(nextWeaponId);
   }
   soundEngine.playWeaponSwitch();
   pushHud();
@@ -1511,10 +1666,10 @@ function fireWeapon() {
     player.ammo--;
   }
   player.recoil = Math.min(1.0, player.recoil + (isMelee ? 0.35 : 0.65));
-  player.camShake = Math.min(0.14, player.camShake + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887" || selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube" ? 0.09 : (isMelee ? 0.02 : 0.025)));
+  player.camShake = Math.min(0.14, player.camShake + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887" || selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" ? 0.09 : (isMelee ? 0.02 : 0.025)));
   player.firedSinceSync = true;
   if (!isMelee) {
-    player.pitch = Math.min(0.72, player.pitch + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887" || selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube" ? 0.024 : 0.0075));
+    player.pitch = Math.min(0.72, player.pitch + (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887" || selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" ? 0.024 : 0.0075));
   }
 
   soundEngine.playShot(selectedWeaponId, 1.0);
@@ -1535,7 +1690,7 @@ function fireWeapon() {
   matchRig.muzzle.getWorldPosition(_muzzleWorld);
   const muzzleWorld = _muzzleWorld;
   if (!isMelee) {
-    spawnMuzzleSmoke(muzzleWorld, raycaster.ray.direction, (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887") ? 4 : 2, (selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube") ? 0.42 : 0.32);
+    spawnMuzzleSmoke(muzzleWorld, raycaster.ray.direction, (selectedWeaponId === "sg_titan" || selectedWeaponId === "sg_m1887") ? 4 : 2, (selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k") ? 0.42 : 0.32);
   }
 
   const maxRange = stats.range || 195;
@@ -1915,7 +2070,11 @@ function updateBots(dt, now, t) {
         b.lastShotAt = now;
         if (hasLos) {
           b.lastPingAt = now;
-          _tmpVec1.set(b.x, b.y + 1.35, b.z);
+          if (b.rig && b.rig.muzzle) {
+            b.rig.muzzle.getWorldPosition(_tmpVec1);
+          } else {
+            _tmpVec1.set(b.x, b.y + 1.35, b.z);
+          }
           _tmpVec2.set(
             target.x + (Math.random() - 0.5) * 1.4,
             target.y + 1.2 + (Math.random() - 0.5) * 0.5,
@@ -1924,6 +2083,7 @@ function updateBots(dt, now, t) {
           spawnTracer(_tmpVec1, _tmpVec2, 0xfb923c);
           b.rig.muzzle.visible = true;
           b.muzzleOffAt = now + 55;
+          b.recoil = 0.72;
 
           // Distance-attenuated gunshot audio!
           const distPlayer = Math.hypot(b.x - player.x, b.z - player.z);
@@ -2030,6 +2190,7 @@ function updateBots(dt, now, t) {
       b.rig.muzzle.visible = false;
       b.muzzleOffAt = 0;
     }
+    b.recoil = Math.max(0, (b.recoil || 0) - dt * 4.5);
     const botSpeed = Math.hypot(b.vx, b.vz);
     b.rig.root.position.set(b.x, b.y, b.z);
     b.rig.root.rotation.y = b.yaw + Math.PI;
@@ -2038,7 +2199,7 @@ function updateBots(dt, now, t) {
     const animStride = botDistPlayer > 110 ? 4 : (botDistPlayer > 58 ? 2 : 1);
     if (animStride === 1 || ((animFrameSeq + i) % animStride) === 0) {
       b.rig.updateAnim(b.animDtAccum);
-      b.rig.poseMatch(t, botSpeed, false, aiming, 0, false, b.animDtAccum, strafeInput, 1, b.yawVel, b.vy, b.onGround);
+      b.rig.poseMatch(t, botSpeed, false, aiming, b.recoil, false, b.animDtAccum, strafeInput, 1, b.yawVel, b.vy, b.onGround);
       b.animDtAccum = 0;
     }
     b.bodyHit.position.set(b.x, b.y + 0.72, b.z);
@@ -2053,9 +2214,7 @@ function applyLootItem(l) {
   if (l.kind === "WEAPON" && l.weaponId && WEAPON_STATS[l.weaponId]) {
     const wId = l.weaponId;
     const st = WEAPON_STATS[wId];
-    if (wId === "pistol_viper") {
-      player.weaponSlots.pistol = wId;
-    } else if (wId === "sg_titan" || wId === "sg_m1887" || wId === "melee_katana_cobra") {
+    if (wId === "sg_titan" || wId === "sg_m1887" || wId === "melee_katana_cobra") {
       if (!player.weaponSlots.secondary) player.weaponSlots.secondary = wId;
       else player.weaponSlots.primary = wId;
     } else {
@@ -2072,10 +2231,10 @@ function applyLootItem(l) {
       player.reloading = false;
       player.reloadTimer = 0;
       if (matchRig && typeof matchRig.setWeapon === "function") {
-        matchRig.setWeapon(wId);
         if (typeof matchRig.setWeaponSkin === "function") {
           matchRig.setWeaponSkin(getSkinForWeapon(wId));
         }
+        matchRig.setWeapon(wId);
       }
     }
     pushKillFeed(`Arma coletada: ${l.name || wId}!`, false);
@@ -2336,9 +2495,10 @@ function animate(now) {
   if (mode === "LOBBY") {
     const isShop = lobbySubMode === "SHOP";
     const isVault = lobbySubMode === "INVENTORY";
+    const isProfile = lobbySubMode === "PROFILE";
     lobbyYaw += lobbyYawVel;
     lobbyYawVel *= 0.9;
-    if (touchState.size === 0 && Math.abs(lobbyYawVel) < 0.0005 && !isShop && !isVault) {
+    if (touchState.size === 0 && Math.abs(lobbyYawVel) < 0.0005 && !isShop && !isVault && !isProfile) {
       lobbyYaw += dt * 0.14;
     }
 
@@ -2349,7 +2509,10 @@ function animate(now) {
     const isCarPreview = showItemOnly && activeItemModelId === "opala_coupe";
     const isPetPreview = showItemOnly && activeItemModelId === "chicken_pet";
 
-    if (typeof lobbyWorld.setVaultMode === "function") {
+    const isArmory = lobbySubMode === "ARSENAL" && !isShop && !isVault;
+    if (typeof lobbyWorld.setBackdropMode === "function") {
+      lobbyWorld.setBackdropMode(isArmory ? "ARMORY" : (isVault || showWeaponOnly ? "VAULT" : "LOBBY"));
+    } else if (typeof lobbyWorld.setVaultMode === "function") {
       lobbyWorld.setVaultMode(isVault || showWeaponOnly);
     }
     if (lobbyWorld.outerRing) lobbyWorld.outerRing.rotation.z = t * 0.38;
@@ -2357,51 +2520,80 @@ function animate(now) {
     if (lobbyWorld.motes) lobbyWorld.motes.rotation.y = t * 0.032;
 
     lobbyRig.root.visible = !showWeaponOnly && !showItemOnly;
-    lobbyPet.root.visible = !showWeaponOnly && !showItemOnly && !isShop && !isVault && lobbySubMode !== "CHARACTERS";
+    lobbyPet.root.visible = !showWeaponOnly && !showItemOnly && !isShop && !isVault && !isProfile && lobbySubMode !== "CHARACTERS";
     if (lobbyPet.root.visible) lobbyPet.update(dt, t);
     lobbyWorld.weaponShowcase.visible = showWeaponOnly;
     if (lobbyWorld.itemShowcase) {
       lobbyWorld.itemShowcase.visible = showItemOnly;
     }
 
-    // Shift 3D model center-left during Shop/Vault so right product grid never obscures the preview
-    // Scale slightly on ultrawide 20:9/21:9 screens so hero remains squarely centered in the open gap
+    // Adaptive camera shifting:
+    // - Shop keeps hero/item slightly LEFT (right side has product grid)
+    // - Vault & Armory shift hero/weapon/gloo/chute squarely into the open RIGHT showcase stage (~73% screen width)!
     const ultraWideShift = camera.aspect > 1.95 ? Math.min(1.18, camera.aspect / 1.85) : 1.0;
-    const focusX = (isShop ? 0.85 : (isVault ? 0.45 : 0.0)) * ultraWideShift;
+    const focusX = (isShop ? 0.85 : 0.0) * ultraWideShift;
+    const vaultShift = (zDist) => {
+      const halfW = zDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect;
+      return halfW * 0.46;
+    };
 
     if (showWeaponOnly) {
-      lobbyWorld.weaponShowcase.rotation.y = lobbyYaw * 1.15;
-      lobbyWorld.weaponShowcase.position.set(isShop ? -0.14 : (isVault ? -0.06 : 0), 1.42 + Math.sin(t * 2.0) * 0.045, 0);
-      lerpCameraFov(isShop ? 48 : (isVault ? 46 : 50), 0.12);
-      _camTarget.set((isShop ? 0.68 : (isVault ? 0.36 : 0.0)) * ultraWideShift, 1.50, isShop ? 3.55 : (isVault ? 3.45 : 3.65));
-      camera.position.lerp(_camTarget, 0.12);
-      camera.lookAt((isShop ? 0.58 : (isVault ? 0.30 : 0)) * ultraWideShift, 1.40, 0);
+      if (isArmory) {
+        const wLen = typeof lobbyWorld.getShowcaseWeaponLen === "function"
+          ? lobbyWorld.getShowcaseWeaponLen() : 2.68;
+        const safeAspect = Math.max(camera.aspect || 1.77, 0.42);
+        const isPortrait = safeAspect < 1.05;
+        const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(44 * 0.5));
+        const availFrac = isPortrait ? 0.72 : 0.42;
+        const wz = THREE.MathUtils.clamp((wLen * 0.5) / (availFrac * tanHalfFov * safeAspect), 4.0, 10.2);
+        const camX = isPortrait ? 0.0 : -vaultShift(wz);
+        // Weapon sits centered in the open stage above the bottom info bar & glowing hex floor
+        const stageY = isPortrait ? 1.42 : 1.48;
+        const lookY = isPortrait ? 1.38 : 1.44;
+        const camY = isPortrait ? 1.44 : 1.50;
+        lobbyWorld.weaponShowcase.rotation.y = lobbyYaw * 1.15;
+        lobbyWorld.weaponShowcase.position.set(0, stageY + Math.sin(t * 2.0) * 0.032, 0);
+        lerpCameraFov(44, 0.16);
+        _camTarget.set(camX, camY, wz);
+        camera.position.lerp(_camTarget, 0.22);
+        camera.lookAt(camX, lookY, 0);
+      } else {
+        const wz = isShop ? 3.55 : (isVault ? 3.35 : 3.65);
+        lobbyWorld.weaponShowcase.rotation.y = lobbyYaw * 1.15;
+        lobbyWorld.weaponShowcase.position.set(isShop ? -0.14 : 0, 1.42 + Math.sin(t * 2.0) * 0.045, 0);
+        lerpCameraFov(isShop ? 48 : (isVault ? 45 : 50), 0.14);
+        const vx = isVault ? -vaultShift(wz) : (isShop ? 0.68 * ultraWideShift : 0.0);
+        _camTarget.set(vx, 1.48, wz);
+        camera.position.lerp(_camTarget, 0.14);
+        camera.lookAt(isVault ? vx : (isShop ? 0.58 * ultraWideShift : 0), 1.40, 0);
+      }
     } else if (showItemOnly && lobbyWorld.itemShowcase) {
       lobbyWorld.itemShowcase.rotation.y = lobbyYaw * 1.25;
       if (isGlooPreview) {
-        // Pull camera back & lift gloo wall into the clean upper-middle viewport gap so zero UI covers it
-        lobbyWorld.itemShowcase.position.x = isShop ? -0.22 : -0.06;
-        lerpCameraFov(45, 0.12);
-        _camTarget.set((isShop ? 0.42 : 0.34) * ultraWideShift, 1.42, isShop ? 5.15 : 4.85);
-        camera.position.lerp(_camTarget, 0.12);
-        camera.lookAt((isShop ? 0.38 : 0.28) * ultraWideShift, 0.94, 0);
+        const gz = isShop ? 5.15 : 4.65;
+        lobbyWorld.itemShowcase.position.x = isShop ? -0.22 : 0;
+        lerpCameraFov(45, 0.14);
+        const vx = isVault ? -vaultShift(gz) : (isShop ? 0.42 * ultraWideShift : 0.0);
+        _camTarget.set(vx, 1.42, gz);
+        camera.position.lerp(_camTarget, 0.14);
+        camera.lookAt(isVault ? vx : (isShop ? 0.38 * ultraWideShift : 0.0), 0.94, 0);
       } else if (isCarPreview) {
-        lobbyWorld.itemShowcase.position.x = isShop ? -0.18 : -0.04;
-        lerpCameraFov(43, 0.12);
-        _camTarget.set((isShop ? 0.62 : 0.34) * ultraWideShift, 1.32, isShop ? 4.45 : 4.10);
-        camera.position.lerp(_camTarget, 0.12);
-        camera.lookAt((isShop ? 0.44 : 0.22) * ultraWideShift, 0.65, 0);
+        lobbyWorld.itemShowcase.position.x = isShop ? -0.18 : 0;
+        lerpCameraFov(43, 0.14);
+        _camTarget.set((isShop ? 0.62 : 0.0) * ultraWideShift, 1.32, isShop ? 4.45 : 4.10);
+        camera.position.lerp(_camTarget, 0.14);
+        camera.lookAt((isShop ? 0.44 : 0.0) * ultraWideShift, 0.65, 0);
       } else if (isPetPreview) {
-        lobbyWorld.itemShowcase.position.x = isShop ? -0.14 : -0.04;
-        lerpCameraFov(42, 0.12);
-        _camTarget.set((isShop ? 0.48 : 0.26) * ultraWideShift, 1.18, isShop ? 3.45 : 3.20);
-        camera.position.lerp(_camTarget, 0.12);
-        camera.lookAt((isShop ? 0.34 : 0.16) * ultraWideShift, 0.78, 0);
+        lobbyWorld.itemShowcase.position.x = isShop ? -0.14 : 0;
+        lerpCameraFov(42, 0.14);
+        _camTarget.set((isShop ? 0.48 : 0.0) * ultraWideShift, 1.18, isShop ? 3.45 : 3.20);
+        camera.position.lerp(_camTarget, 0.14);
+        camera.lookAt((isShop ? 0.34 : 0.0) * ultraWideShift, 0.78, 0);
       } else {
-        lobbyWorld.itemShowcase.position.x = isShop ? -0.08 : -0.02;
-        lerpCameraFov(48, 0.12);
+        lobbyWorld.itemShowcase.position.x = isShop ? -0.08 : 0;
+        lerpCameraFov(48, 0.14);
         _camTarget.set(0.68 * ultraWideShift, 1.28, 3.85);
-        camera.position.lerp(_camTarget, 0.12);
+        camera.position.lerp(_camTarget, 0.14);
         camera.lookAt(0.55 * ultraWideShift, 0.92, 0);
       }
     } else {
@@ -2411,21 +2603,32 @@ function animate(now) {
       lobbyRig.poseLobby(t);
       const isClose = lobbySubMode === "CHARACTERS";
       const isChuteVault = isVault && vaultPreviewType === "PARACHUTE";
-      lerpCameraFov(isChuteVault ? 50 : (isShop ? 42 : 40), 0.1);
+      lerpCameraFov(isChuteVault ? 50 : (isShop ? 42 : 41), 0.12);
       let targetLookX;
       let targetLookY;
       if (isChuteVault) {
-        _camTarget.set(0.45 * ultraWideShift, 2.55, 7.10);
-        targetLookX = 0.25 * ultraWideShift;
-        targetLookY = 2.35;
+        const cz = 7.25;
+        const vx = -vaultShift(cz);
+        _camTarget.set(vx, 2.52, cz);
+        targetLookX = vx;
+        targetLookY = 2.30;
       } else if (isShop) {
         _camTarget.set(focusX, 1.26, 3.55);
         targetLookX = 0.66 * ultraWideShift;
         targetLookY = 0.94;
       } else if (isVault) {
-        _camTarget.set(0.32 * ultraWideShift, 1.26, 3.35);
-        targetLookX = 0.24 * ultraWideShift;
-        targetLookY = 0.94;
+        const vz = 3.55;
+        const vx = -vaultShift(vz);
+        _camTarget.set(vx, 1.22, vz);
+        targetLookX = vx;
+        targetLookY = 0.93;
+      } else if (isProfile) {
+        const pz = 3.88;
+        const halfW = pz * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect;
+        const px = halfW * 0.28;
+        _camTarget.set(px, 1.18, pz);
+        targetLookX = px;
+        targetLookY = 0.88;
       } else if (isClose) {
         _camTarget.set(0.42, 1.22, 2.88);
         targetLookX = -0.14;
@@ -2435,7 +2638,7 @@ function animate(now) {
         targetLookX = 0.0;
         targetLookY = 0.86;
       }
-      camera.position.lerp(_camTarget, 0.1);
+      camera.position.lerp(_camTarget, 0.12);
       camera.lookAt(targetLookX, targetLookY, 0);
     }
 
@@ -2493,16 +2696,24 @@ function animate(now) {
     matchWorld.water.position.y = -0.55 + Math.sin(t * 1.1) * 0.07;
   }
   if (matchWorld.matchOceanTex) {
-    matchWorld.matchOceanTex.offset.x = (t * 0.022) % 1;
-    matchWorld.matchOceanTex.offset.y = (t * 0.015) % 1;
+    matchWorld.matchOceanTex.offset.x = (t * 0.020) % 1;
+    matchWorld.matchOceanTex.offset.y = (t * 0.013) % 1;
+  }
+  if (matchWorld.matchOceanBumpTex) {
+    matchWorld.matchOceanBumpTex.offset.x = -((t * 0.016) % 1);
+    matchWorld.matchOceanBumpTex.offset.y = (t * 0.022) % 1;
   }
   if (matchWorld.matchRiverTex) {
     matchWorld.matchRiverTex.offset.y = -((t * 0.14) % 1);
   }
+  if (matchWorld.matchRiverBumpTex) {
+    matchWorld.matchRiverBumpTex.offset.x = (t * 0.03) % 1;
+    matchWorld.matchRiverBumpTex.offset.y = -((t * 0.19) % 1);
+  }
   if (matchWorld.foamRing) {
     const fScale = 1.0 + Math.sin(t * 1.4) * 0.012;
     matchWorld.foamRing.scale.set(fScale, 1, fScale);
-    matchWorld.foamRing.material.opacity = 0.45 + Math.sin(t * 1.4) * 0.16;
+    matchWorld.foamRing.material.opacity = 0.48 + Math.sin(t * 1.4) * 0.18;
   }
   if (matchWorld.radarRing) {
     matchWorld.radarRing.rotation.set(Math.PI / 2, 0, t * 1.1);
@@ -2510,18 +2721,19 @@ function animate(now) {
   if (matchWorld.towerStrobe) {
     matchWorld.towerStrobe.visible = Math.floor(t * 2.5) % 2 === 0;
   }
-  if (matchWorld.sun && matchWorld.sun.target) {
+  if (renderer.shadowMap.enabled && matchWorld.sun && matchWorld.sun.target) {
     const sdx = player.x - lastShadowX;
     const sdz = player.z - lastShadowZ;
-    if (sdx * sdx + sdz * sdz > 2.25) {
+    if (sdx * sdx + sdz * sdz > 3.25) {
       lastShadowX = player.x;
       lastShadowZ = player.z;
       matchWorld.sun.target.position.set(player.x, 0, player.z);
-      matchWorld.sun.position.set(player.x + 85, 130, player.z + 62);
+      matchWorld.sun.position.set(player.x + 92, 118, player.z - 112);
       matchWorld.sun.target.updateMatrixWorld();
     }
   }
-  if (matchWorld.updateLod && (!window.__lbrLodAt || now - window.__lbrLodAt > 200)) {
+  const lodIntervalMs = graphicsQuality === "LOW" ? 160 : (graphicsQuality === "MEDIUM" ? 210 : 280);
+  if (matchWorld.updateLod && (!window.__lbrLodAt || now - window.__lbrLodAt > lodIntervalMs)) {
     window.__lbrLodAt = now;
     matchWorld.updateLod(player.x, player.z);
   }
@@ -2557,34 +2769,54 @@ function animate(now) {
     }
   }
 
-  // Spin transport plane propellers across full 520m tropical island
+  // Animate sleek Solaris C-170 Valkyrie cargo jet across full 520m tropical island
   if (planeObj) {
-    planeObj.props.forEach((p, idx) => { p.rotation.z += dt * (idx % 2 === 0 ? 28 : -28); });
+    planeObj.props.forEach((p, idx) => { p.rotation.z += dt * (idx % 2 === 0 ? 34 : -34); });
     if (planeObj.rotors) {
       planeObj.rotors.forEach((r) => { r.obj.rotation[r.axis] += dt * r.speed; });
     }
-    planeObj.strobes.forEach((s) => { s.visible = Math.floor(t * 4) % 2 === 0; });
+    if (planeObj.strobes) {
+      const navBlink = Math.floor(t * 3.5) % 4 === 0;
+      const tailBlink = Math.floor(t * 5.0) % 5 === 0;
+      planeObj.strobes.forEach((s, idx) => { s.visible = idx === 2 ? tailBlink : (idx < 2 ? true : navBlink); });
+    }
+    if (planeObj.afterburners) {
+      planeObj.afterburners.forEach((cone, idx) => {
+        const pulse = 0.86 + Math.sin(t * 26 + idx * 1.7) * 0.18;
+        cone.scale.set(0.95 + Math.sin(t * 18 + idx) * 0.06, pulse, 0.95 + Math.cos(t * 18 + idx) * 0.06);
+        if (cone.material) cone.material.opacity = 0.62 + pulse * 0.24;
+      });
+    }
 
-    player.planeProgress += dt * 0.024;
+    player.planeProgress += dt * 0.022;
     const travelDist = -265 + player.planeProgress * 530;
     const dirX = Math.sin(player.planeAngle);
     const dirZ = Math.cos(player.planeAngle);
+    const rightX = Math.cos(player.planeAngle);
+    const rightZ = -Math.sin(player.planeAngle);
     const px = dirX * travelDist;
     const pz = dirZ * travelDist;
-    planeObj.group.position.set(px, 108, pz);
+    const hoverY = 108 + Math.sin(t * 1.35) * 0.85;
+    planeObj.group.position.set(px, hoverY, pz);
     planeObj.group.rotation.y = player.planeAngle;
-    planeObj.group.visible = player.planeProgress <= 1.25;
+    planeObj.group.rotation.z = Math.sin(t * 0.9) * 0.032;
+    planeObj.group.rotation.x = Math.cos(t * 1.1) * 0.015;
+    planeObj.group.visible = player.planeProgress <= 1.28;
 
     if (player.phase === "PLANE") {
       player.x = px;
-      player.y = 106;
+      player.y = hoverY - 2;
       player.z = pz;
-      if (player.planeProgress >= 0.85) {
+      if (player.planeProgress >= 0.86) {
         ejectFromPlane();
       }
-      const camBack = new THREE.Vector3(px - dirX * 32, 122, pz - dirZ * 32);
-      camera.position.lerp(camBack, 0.1);
-      camera.lookAt(px + dirX * 18, 76, pz + dirZ * 18);
+      // Dramatic rear-quarter elevated chase camera framing jet + open glowing drop ramp + Solaris Island below
+      const camBack = 36;
+      const camSide = 14 + Math.sin(t * 0.35) * 2.5;
+      _camTarget.set(px - dirX * camBack + rightX * camSide, hoverY + 12, pz - dirZ * camBack + rightZ * camSide);
+      camera.position.lerp(_camTarget, 0.12);
+      camera.lookAt(px + dirX * 14, hoverY - 12, pz + dirZ * 14);
+      lerpCameraFov(56, 0.08);
       matchRig.root.visible = false;
     }
   }
@@ -2938,7 +3170,7 @@ function animate(now) {
     player.camHeightCur = THREE.MathUtils.lerp(player.camHeightCur, targetCamHeight, Math.min(1, dt * 11));
     player.camDrop = THREE.MathUtils.lerp(player.camDrop, 0, Math.min(1, dt * 10));
 
-    const isSniper = selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k" || selectedWeaponId === "sniper_awm_cube";
+    const isSniper = selectedWeaponId === "sniper_apex" || selectedWeaponId === "sniper_kar98k";
     const isDmr = selectedWeaponId === "dmr_solaris" || selectedWeaponId === "dmr_woodpecker";
     const targetFov = player.aiming ? (isSniper ? 22 : (isDmr ? 30 : 38)) : (running ? 65 : 58);
     lerpCameraFov(targetFov, 0.16);
@@ -3228,9 +3460,9 @@ function captureLobbyThumb(key, kind, explicitModelId = "") {
       if (lobbyWorld.itemShowcase) lobbyWorld.itemShowcase.visible = false;
       lobbyWorld.weaponShowcase.position.set(0, 1.42, 0);
       lobbyWorld.weaponShowcase.rotation.y = 0.08;
-      thumbCam.fov = 34;
+      thumbCam.fov = 40;
       thumbCam.updateProjectionMatrix();
-      thumbCam.position.set(0.05, 1.46, 2.25);
+      thumbCam.position.set(0.05, 1.46, 3.35);
       thumbCam.lookAt(0, 1.42, 0);
     } else if ((kind === "ITEM" || kind === "GLOO") && lobbyWorld.itemShowcase) {
       lobbyRig.root.visible = false;
@@ -3350,7 +3582,13 @@ function scheduleThumbCapture(key, kind, forceRefresh = false, explicitModelId =
 
 // Public API invoked from Android Compose WebView bridge
 window.LBR = {
-  setLobbyState(charId, weaponId, skinId, subMode, vol, muted, sens) {
+  setGraphicsQuality(tier) {
+    applyGraphicsQuality(tier);
+  },
+  setLobbyState(charId, weaponId, skinId, subMode, vol, muted, sens, gfxTier) {
+    if (gfxTier && gfxTier !== graphicsQuality) {
+      applyGraphicsQuality(gfxTier);
+    }
     selectedCharId = charId || selectedCharId;
     selectedWeaponId = weaponId || selectedWeaponId;
     selectedSkinId = skinId || selectedSkinId;
@@ -3363,10 +3601,7 @@ window.LBR = {
       vaultPreviewModelId = "";
       if (typeof lobbyRig.setChutePreview === "function") lobbyRig.setChutePreview(false);
       lobbyRig.setCharacter(selectedCharId);
-      if (typeof lobbyRig.setWeapon === "function") {
-        lobbyRig.setWeapon(selectedWeaponId);
-      }
-      lobbyRig.setWeaponSkin(selectedSkinId);
+      syncLobbyWeaponDisplay();
       if (savedVaultLoadout && typeof lobbyRig.setFashionStyle === "function") {
         lobbyRig.setFashionStyle(savedVaultLoadout);
       }
@@ -3376,6 +3611,10 @@ window.LBR = {
       }
     }
     if (mode !== "LOBBY") enterLobby();
+  },
+  setLobbyWeapon(weaponId) {
+    lobbyWeaponId = typeof weaponId === "string" ? weaponId.trim() : "";
+    syncLobbyWeaponDisplay();
   },
   previewShowcaseWeapon(weaponId, skinId) {
     const wId = weaponId || selectedWeaponId || "ar_valkyrie";
@@ -3393,6 +3632,7 @@ window.LBR = {
         weaponSkinsMap = { ...parsed };
       }
     } catch (_) {}
+    if (mode === "LOBBY") syncLobbyWeaponDisplay();
     if (mode === "MATCH" && matchRig && typeof matchRig.setWeaponSkin === "function") {
       matchRig.setWeaponSkin(getSkinForWeapon(selectedWeaponId));
     }
@@ -3503,7 +3743,7 @@ window.LBR = {
         lobbyRig.setFashionStyle(savedVaultLoadout);
       }
       if (typeof lobbyRig.playEmote === "function") {
-        lobbyRig.playEmote(p.emoteId || "emote_aura", 0);
+        lobbyRig.playEmote(p.emoteId || "emote_provocar", 0);
       }
       lobbyYaw = 0.12;
     } else if (vaultPreviewType === "PARACHUTE") {
@@ -3537,7 +3777,7 @@ window.LBR = {
   },
   playEmote(emoteId) {
     if (lobbyRig && typeof lobbyRig.playEmote === "function") {
-      lobbyRig.playEmote(emoteId || "emote_aura", 0);
+      lobbyRig.playEmote(emoteId || "emote_provocar", 0);
     }
   },
   playMatchEmote(emoteId) {
@@ -3546,7 +3786,7 @@ window.LBR = {
       player.aiming = false;
       player.crouching = false;
       player.proning = false;
-      matchRig.playEmote(emoteId || "emote_aura", 0);
+      matchRig.playEmote(emoteId || "emote_provocar", 0);
     }
   },
   setFashionStyle(json) {

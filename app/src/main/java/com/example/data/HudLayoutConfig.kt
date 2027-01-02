@@ -125,7 +125,7 @@ data class VaultLoadout(
     val helmetId: String = "vault_helmet_none",
     val maskId: String = "vault_mask_default",
     val parachuteId: String = "vault_chute_default",
-    val emoteId: String = "emote_aura",
+    val emoteId: String = "emote_provocar",
     val equippedEmotes: List<String> = DEFAULT_EQUIPPED_EMOTES
 ) {
     fun toggleEquippedEmote(targetEmoteId: String): Pair<VaultLoadout, String> {
@@ -160,16 +160,13 @@ data class VaultLoadout(
     companion object {
         const val MAX_EQUIPPED_EMOTES = 5
         val DEFAULT_EQUIPPED_EMOTES = listOf(
-            "emote_aura",
-            "emote_boss_energy",
-            "emote_funk_carnival",
-            "emote_panther_move",
-            "emote_clap"
+            "emote_provocar",
+            "emote_limpar_ombro",
+            "emote_muay_thai",
+            "emote_corte",
+            "emote_nao_me_ve"
         )
-        val VALID_EMOTE_IDS = (DEFAULT_EQUIPPED_EMOTES + listOf(
-            "emote_chicken",
-            "emote_laugh"
-        )).toSet()
+        val VALID_EMOTE_IDS = DEFAULT_EQUIPPED_EMOTES.toSet()
 
         fun fromJsonString(raw: String?): VaultLoadout {
             if (raw.isNullOrBlank()) return VaultLoadout()
@@ -190,8 +187,8 @@ data class VaultLoadout(
                 } else {
                     DEFAULT_EQUIPPED_EMOTES
                 }
-                val rawActive = o.optString("emoteId", "emote_aura")
-                val safeActive = if (rawActive in VALID_EMOTE_IDS) rawActive else (finalEmotes.firstOrNull() ?: "emote_aura")
+                val rawActive = o.optString("emoteId", "emote_provocar")
+                val safeActive = if (rawActive in VALID_EMOTE_IDS) rawActive else (finalEmotes.firstOrNull() ?: "emote_provocar")
                 VaultLoadout(
                     hairId = o.optString("hairId", "vault_hair_silver"),
                     shirtId = o.optString("shirtId", "vault_shirt_tactical"),
@@ -241,6 +238,9 @@ class HudPreferencesStore(context: Context) {
 
     private val _weaponSkins = MutableStateFlow(parseWeaponSkinsMap(prefs.getString(KEY_WEAPON_SKINS, null)))
     val weaponSkins: StateFlow<Map<String, String>> = _weaponSkins.asStateFlow()
+
+    private val _lobbyWeaponId = MutableStateFlow(prefs.getString(KEY_LOBBY_WEAPON, "ar_valkyrie") ?: "ar_valkyrie")
+    val lobbyWeaponId: StateFlow<String> = _lobbyWeaponId.asStateFlow()
 
     private val _crosshairConfig = MutableStateFlow(
         CrosshairConfig.fromJsonString(prefs.getString(KEY_CROSSHAIR_CONFIG, null))
@@ -300,6 +300,12 @@ class HudPreferencesStore(context: Context) {
         _weaponSkins.value = next
     }
 
+    fun setLobbyWeapon(weaponId: String) {
+        val clean = weaponId.trim()
+        prefs.edit().putString(KEY_LOBBY_WEAPON, clean).apply()
+        _lobbyWeaponId.value = clean
+    }
+
     fun weaponSkinsJson(map: Map<String, String> = _weaponSkins.value): String =
         JSONObject().apply {
             map.forEach { (k, v) -> put(k, v) }
@@ -326,6 +332,7 @@ class HudPreferencesStore(context: Context) {
         private const val KEY_PET_SKIN = "selected_pet_skin"
         private const val KEY_VAULT_LOADOUT = "vault_loadout_v1"
         private const val KEY_WEAPON_SKINS = "weapon_skins_map_v1"
+        private const val KEY_LOBBY_WEAPON = "lobby_weapon_id_v1"
         private const val KEY_CROSSHAIR_CONFIG = "crosshair_config_v1"
     }
 }

@@ -272,7 +272,7 @@ class GameViewModel(
             .filterIsInstance<FirebaseFirestoreException>()
             .firstOrNull()
         if (firestoreError == null && error is CancellationException) throw error
-        return UiState.Error(firestoreError?.localizedMessage ?: error.localizedMessage ?: fallback)
+        return UiState.Error(fallback)
     }
 
     fun navigate(target: AppScreen) {
@@ -317,7 +317,7 @@ class GameViewModel(
                 _activeRoomId.value = rid
                 _screen.value = AppScreen.WAITING_ROOM
             }.onFailure {
-                showToast(it.localizedMessage ?: "Não foi possível abrir a sala")
+                showToast("Não foi possível abrir a sala.")
             }
         }
     }
@@ -334,7 +334,7 @@ class GameViewModel(
                 _screen.value = AppScreen.WAITING_ROOM
                 showToast("Entrou na sala ${room.roomCode}")
             }.onFailure {
-                showToast(it.localizedMessage ?: "Erro ao entrar na sala")
+                showToast("Erro ao entrar na sala.")
             }
         }
     }
@@ -381,7 +381,7 @@ class GameViewModel(
 
     fun equipCharacter(charId: String) {
         val profile = currentProfile() ?: return
-        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino")
+        val validChars = listOf("defiers_anthem", "berg_clay", "berg_masculino", "tony")
         val normalized = if (charId in validChars) charId else "defiers_anthem"
         viewModelScope.launch {
             repository.updateProfileFields(
@@ -421,7 +421,7 @@ class GameViewModel(
     fun purchaseShopItem(item: ShopItemDef) {
         val profile = currentProfile() ?: return
         if (item.missingModelFile != null) {
-            showToast("Modelo 3D ausente: ${item.missingModelFile}")
+            showToast("Este item ainda não está disponível.")
             return
         }
         if (item.kind == "CHARACTER" && item.targetId in profile.ownedCharacterIds) {
@@ -582,7 +582,7 @@ class GameViewModel(
             repository.addFriend(player).onSuccess {
                 showToast("${player.displayName} adicionado aos amigos!")
             }.onFailure {
-                showToast(it.localizedMessage ?: "Não foi possível adicionar amigo")
+                showToast("Não foi possível adicionar amigo.")
             }
         }
     }
